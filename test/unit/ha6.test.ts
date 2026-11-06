@@ -274,3 +274,70 @@ describe('HA6 slot terminations not kept by ruling 29 step 2 (S2-18)', () => {
     ).toThrow();
   });
 });
+
+// ---------------------------------------------------------------------------
+// S5 tests (docs/checks/phase-1-test-spec.md, "Tests to write now"; ruling 57 as amended for S5).
+// ---------------------------------------------------------------------------
+
+/** A header plus `body` with no "_END": the file ends exactly where `body` stops writing. */
+function truncatedHa6(body: Parameters<typeof buildHa6>[0]): ArrayBuffer {
+  const full = buildHa6(body);
+  return full.slice(0, full.byteLength - 4);
+}
+
+describe('S5 T1 (F3): truncated HA6 ends in an error (ha6.md §Tag stream; ruling 34)', () => {
+  it('T1a (F3): a frame whose HRNM has only 2 of its 5 argument words before EOF throws an Error naming HRNM and the pattern id', () => {
+    const buf = truncatedHa6((w) => {
+      w.pstr(0).fstr().box('HRNM', 0, A).fend().pend(); // a valid pattern first
+      w.pstr(321).fstr().tag('HRNM').u32(0).i32(-8); // 2 of 5 words, then EOF
+    });
+    let thrown: unknown;
+    try {
+      parseHa6(buf);
+    } catch (e) {
+      thrown = e;
+    }
+    expect(thrown).toBeInstanceOf(Error);
+    const msg = (thrown as Error).message;
+    expect(msg).toContain('HRNM');
+    expect(msg).toMatch(/\b321\b/);
+  });
+
+  it('T1b (F3): a valid stream that ends 2 bytes into a tag (no _END) throws an Error', () => {
+    const full = buildHa6((w) => {
+      w.pstr(0).fstr().afst().afgp(0, 1).afed().box('HRNM', 0, A).fend().pend();
+    });
+    const buf = full.slice(0, full.byteLength - 2); // "_E" only: 2 bytes into the _END tag
+    expect(() => parseHa6(buf)).toThrow(Error);
+  });
+});
+
+describe('S5 T2 (F4): a huge length prefix ends in an error, not an allocation or a hang (ha6.md §Argument table)', () => {
+  it('T2a (F4): PTCN with n = 0xFFFFFFFF and no further bytes throws an Error naming PTCN', () => {
+    const buf = truncatedHa6((w) => {
+      w.pstr(4).tag('PTCN').u32(0xffffffff);
+    });
+    let thrown: unknown;
+    try {
+      parseHa6(buf);
+    } catch (e) {
+      thrown = e;
+    }
+    expect(thrown).toBeInstanceOf(Error);
+    expect((thrown as Error).message).toContain('PTCN');
+  });
+
+  it("T2b (F4): ATGV with n = 0x40000000 inside a frame's ATST block and no further bytes throws an Error naming ATGV", () => {
+    const buf = truncatedHa6((w) => {
+      w.pstr(4).fstr().tag('ATST').tag('ATGV').u32(0x40000000);
+    });
+    let thrown: unknown;
+    try {
+      parseHa6(buf);
+    } catch (e) {
+      thrown = e;
+    }
+    expect(thrown).toBeInstanceOf(Error);
+    expect((thrown as Error).message).toContain('ATGV');
+  });
+});

@@ -195,3 +195,52 @@ describe.skipIf(!dataDir)('Acceptance 3: golden values', () => {
     expect(clipped).toBe(0);
   });
 });
+
+// S5 tests (docs/checks/phase-1-test-spec.md, "Tests to write now"; ruling 57 as amended for S5;
+// skipped with MBAACC_DATA unset, ruling 56).
+describe.skipIf(!dataDir)('S5 data invariants (I1, I3)', () => {
+  it('T9 (I1): decoding every akiha.cg image twice with palette 0 gives identical results (cg.md §Building the cell table)', { timeout: LONG }, () => {
+    const cg = parseCg(readCi(dataDir, 'akiha.cg'));
+    const pal0 = parsePal(readCi(dataDir, 'akiha.pal'))[0];
+    expect(cg.imageCount).toBeGreaterThan(0); // guard: zero images would pass vacuously
+    const failures: string[] = [];
+    for (let n = 0; n < cg.imageCount; n++) {
+      const a = cg.decode(n, pal0);
+      const b = cg.decode(n, pal0);
+      if ('empty' in a || 'empty' in b) {
+        if (!('empty' in a && 'empty' in b) || a.empty !== b.empty) {
+          failures.push(`image ${n}: ${'empty' in a ? a.empty : 'decoded'} then ${'empty' in b ? b.empty : 'decoded'}`);
+        }
+        continue;
+      }
+      const geomA = [a.x1, a.y1, a.width, a.height].join();
+      const geomB = [b.x1, b.y1, b.width, b.height].join();
+      if (geomA !== geomB) {
+        failures.push(`image ${n}: x1,y1,width,height ${geomA} then ${geomB}`);
+        continue;
+      }
+      const ra = Buffer.from(a.rgba.buffer, a.rgba.byteOffset, a.rgba.byteLength);
+      const rb = Buffer.from(b.rgba.buffer, b.rgba.byteOffset, b.rgba.byteLength);
+      if (!ra.equals(rb)) failures.push(`image ${n}: rgba differs`);
+    }
+    expect(failures).toEqual([]);
+  });
+
+  it('T10 (I3): every akiha frame with usePat = 0 has 0 ≤ spriteId < akiha.cg imageCount (ha6.md §Sprite)', () => {
+    const cd = parseHa6(readCi(dataDir, 'akiha.HA6'));
+    const imageCount = parseCg(readCi(dataDir, 'akiha.cg')).imageCount;
+    let checked = 0;
+    let firstBad: string | null = null;
+    for (const p of cd.patterns) {
+      p.frames.forEach((f, i) => {
+        if (f.usePat !== 0) return;
+        checked++;
+        if (firstBad === null && !(f.spriteId >= 0 && f.spriteId < imageCount)) {
+          firstBad = `${p.id}:${i} has spriteId ${f.spriteId} (imageCount ${imageCount})`;
+        }
+      });
+    }
+    expect(checked).toBeGreaterThan(0); // guard: no usePat = 0 frame would pass vacuously
+    expect(firstBad, `first offending pattern:frame: ${firstBad}`).toBeNull();
+  });
+});

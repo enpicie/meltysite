@@ -349,3 +349,53 @@ describe('.cg clip counting (cg.md §Decoding; S2-15: makes Acceptance 3 "zero c
     expect(mismatch(d, (x, y) => u32ToRgba(PAL[blk[(y + 2) * 16 + (x + 4)]]))).toBeNull();
   });
 });
+
+// ---------------------------------------------------------------------------
+// S5 tests (docs/checks/phase-1-test-spec.md, "Tests to write now"; ruling 57 as amended for S5).
+// ---------------------------------------------------------------------------
+
+/** One type 0 image with one owning 16×16 align at (0,0), cells at page 0 (0,0). */
+function oneImageCg(pageCount: number, bounds: [number, number, number, number]): ArrayBuffer {
+  return buildCg({
+    pageCount,
+    images: [{ type: 0, bpp: 8, bounds, aligns: [align({ x: 0, y: 0, sx: 0, sy: 0 })], blocks: [block(16, 16, () => 1)] }],
+  });
+}
+
+describe('S5 T3 (F5): .cg page-count cap (cg.md §Header; S4-G3)', () => {
+  it('T3a (F5): H[0] = 4096 (page count 4097) makes parseCg throw an Error naming 4097', () => {
+    const buf = oneImageCg(4097, [0, 0, 15, 15]);
+    expect(new DataView(buf).getUint32(0x2014, true)).toBe(4096); // the builder wrote H[0] as intended
+    let thrown: unknown;
+    try {
+      parseCg(buf);
+    } catch (e) {
+      thrown = e;
+    }
+    expect(thrown).toBeInstanceOf(Error);
+    expect((thrown as Error).message).toContain('4097');
+  });
+
+  it('T3b (F5): H[0] = 4095 (page count 4096) parses without throwing', () => {
+    const buf = oneImageCg(4096, [0, 0, 15, 15]);
+    expect(new DataView(buf).getUint32(0x2014, true)).toBe(4095);
+    expect(() => parseCg(buf)).not.toThrow();
+  });
+});
+
+describe('S5 T4 (F5, S6): .cg bounds cap (cg.md §Image record; S4-G3)', () => {
+  it("T4a (F5, S6): bounds (0,0)–(4096,15), W = 4097, decodes to { empty: 'no-record' }", () => {
+    expect(parseCg(oneImageCg(1, [0, 0, 4096, 15])).decode(0, PAL)).toEqual({ empty: 'no-record' });
+  });
+
+  it("T4b (F5, S6): bounds (0,0)–(15,4096), H = 4097, decodes to { empty: 'no-record' }", () => {
+    expect(parseCg(oneImageCg(1, [0, 0, 15, 4096])).decode(0, PAL)).toEqual({ empty: 'no-record' });
+  });
+
+  it('T4c (F5, S6): the control, bounds (0,0)–(15,15), decodes to a 16×16 image, not empty', () => {
+    const r = parseCg(oneImageCg(1, [0, 0, 15, 15])).decode(0, PAL);
+    expect('empty' in r).toBe(false);
+    const d = decoded(r);
+    expect([d.width, d.height]).toEqual([16, 16]);
+  });
+});
