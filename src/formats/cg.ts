@@ -55,6 +55,9 @@ const OFF_H = 0x2014;
 const OFF_IMAGE_TABLE = 0x2044;
 const OFF_ALIGN_TABLE = 0x4f24;
 const MAX_IMAGES = 3000;
+/** S4-G3 caps (a default: measured maxima are 326 pages and sprite bounds in the low hundreds). */
+const MAX_PAGES = 4096;
+const MAX_SIDE = 4096;
 const RECORD_SIZE = 72;
 const ALIGN_SIZE = 24;
 
@@ -105,6 +108,7 @@ export function parseCg(buffer: ArrayBuffer): CgFile {
     if (bytes[i] !== MAGIC.charCodeAt(i)) throw new Error('.cg: missing "BMP Cutter3" signature');
   }
   const pageCount = view.getUint32(OFF_H, true) + 1;
+  if (pageCount > MAX_PAGES) throw new Error(`.cg: page count ${pageCount} (H[0] + 1) > ${MAX_PAGES}`);
   const alignCount = view.getUint32(OFF_H + 8, true);
   const imageCount = view.getUint32(OFF_H + 12, true);
   if (imageCount >= MAX_IMAGES) throw new Error(`.cg: image count ${imageCount} ≥ ${MAX_IMAGES}`);
@@ -236,6 +240,8 @@ export function parseCg(buffer: ArrayBuffer): CgFile {
     const W = rec.x2 - rec.x1 + 1;
     const H = rec.y2 - rec.y1 + 1;
     if (W < 1 || H < 1) return { empty: 'zero-size' };
+    // S4-G3: absurd bounds mean no usable record; checked before anything is allocated.
+    if (W > MAX_SIDE || H > MAX_SIDE) return { empty: 'no-record' };
     if (rec.offset + RECORD_SIZE + prefixSize(rec.type) > len) return { empty: 'no-record' };
 
     const type = rec.type;
