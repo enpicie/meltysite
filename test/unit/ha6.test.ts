@@ -1,8 +1,18 @@
 // Acceptance 1 (docs/design/phase-1.md §Acceptance): HA6 parser on synthetic buffers.
 // Format reference: docs/formats/ha6.md. Rulings: docs/checks/phase-1-s1-rulings.md 28–37.
 import { describe, expect, it } from 'vitest';
-import { parseHa6, type CharacterData, type Frame, type Pattern, type Box } from '../../src/formats/ha6';
+import { Ha6Stats, parseHa6, type CharacterData, type Frame, type Pattern, type Box } from '../../src/formats/ha6';
 import { buildHa6, padded, type Rect } from '../helpers/builders';
+
+/** The message of the error `f` throws (fails the test if it doesn't throw). */
+function thrownMessage(f: () => unknown): string {
+  try {
+    f();
+  } catch (e) {
+    return (e as Error).message;
+  }
+  throw new Error('expected a throw');
+}
 
 function pattern(cd: CharacterData, id: number): Pattern {
   const p = cd.patterns.find((q) => q.id === id);
@@ -158,6 +168,15 @@ describe('HA6 tag stream alignment (ha6.md §Tag stream)', () => {
       w.pstr(0).fstr().tag('ZZZZ').u32(0).fend().pend();
     });
     expect(() => parseHa6(buf)).toThrow(/ZZZZ/);
+    // S2-1 (ruling 35): the message also holds the byte offset in hex and the current pattern id.
+    const msg = thrownMessage(() => parseHa6(buf));
+    expect(msg).toMatch(/0x[0-9a-f]+/i);
+    expect(msg).toMatch(/pattern\D{0,3}0\b/i);
+    // The same buffer with pattern id 777, so the id is not confused with a 0 elsewhere in the message.
+    const buf777 = buildHa6((w) => {
+      w.pstr(777).fstr().tag('ZZZZ').u32(0).fend().pend();
+    });
+    expect(thrownMessage(() => parseHa6(buf777))).toMatch(/\b777\b/);
   });
 });
 
@@ -173,5 +192,85 @@ describe('HA6 pattern names (ha6.md §Argument table PTT2; ruling 9, 30)', () =>
     const cd = parseHa6(buf);
     expect(pattern(cd, 0).name).toBe('立ち');
     expect(pattern(cd, 43).name).toBe('★前ダッシュ');
+  });
+});
+
+describe('HA6 end of stream (ha6.md §Structure; ruling 34; S2-16: makes Acceptance 2 "parses to exactly its end" falsifiable)', () => {
+  const ok = buildHa6((w) => {
+    w.pstr(0).fstr().box('HRNM', 0, A).fend().pend();
+  });
+  const withTail = (tail: number[]) => new Uint8Array([...new Uint8Array(ok), ...tail]).buffer;
+
+  it('bytes after _END are an error', () => {
+    expect(() => parseHa6(ok)).not.toThrow(); // baseline: the same stream without the tail parses
+    expect(() => parseHa6(withTail([0x00]))).toThrow();
+    // A well-formed pattern after _END must not be parsed as more data.
+    const pattern1 = [...'PSTR'].map((c) => c.charCodeAt(0)).concat([1, 0, 0, 0], [...'PEND'].map((c) => c.charCodeAt(0)));
+    expect(() => parseHa6(withTail(pattern1))).toThrow();
+  });
+
+  it('a stream that reaches end of file without _END is an error', () => {
+    expect(() => parseHa6(ok.slice(0, ok.byteLength - 4))).toThrow(); // "_END" cut off after PEND
+  });
+});
+
+describe('HA6 stats counters (rulings 29, 30, 37; S2-17: makes the Acceptance 2 counts falsifiable)', () => {
+  it('counts slot terminations, unnamed non-empty patterns, inline boxes and references exactly', () => {
+    const stats = new Ha6Stats();
+    const cd = parseHa6(
+      buildHa6((w) => {
+        w.pstr(0).pend(); // empty, ended by PEND
+        w.pstr(1).lenBytes('PTT2', padded([0x41], 32));
+        w.fstr().box('HRNM', 0, A).box('HRAT', 1, B).ref('HRNS', 2, 0).fend().pend(); // named
+        w.pstr(2).pend(); // empty
+        w.pstr(3).fstr().box('HRNM', 0, C).ref('HRAS', 0, 0).ref('HRNS', 1, 0).fend().pend(); // no PTT2
+        w.pstr(4).pend(); // empty
+      }),
+      stats,
+    );
+    expect(cd.patterns.map((p) => p.id)).toEqual([1, 3]);
+    expect(stats.tagCounts.PSTR).toBe(5);
+    expect(stats.tagCounts.PEND).toBe(5);
+    expect(stats.slotsEndedByPend).toBe(5);
+    // Ruling 29 step 2 removed the implicit branch (measured 0 implicit ends), so none here.
+    expect(stats.slotsEndedImplicitly).toBe(0);
+    expect(stats.nonEmptyWithoutPtt2).toBe(1);
+    expect(stats.inlineBoxes).toBe(3); // HRNM + HRAT + HRNM
+    expect(stats.boxReferences).toBe(3); // HRNS + HRAS + HRNS
+  });
+});
+
+describe('HA6 slot terminations not kept by ruling 29 step 2 (S2-18)', () => {
+  // Measured: every one of the 272000 slots ends with PEND, so only the grammar form is accepted.
+  it('a slot holding pattern-items that ends at the next PSTR without PEND is an error', () => {
+    const buf = buildHa6((w) => {
+      w.pstr(0).fstr().box('HRNM', 0, A).fend(); // no PEND
+      w.pstr(1).pend();
+    });
+    expect(() => parseHa6(buf)).toThrow();
+  });
+
+  it('a slot holding pattern-items that ends at _END without PEND is an error', () => {
+    const buf = buildHa6((w) => {
+      w.pstr(0).lenBytes('PTT2', padded([0x41], 32)); // no PEND before _END
+    });
+    expect(() => parseHa6(buf)).toThrow();
+  });
+
+  it('an empty slot ended implicitly (PSTR id directly followed by PSTR or _END) is an error', () => {
+    expect(() =>
+      parseHa6(
+        buildHa6((w) => {
+          w.pstr(0).pstr(1).pend();
+        }),
+      ),
+    ).toThrow();
+    expect(() =>
+      parseHa6(
+        buildHa6((w) => {
+          w.pstr(0).pend().pstr(1);
+        }),
+      ),
+    ).toThrow();
   });
 });

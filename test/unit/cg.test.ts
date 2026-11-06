@@ -112,6 +112,61 @@ describe('.cg cell table (cg.md §Building the cell table)', () => {
     const d = decoded(cg.decode(2, PAL));
     expect(mismatch(d, () => u32ToRgba(PAL[1]))).toBeNull();
   });
+
+  it('cells are keyed by page and by sx: the same cell index on two pages, and two sx on one page, stay distinct (S2-2)', () => {
+    // Image 0 owns page 0 cell 0, image 1 owns page 1 cell 0 (same cell index, other page),
+    // image 2 owns page 0 cell 1 (sx = 16). A key without the page, or without the sx/16 term,
+    // makes a later owner overwrite image 0's cell. Image 3 copies all three side by side.
+    const own = (page: number, sx: number, v: number) => ({
+      type: 0,
+      bpp: 8,
+      bounds: [0, 0, 15, 15] as [number, number, number, number],
+      aligns: [align({ x: 0, y: 0, sx, sy: 0, page })],
+      blocks: [block(16, 16, () => v)],
+    });
+    const buf = buildCg({
+      pageCount: 2,
+      images: [
+        own(0, 0, 1),
+        own(1, 0, 2),
+        own(0, 16, 3),
+        {
+          type: 0,
+          bpp: 8,
+          bounds: [0, 0, 47, 15],
+          aligns: [
+            align({ x: 0, y: 0, sx: 0, sy: 0, page: 0, copy: true }),
+            align({ x: 16, y: 0, sx: 0, sy: 0, page: 1, copy: true }),
+            align({ x: 32, y: 0, sx: 16, sy: 0, page: 0, copy: true }),
+          ],
+          blocks: [],
+        },
+      ],
+    });
+    const cg = parseCg(buf);
+    for (const [image, v] of [
+      [0, 1],
+      [1, 2],
+      [2, 3],
+    ]) {
+      expect(mismatch(decoded(cg.decode(image, PAL)), () => u32ToRgba(PAL[v])), `image ${image}`).toBeNull();
+    }
+    expect(mismatch(decoded(cg.decode(3, PAL)), (x) => u32ToRgba(PAL[x < 16 ? 1 : x < 32 ? 2 : 3]))).toBeNull();
+  });
+
+  it('when two owning aligns write the same cell, the later one wins (cg.md §Building the cell table; S2-2)', () => {
+    // Both images own page 0, cell (sx 80, sy 32); image 2 copies that cell and must see image 1's pixels.
+    const cell = align({ x: 0, y: 0, sx: 80, sy: 32 });
+    const buf = buildCg({
+      pageCount: 1,
+      images: [
+        { type: 0, bpp: 8, bounds: [0, 0, 15, 15], aligns: [cell], blocks: [block(16, 16, () => 1)] },
+        { type: 0, bpp: 8, bounds: [0, 0, 15, 15], aligns: [cell], blocks: [block(16, 16, () => 2)] },
+        { type: 0, bpp: 8, bounds: [0, 0, 15, 15], aligns: [{ ...cell, copy: true }], blocks: [] },
+      ],
+    });
+    expect(mismatch(decoded(parseCg(buf).decode(2, PAL)), () => u32ToRgba(PAL[2]))).toBeNull();
+  });
 });
 
 describe('.cg 32-bit types (cg.md §Types)', () => {
@@ -222,5 +277,75 @@ describe('.cg 32-bit types (cg.md §Types)', () => {
         return a === 0 ? 'transparent' : [r, g, b, a];
       }),
     ).toBeNull();
+  });
+
+  it('type 1: a 32-px-wide align (c = 1) addresses its second column as cell.c × 16 samples × 4 bytes (cg.md §Decoding note; S2-3)', () => {
+    // Every sample k of the 32×16 block has distinct B/G/R bytes, so a column offset of
+    // cell.c × 16 *bytes* (the error cg.md calls out) reads the wrong pixels.
+    const bgra = (k: number) => [k & 0xff, (k >> 8) & 0xff, (k * 3 + 7) & 0xff, 255];
+    const buf = buildCg({
+      pageCount: 1,
+      images: [
+        {
+          type: 1,
+          bpp: 32,
+          bounds: [0, 0, 31, 15],
+          aligns: [align({ x: 0, y: 0, w: 32, h: 16, sx: 0, sy: 0 })],
+          blocks: [block(32, 16, bgra)],
+        },
+      ],
+    });
+    const d = decoded(parseCg(buf).decode(0, PAL));
+    expect([d.width, d.height]).toEqual([32, 16]);
+    expect(
+      mismatch(d, (x, y) => {
+        const [b, g, r, a] = bgra(y * 32 + x);
+        return [r, g, b, a];
+      }),
+    ).toBeNull();
+  });
+
+  it('type 4: a 32-px-tall align reads its alpha plane at blockStart + blockW·blockH + k (cg.md §Decoding; S2-4)', () => {
+    const entry = (e: number): [number, number, number, number] => [e, 255 - e, (e * 7) & 0xff, 0];
+    const idx = (k: number) => (k * 3 + 5) & 0xff;
+    const alpha = (k: number) => (k * 5 + 1) & 0xff;
+    const buf = buildCg({
+      pageCount: 1,
+      images: [
+        {
+          type: 4,
+          bpp: 32,
+          bounds: [0, 0, 15, 31],
+          aligns: [align({ x: 0, y: 0, h: 32, sx: 0, sy: 0 })],
+          prefix: rgbaPalettePrefix(entry),
+          blocks: [[...block(16, 32, idx), ...block(16, 32, alpha)]], // index plane 16×32, then alpha plane 16×32
+        },
+      ],
+    });
+    const d = decoded(parseCg(buf).decode(0, PAL));
+    expect(
+      mismatch(d, (x, y) => {
+        const k = y * 16 + x;
+        const a = alpha(k);
+        const [r, g, b] = entry(idx(k));
+        return a === 0 ? 'transparent' : [r, g, b, a];
+      }),
+    ).toBeNull();
+  });
+});
+
+describe('.cg clip counting (cg.md §Decoding; S2-15: makes Acceptance 3 "zero clipped pixels" falsifiable)', () => {
+  it('counts every sample written outside the output exactly, and still writes the in-bounds pixels', () => {
+    // Bounds (4,2)–(15,15) → 12×14 output. One 16×16 align at (0,0): columns 0–3 and rows 0–1 fall
+    // outside, so 256 − 12 × 14 = 88 samples are clipped.
+    const blk = block(16, 16, (k) => 1 + (k % 3));
+    const buf = buildCg({
+      pageCount: 1,
+      images: [{ type: 0, bpp: 8, bounds: [4, 2, 15, 15], aligns: [align({ x: 0, y: 0, sx: 0, sy: 0 })], blocks: [blk] }],
+    });
+    const d = decoded(parseCg(buf).decode(0, PAL));
+    expect([d.x1, d.y1, d.width, d.height]).toEqual([4, 2, 12, 14]);
+    expect(d.warnings.clipped).toBe(88);
+    expect(mismatch(d, (x, y) => u32ToRgba(PAL[blk[(y + 2) * 16 + (x + 4)]]))).toBeNull();
   });
 });

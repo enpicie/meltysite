@@ -57,6 +57,10 @@ describe.skipIf(!dataDir)('Acceptance 2: corpus check', () => {
       try {
         parseHa6(readFile(dataDir, name), stats);
         addStats(total, stats);
+        // S2-13 invariant: every PSTR's slot is ended exactly once, by PEND or implicitly.
+        const pstr = stats.tagCounts.PSTR ?? 0;
+        const ended = stats.slotsEndedByPend + stats.slotsEndedImplicitly;
+        if (ended !== pstr) failures.push(`${name}: slots ended ${ended} ≠ PSTR ${pstr}`);
       } catch (e) {
         failures.push(`${name}: ${(e as Error).message}`);
       }
@@ -71,10 +75,17 @@ describe.skipIf(!dataDir)('Acceptance 2: corpus check', () => {
     const failures: string[] = [];
     for (const name of files) {
       try {
-        const cg = parseCg(readFile(dataDir, name));
+        const buf = readFile(dataDir, name);
+        const cg = parseCg(buf);
         if (cg.alignTableEnd !== cg.byteLength) {
           failures.push(`${name}: align table ends at ${cg.alignTableEnd}, file is ${cg.byteLength}`);
         }
+        // S2-12: an anchor independent of the implementation, from the raw header bytes
+        // (cg.md §Header: align-table offset u32 @ 0x4F24, align count H[2] u32 @ 0x201C).
+        const raw = new DataView(buf);
+        const rawEnd = raw.getUint32(0x4f24, true) + raw.getUint32(0x201c, true) * 24;
+        if (rawEnd !== buf.byteLength) failures.push(`${name}: raw align table end ${rawEnd}, file is ${buf.byteLength}`);
+        if (cg.alignTableEnd !== rawEnd) failures.push(`${name}: alignTableEnd ${cg.alignTableEnd} ≠ raw ${rawEnd}`);
       } catch (e) {
         failures.push(`${name}: ${(e as Error).message}`);
       }
