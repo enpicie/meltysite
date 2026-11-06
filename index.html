@@ -6,7 +6,29 @@
     <title>framedisplay-poc</title>
   </head>
   <body>
-    <div id="app"></div>
+    <header id="bar">
+      <label>Data folder <input id="folder" type="file" webkitdirectory multiple /></label>
+      <label>Pattern <select id="pattern"></select></label>
+      <span class="group">
+        <label for="frame">Frame</label>
+        <button id="prev" type="button" aria-label="Previous frame">◀</button>
+        <input id="frame" type="number" min="0" step="1" />
+        <button id="next" type="button" aria-label="Next frame">▶</button>
+      </span>
+      <label>Zoom
+        <select id="zoom">
+          <option value="1">1×</option>
+          <option value="2" selected>2×</option>
+          <option value="3">3×</option>
+          <option value="4">4×</option>
+        </select>
+      </label>
+    </header>
+    <main id="view">
+      <canvas id="stage" width="800" height="600"></canvas>
+      <pre id="readout" aria-label="Frame readout"></pre>
+    </main>
+    <footer id="status" role="status"></footer>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
