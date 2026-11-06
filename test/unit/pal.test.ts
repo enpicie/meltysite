@@ -42,3 +42,25 @@ describe('.pal (pal.md §Color entries)', () => {
     expect(pals[1][0]).toBe(0);
   });
 });
+
+// S5 T8 (docs/checks/phase-1-test-spec.md, "Tests to write now"; ruling 57 as amended for S5).
+describe('S5 T8 (S3): corrupt .pal ends in an error (pal.md §Layout: size must be 4 + count × 1024)', () => {
+  /** A `size`-byte buffer whose leading u32 count is `count`. */
+  const withCount = (size: number, count: number): ArrayBuffer => {
+    const buf = new ArrayBuffer(size);
+    new DataView(buf).setUint32(0, count >>> 0, true);
+    return buf;
+  };
+
+  it('T8a (S3): a 3-byte buffer throws an Error', () => {
+    expect(() => parsePal(new ArrayBuffer(3))).toThrow(Error);
+  });
+
+  it('T8b (S3): a 65540-byte buffer whose count is 65 throws an Error', () => {
+    expect(() => parsePal(withCount(65540, 65))).toThrow(Error);
+  });
+
+  it('T8c (S3): a 65540-byte buffer whose count is 0xFFFFFFFF throws an Error', () => {
+    expect(() => parsePal(withCount(65540, 0xffffffff))).toThrow(Error);
+  });
+});

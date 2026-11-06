@@ -223,3 +223,112 @@ describe('dev data middleware: index.json is generated per request and never sha
     expect(list).not.toContain('SHADOW-real-index-file');
   });
 });
+
+// ---------------------------------------------------------------------------
+// S5 tests (docs/checks/phase-1-test-spec.md, "Tests to write now"; ruling 57 as amended for S5).
+// Each block gets its own temp root and server, built the same way as the harness above, so the
+// existing fixture and its index.json expectation are untouched.
+// ---------------------------------------------------------------------------
+
+/** Starts a raw http server around dataMiddleware(dir) with the same next() signal (599). */
+async function startMiddleware(dir: string): Promise<{ port: number; server: http.Server }> {
+  let handler: ReturnType<typeof dataMiddleware>;
+  try {
+    handler = dataMiddleware(dir);
+  } catch (e) {
+    handler = () => {
+      throw e;
+    };
+  }
+  const s = http.createServer((req, res) => {
+    try {
+      handler(req, res, () => {
+        res.statusCode = 599;
+        res.end('next() called');
+      });
+    } catch (e) {
+      res.statusCode = 500;
+      res.end(String(e));
+    }
+  });
+  await new Promise<void>((r) => s.listen(0, '127.0.0.1', r));
+  return { port: (s.address() as AddressInfo).port, server: s };
+}
+
+describe('S5 T5 (F6): dev data middleware edge paths (doc §Data source; rulings 15, S2-9, S4-C6)', () => {
+  let root5 = '';
+  let server5: http.Server | undefined;
+  let port5 = 0;
+  const A_BIN = Buffer.from([0x0a, 0x00, 0xff, 0x7f, 0x80, 0x01]);
+
+  beforeAll(async () => {
+    root5 = fs.mkdtempSync(path.join(os.tmpdir(), 'framedisplay-mw5-'));
+    fs.writeFileSync(path.join(root5, 'a.bin'), A_BIN);
+    ({ port: port5, server: server5 } = await startMiddleware(root5));
+  });
+
+  afterAll(async () => {
+    if (server5) await new Promise<void>((r) => server5!.close(() => r()));
+    if (root5) fs.rmSync(root5, { recursive: true, force: true });
+  });
+
+  it('T5a (F6): a double-encoded traversal GET /__data/%252e%252e%252fa.bin → 400', async () => {
+    const r = await send('GET', '/__data/%252e%252e%252fa.bin', port5);
+    expect(r.status).toBe(400);
+  });
+
+  it('T5b (F6): a query string is ignored: GET /__data/a.bin?v=1 → 200 with the bytes of a.bin', async () => {
+    const r = await send('GET', '/__data/a.bin?v=1', port5);
+    expect(r.status).toBe(200);
+    expect(r.body.equals(A_BIN)).toBe(true);
+  });
+
+  it('T5c (F6): an empty name GET /__data/ → 400', async () => {
+    const r = await send('GET', '/__data/', port5);
+    expect(r.status).toBe(400);
+  });
+
+  it('T5d (F6): GET /__data with no slash goes to next() and the handler writes no response', async () => {
+    const r = await send('GET', '/__data', port5);
+    expect(r.status).toBe(599);
+    expect(r.body.toString('utf8')).toBe('next() called');
+  });
+
+  it('T5e (F6): a malformed escape GET /__data/%E0%A4%A → 400', async () => {
+    const r = await send('GET', '/__data/%E0%A4%A', port5);
+    expect(r.status).toBe(400);
+  });
+});
+
+describe('S5 T6 (Q2-3): every name the middleware lists is readable (doc §Data source; S4-C7)', () => {
+  let root6 = '';
+  let server6: http.Server | undefined;
+  let port6 = 0;
+
+  beforeAll(async () => {
+    root6 = fs.mkdtempSync(path.join(os.tmpdir(), 'framedisplay-mw6-'));
+    fs.writeFileSync(path.join(root6, 'a.bin'), 'a');
+    fs.writeFileSync(path.join(root6, 'B.CG'), 'b');
+    fs.writeFileSync(path.join(root6, 'bad name.txt'), 'space'); // fails the name rule
+    fs.mkdirSync(path.join(root6, 'sub'));
+    fs.writeFileSync(path.join(root6, 'index.json'), JSON.stringify(['real-index-json'])); // a real index.json
+    ({ port: port6, server: server6 } = await startMiddleware(root6));
+  });
+
+  afterAll(async () => {
+    if (server6) await new Promise<void>((r) => server6!.close(() => r()));
+    if (root6) fs.rmSync(root6, { recursive: true, force: true });
+  });
+
+  it('T6 (Q2-3): index.json lists exactly {B.CG, a.bin}, and GET of each listed name → 200', async () => {
+    const r = await send('GET', '/__data/index.json', port6);
+    expect(r.status).toBe(200);
+    const list = JSON.parse(r.body.toString('utf8')) as unknown;
+    expect(Array.isArray(list)).toBe(true);
+    expect([...new Set(list as string[])].sort()).toEqual(['B.CG', 'a.bin']); // equal as a set
+    for (const name of list as string[]) {
+      const g = await send('GET', `/__data/${encodeURIComponent(name)}`, port6);
+      expect(g.status, name).toBe(200);
+    }
+  });
+});
