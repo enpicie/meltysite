@@ -26,9 +26,9 @@ const SECRET = 'outside-the-data-folder';
 const HELLO = Buffer.from([0x00, 0x01, 0xfe, 0xff, 0x42]);
 
 /** Sends `path` exactly as given (no client-side normalization of `..` or `%2F`). */
-function send(method: string, rawPath: string): Promise<Reply> {
+function send(method: string, rawPath: string, toPort = port): Promise<Reply> {
   return new Promise((resolve, reject) => {
-    const req = http.request({ host: '127.0.0.1', port, method, path: rawPath }, (res) => {
+    const req = http.request({ host: '127.0.0.1', port: toPort, method, path: rawPath }, (res) => {
       const chunks: Buffer[] = [];
       res.on('data', (c: Buffer) => chunks.push(c));
       res.on('end', () => resolve({ status: res.statusCode ?? 0, headers: res.headers, body: Buffer.concat(chunks) }));
@@ -145,4 +145,81 @@ describe('dev data middleware: non-GET (Acceptance 5; ruling 15 → 405, Allow: 
       expect(fs.readFileSync(path.join(root, 'hello.bin')).equals(HELLO)).toBe(true);
     });
   }
+});
+
+describe('dev data middleware: S2 strengthening (rulings 15, 16; S2-6 to S2-9)', () => {
+  for (const p of ['/__data/..', '/__data/.']) {
+    it(`rejects the bare name ${p} with 400 (doc §Data source "no .."; ruling 15; S2-6)`, async () => {
+      const r = await send('GET', p);
+      expect(r.status, p).toBe(400);
+    });
+  }
+
+  it('checks the method before the name: POST /__data/..%2Fx → 405 with Allow: GET (ruling 15; S2-7)', async () => {
+    const r = await send('POST', '/__data/..%2Fx');
+    expect(r.status).toBe(405);
+    expect(r.headers['allow']).toBe('GET');
+  });
+
+  it('answers a directory name with 404 (ruling 16, isFile; S2-8)', async () => {
+    const r = await send('GET', '/__data/nested');
+    expect(r.status).toBe(404);
+  });
+
+  it('passes a non-/__data URL to next() and writes no response itself (registered without a prefix; S2-9)', async () => {
+    // The harness's next() answers 599 "next() called"; any other status means the handler replied.
+    const r = await send('GET', '/other.txt');
+    expect(r.status).toBe(599);
+    expect(r.body.toString('utf8')).toBe('next() called');
+  });
+});
+
+describe('dev data middleware: index.json is generated per request and never shadowed (ruling 14; S2-5)', () => {
+  let root2 = '';
+  let server2: http.Server;
+  let port2 = 0;
+  const REAL_INDEX = JSON.stringify(['SHADOW-real-index-file']);
+
+  beforeAll(async () => {
+    root2 = fs.mkdtempSync(path.join(os.tmpdir(), 'framedisplay-mw2-'));
+    fs.writeFileSync(path.join(root2, 'before.bin'), 'b');
+    fs.writeFileSync(path.join(root2, 'index.json'), REAL_INDEX); // a real index.json in the folder
+    let handler: ReturnType<typeof dataMiddleware>;
+    try {
+      handler = dataMiddleware(root2); // constructed BEFORE after.bin exists
+    } catch (e) {
+      handler = () => {
+        throw e;
+      };
+    }
+    server2 = http.createServer((req, res) => {
+      try {
+        handler(req, res, () => {
+          res.statusCode = 599;
+          res.end('next() called');
+        });
+      } catch (e) {
+        res.statusCode = 500;
+        res.end(String(e));
+      }
+    });
+    await new Promise<void>((r) => server2.listen(0, '127.0.0.1', r));
+    port2 = (server2.address() as AddressInfo).port;
+  });
+
+  afterAll(async () => {
+    if (server2) await new Promise<void>((r) => server2.close(() => r()));
+    if (root2) fs.rmSync(root2, { recursive: true, force: true });
+  });
+
+  it('lists a file created after the middleware was constructed, and serves the generated listing, not the real index.json', async () => {
+    fs.writeFileSync(path.join(root2, 'after.bin'), 'a');
+    const r = await send('GET', '/__data/index.json', port2);
+    expect(r.status).toBe(200);
+    expect(r.body.toString('utf8')).not.toBe(REAL_INDEX);
+    const list = JSON.parse(r.body.toString('utf8')) as unknown;
+    expect(Array.isArray(list)).toBe(true);
+    expect(list).toEqual(expect.arrayContaining(['after.bin', 'before.bin']));
+    expect(list).not.toContain('SHADOW-real-index-file');
+  });
 });
