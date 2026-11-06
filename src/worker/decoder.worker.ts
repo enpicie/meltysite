@@ -37,6 +37,7 @@ function open(ha6: ArrayBuffer, cgBuf: ArrayBuffer, pal: ArrayBuffer): void {
       imageCount: file.imageCount,
       paletteCount: pals.length,
       timings: { ha6Ms, palMs, cgIndexMs },
+      warnings: file.buildWarnings,
     });
   } catch (e) {
     cg = null;

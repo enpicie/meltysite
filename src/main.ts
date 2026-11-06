@@ -224,6 +224,10 @@ async function openCharacter(source: DataSource): Promise<void> {
       imageCount = m.imageCount;
       const parseMs = m.timings.ha6Ms + m.timings.palMs + m.timings.cgIndexMs;
       controls.setStatus(`${source.label} · read ${Math.round(readMs)}ms · parse ${Math.round(parseMs)}ms`);
+      const bw = m.warnings; // S4-G1: cell-table build warnings, logged once per open when non-zero
+      if (bw.clipped || bw.typeMismatch || bw.skippedAligns) {
+        console.warn(`${charBase}.cg cell table: clipped ${bw.clipped}, type mismatches ${bw.typeMismatch}, skipped ${bw.skippedAligns}`);
+      }
       controls.setPatterns(m.character.patterns); // selects the default pattern, frame 0, renders
       if (m.character.patterns.length === 0) render();
     } else if (m.kind === 'error' && m.image === undefined) {

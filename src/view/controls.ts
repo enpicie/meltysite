@@ -158,7 +158,6 @@ export class Controls {
       lines.push(`type     ${info.spriteType ?? '—'}`);
       lines.push(`offset   (${frame.offsetX}, ${frame.offsetY})`);
       const boxes = [...frame.boxes].sort((a, b) => a[0] - b[0]);
-      lines.push(`boxes    ${boxes.length}`);
       for (const [slot, [x1, y1, x2, y2]] of boxes) {
         lines.push(`slot ${String(slot).padStart(2, '0')} ${slotCategory(slot).name} [${x1}, ${y1}, ${x2}, ${y2}]`);
       }

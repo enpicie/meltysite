@@ -29,6 +29,8 @@ export type FromWorker =
       imageCount: number;
       paletteCount: number;
       timings: OpenTimings;
+      /** Cell-table build counts (CgFile.buildWarnings; S4-G1). */
+      warnings: CgWarnings;
     }
   | ({
       kind: 'decoded';
