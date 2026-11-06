@@ -11,3 +11,16 @@ dist/
 *.pat
 *.cpf
 *.p
+
+# S1 ruling 55: case variants and .wmt
+*.wmt
+*.CG
+*.Cg
+*.PAL
+*.Pal
+*.lst
+*.Lst
+*.PAT
+*.CPF
+*.P
+*.Ha6
