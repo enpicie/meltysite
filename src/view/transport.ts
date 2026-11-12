@@ -136,7 +136,7 @@ export class Transport {
     this.scrub.max = String(Math.max(s.count - 1, 0));
     this.scrub.value = String(none ? 0 : s.frame);
     this.pos.textContent = none ? '' : `${s.frame} / ${s.count} · ${s.durationText}`;
-    this.play.textContent = s.playing ? '❚❚' : '▶';
+    this.play.textContent = s.playing ? '❚❚' : '▶︎'; // U+FE0E: text style, not emoji (as in index.html)
     this.play.setAttribute('aria-label', s.playing ? 'Pause' : 'Play');
     this.loopBtn.setAttribute('aria-pressed', String(s.loop));
     this.speedSel.value = String(s.speed);

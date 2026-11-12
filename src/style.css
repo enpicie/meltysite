@@ -230,6 +230,11 @@ select:disabled {
   border-radius: 4px;
   background: rgba(0, 0, 0, 0.6);
   color: #ffd27b;
+  width: max-content;
+  max-width: calc(100% - 2rem);
+  white-space: pre-line;
+  text-align: center;
+  line-height: 1.5;
 }
 #legend {
   display: flex;
