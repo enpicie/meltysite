@@ -1,21 +1,32 @@
-// Pattern / frame / zoom controls, readout and status line (doc §Controls and readout;
-// rulings 46–51). Binds the elements declared in index.html.
+// Readout, status line and box legend (phase-1.md §Controls and readout, rulings 46–51;
+// phase-2-poc.md §UI Readout, Status line, Boxes; R7, R9, D21). Pattern, frame and zoom
+// controls moved to patternList.ts and transport.ts in phase 2.
 import type { Frame, Pattern } from '../formats/ha6';
-import { slotCategory } from './stage';
-
-function el<T extends HTMLElement>(id: string): T {
-  const e = document.getElementById(id);
-  if (!e) throw new Error(`#${id} missing from index.html`);
-  return e as T;
-}
+import { el, keepFocus } from './dom';
+import { gameFrames } from './playback';
+import { CATEGORIES, slotCategory } from './stage';
 
 /** `id — name`, or the id alone when the pattern has no name (ruling 30). */
 export function patternLabel(p: Pattern): string {
   return p.name ? `${p.id} — ${p.name}` : `${p.id}`;
 }
 
+/** "3f", or "none (1 assumed)" for an untagged frame (D11); 0 notes that it plays as 1. */
+export function durationText(frame: Frame | null): string {
+  if (!frame) return '';
+  if (frame.duration === undefined) return 'none (1 assumed)';
+  if (frame.duration < 1) return `${frame.duration}f (plays as ${gameFrames(frame.duration)})`;
+  return `${frame.duration}f`;
+}
+
 export interface ReadoutInfo {
   pattern: Pattern;
+  /** e.g. "Full (akiha_1.txt)"; null for a single-file character. */
+  moon: string | null;
+  /** The HA6 file the pattern came from. */
+  layer: string;
+  /** Set when the name was borrowed from an earlier layer (D10). */
+  nameFrom: string | null;
   frameIndex: number;
   frame: Frame | null;
   /** e.g. "36 · aki00_036.bmp", "36 · decoding…", or a missing-sprite reason (ruling 45). */
@@ -24,136 +35,36 @@ export interface ReadoutInfo {
   spriteType: string | null;
 }
 
-export class Controls {
-  readonly folder = el<HTMLInputElement>('folder');
-  private readonly patternSel = el<HTMLSelectElement>('pattern');
-  private readonly frameInput = el<HTMLInputElement>('frame');
-  private readonly prevBtn = el<HTMLButtonElement>('prev');
-  private readonly nextBtn = el<HTMLButtonElement>('next');
-  private readonly zoomSel = el<HTMLSelectElement>('zoom');
-  private readonly readout = el<HTMLPreElement>('readout');
-  private readonly status = el<HTMLElement>('status');
+export class Readout {
+  private readonly app = el<HTMLElement>('app');
+  private readonly pre = el<HTMLPreElement>('readout');
+  private readonly toggleBtn = el<HTMLButtonElement>('readout-toggle');
 
-  private patterns: Pattern[] = [];
-  private patternIndex = -1;
-  private frame = 0;
-  private readonly onChange: () => void;
-
-  constructor(onChange: () => void) {
-    this.onChange = onChange;
-    this.patternSel.addEventListener('change', () => {
-      this.selectPattern(this.patternSel.selectedIndex);
-    });
-    this.frameInput.addEventListener('change', () => {
-      const n = this.frameCount();
-      if (n === 0) return;
-      const v = Math.trunc(Number(this.frameInput.value));
-      this.frame = Number.isFinite(v) ? Math.min(Math.max(v, 0), n - 1) : 0; // typed values clamp
-      this.sync();
-      this.onChange();
-    });
-    this.prevBtn.addEventListener('click', () => this.stepFrame(-1));
-    this.nextBtn.addEventListener('click', () => this.stepFrame(1));
-    this.zoomSel.addEventListener('change', () => this.onChange());
-    // One keydown listener (ruling 50): ←/→ frames, ↑/↓ patterns; ignored inside form controls.
-    window.addEventListener('keydown', (e) => {
-      const t = e.target as HTMLElement | null;
-      if (t && /^(INPUT|SELECT|TEXTAREA)$/.test(t.tagName)) return;
-      const step: Record<string, () => void> = {
-        ArrowLeft: () => this.stepFrame(-1),
-        ArrowRight: () => this.stepFrame(1),
-        ArrowUp: () => this.stepPattern(-1),
-        ArrowDown: () => this.stepPattern(1),
-      };
-      const f = step[e.key];
-      if (!f) return;
-      e.preventDefault();
-      f();
-    });
+  constructor() {
+    keepFocus(this.toggleBtn);
+    this.toggleBtn.addEventListener('click', () => this.toggle());
   }
 
-  get zoom(): number {
-    return Number(this.zoomSel.value) || 2;
-  }
-
-  get current(): { pattern: Pattern; frameIndex: number; frame: Frame | null } | null {
-    const p = this.patterns[this.patternIndex];
-    if (!p) return null;
-    return { pattern: p, frameIndex: this.frame, frame: p.frames[this.frame] ?? null };
-  }
-
-  /** Load a character's patterns and select the default (ruling 47) at frame 0. */
-  setPatterns(patterns: Pattern[]): void {
-    this.patterns = patterns;
-    this.patternSel.replaceChildren(
-      ...patterns.map((p) => {
-        const o = document.createElement('option');
-        o.value = String(p.id);
-        o.textContent = patternLabel(p);
-        return o;
-      }),
-    );
-    const zero = patterns.findIndex((p) => p.id === 0);
-    this.selectPattern(patterns.length === 0 ? -1 : zero >= 0 ? zero : 0);
+  toggle(): void {
+    const hidden = this.app.classList.toggle('readout-hidden');
+    this.toggleBtn.setAttribute('aria-expanded', String(!hidden));
   }
 
   clear(): void {
-    this.patterns = [];
-    this.patternIndex = -1;
-    this.frame = 0;
-    this.patternSel.replaceChildren();
-    this.sync();
-    this.readout.textContent = '';
-  }
-
-  private frameCount(): number {
-    return this.patterns[this.patternIndex]?.frames.length ?? 0;
-  }
-
-  private selectPattern(i: number): void {
-    this.patternIndex = i;
-    this.frame = 0; // changing pattern resets the frame (ruling 49)
-    this.sync();
-    this.onChange();
-  }
-
-  /** Frame stepping wraps (ruling 49). */
-  stepFrame(d: number): void {
-    const n = this.frameCount();
-    if (n === 0) return;
-    this.frame = (((this.frame + d) % n) + n) % n;
-    this.sync();
-    this.onChange();
-  }
-
-  /** Pattern stepping wraps (ruling 49). */
-  stepPattern(d: number): void {
-    const n = this.patterns.length;
-    if (n === 0) return;
-    this.selectPattern((((this.patternIndex + d) % n) + n) % n);
-  }
-
-  private sync(): void {
-    if (this.patternIndex >= 0) this.patternSel.selectedIndex = this.patternIndex;
-    const n = this.frameCount();
-    const none = n === 0; // zero-frame pattern: frame controls disabled (ruling 49)
-    this.frameInput.disabled = none;
-    this.prevBtn.disabled = none;
-    this.nextBtn.disabled = none;
-    this.patternSel.disabled = this.patterns.length === 0;
-    this.frameInput.min = '0';
-    this.frameInput.max = String(Math.max(n - 1, 0));
-    this.frameInput.value = none ? '' : String(this.frame);
+    this.pre.textContent = '';
   }
 
   /** Monospace block, one field per line; boxes in ascending slot order (ruling 51). */
-  setReadout(info: ReadoutInfo): void {
+  set(info: ReadoutInfo): void {
     const { pattern, frameIndex, frame } = info;
-    const lines = [`pattern  ${patternLabel(pattern)}`];
+    const lines = [`pattern  ${patternLabel(pattern)}${info.nameFrom ? `  (name from ${info.nameFrom})` : ''}`];
+    if (info.moon) lines.push(`moon     ${info.moon}`);
+    lines.push(`layer    ${info.layer}`);
     if (!frame) {
       lines.push('frame    no frames');
     } else {
       lines.push(`frame    ${frameIndex} / ${pattern.frames.length}`);
+      lines.push(`duration ${durationText(frame)}`);
       lines.push(`sprite   ${info.sprite}`);
       lines.push(`type     ${info.spriteType ?? '—'}`);
       lines.push(`offset   (${frame.offsetX}, ${frame.offsetY})`);
@@ -162,11 +73,67 @@ export class Controls {
         lines.push(`slot ${String(slot).padStart(2, '0')} ${slotCategory(slot).name} [${x1}, ${y1}, ${x2}, ${y2}]`);
       }
     }
-    this.readout.textContent = lines.join('\n');
+    this.pre.textContent = lines.join('\n');
+  }
+}
+
+export class Status {
+  private readonly elStatus = el<HTMLElement>('status');
+  private readonly source = el<HTMLElement>('source');
+
+  set(text: string, error = false): void {
+    this.elStatus.textContent = text;
+    this.elStatus.title = text;
+    this.elStatus.classList.toggle('error', error);
   }
 
-  setStatus(text: string, error = false): void {
-    this.status.textContent = text;
-    this.status.classList.toggle('error', error);
+  setSource(label: string): void {
+    this.source.textContent = label;
   }
+}
+
+/** Seven toggle chips in ha6.md category colors, all on by default (R7, D21). */
+export class Legend {
+  private readonly root = el<HTMLElement>('legend');
+  readonly visible: boolean[] = CATEGORIES.map(() => true);
+  private readonly buttons: HTMLButtonElement[];
+
+  constructor(onChange: () => void) {
+    this.buttons = CATEGORIES.map((c, i) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.setAttribute('aria-pressed', 'true');
+      b.title = `Slots ${c.slots}: show / hide (B toggles all)`;
+      const sw = document.createElement('span');
+      sw.className = 'swatch';
+      sw.style.background = `rgb(${c.rgb.join(', ')})`;
+      const label = document.createElement('span');
+      label.textContent = `${c.label} ${c.slots}`;
+      b.append(sw, label);
+      keepFocus(b);
+      b.addEventListener('click', () => {
+        this.visible[i] = !this.visible[i];
+        this.sync();
+        onChange();
+      });
+      return b;
+    });
+    this.root.replaceChildren(...this.buttons);
+  }
+
+  /** B: all off if any is on, otherwise all on. */
+  toggleAll(): void {
+    const to = !this.visible.some((v) => v);
+    this.visible.fill(to);
+    this.sync();
+  }
+
+  private sync(): void {
+    this.buttons.forEach((b, i) => b.setAttribute('aria-pressed', String(this.visible[i])));
+  }
+}
+
+/** The data folder input (phase 1 ruling 10). */
+export function folderInput(): HTMLInputElement {
+  return el<HTMLInputElement>('folder');
 }
