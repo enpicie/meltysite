@@ -176,3 +176,59 @@ describe('S5 T7 directorySource(files) (F11, Q2-3, S2 tie-break; doc §Data sour
     }
   });
 });
+
+// Phase 2 (docs/design/phase-2-poc.md §DataSource, D3; test plan 1): listTopLevel() — the roster
+// is built from top-level names only, so old/ copies picked up by the folder picker never add a
+// character whose files can't resolve.
+describe('Phase 2 listTopLevel() (D3)', () => {
+  let warn: ReturnType<typeof vi.spyOn>;
+
+  beforeEach(() => {
+    warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    warn.mockRestore();
+    vi.unstubAllGlobals();
+  });
+
+  it('directorySource: only files directly inside the picked folder; nested files are excluded', async () => {
+    const src = directorySource([
+      pickedFile('data/akiha_0.txt', [1]),
+      pickedFile('data/akiha.HA6', [2]),
+      pickedFile('data/old/b_arc_0.txt', [3]),
+      pickedFile('data/_csel/csel_akiha.txt', [4]),
+      pickedFile('data/old/deeper/x.HA6', [5]),
+    ]);
+    expect((await src.listTopLevel()).sort()).toEqual(['akiha.HA6', 'akiha_0.txt']);
+    // list() keeps its phase 1 behavior: any depth.
+    expect((await src.list()).sort()).toEqual(['akiha.HA6', 'akiha_0.txt', 'b_arc_0.txt', 'csel_akiha.txt', 'x.HA6']);
+  });
+
+  it('directorySource: every top-level name reads its own top-level file even when a nested duplicate exists', async () => {
+    const src = directorySource([pickedFile('data/old/akiha_0.txt', [9]), pickedFile('data/akiha_0.txt', [1])]);
+    expect(await src.listTopLevel()).toEqual(['akiha_0.txt']);
+    expect([...new Uint8Array(await src.read('akiha_0.txt'))]).toEqual([1]);
+  });
+
+  it('directorySource: a flat selection (no folder part) falls back to all files', async () => {
+    const flat = [new File([new Uint8Array([1])], 'akiha_0.txt'), new File([new Uint8Array([2])], 'akiha.HA6')];
+    expect((await directorySource(flat).listTopLevel()).sort()).toEqual(['akiha.HA6', 'akiha_0.txt']);
+  });
+
+  it('directorySource: listTopLevel() reads nothing (no File.arrayBuffer call)', async () => {
+    const f = pickedFile('data/akiha_0.txt', [1]);
+    const spy = vi.spyOn(f, 'arrayBuffer');
+    await directorySource([f]).listTopLevel();
+    expect(spy).not.toHaveBeenCalled();
+  });
+
+  it('httpSource: listTopLevel() equals list() and shares its single index.json fetch', async () => {
+    const seen = stubFetch({ '/__data/index.json': INDEX_OK });
+    const src = httpSource('/__data');
+    const top = await src.listTopLevel();
+    expect(top).toEqual(await src.list());
+    expect(top).toEqual(['akiha.HA6', 'akiha.cg']);
+    expect(indexFetches(seen)).toBe(1);
+  });
+});
