@@ -7,26 +7,62 @@
   </head>
   <body>
     <header id="bar">
-      <label>Data folder <input id="folder" type="file" webkitdirectory multiple /></label>
-      <label>Pattern <select id="pattern"></select></label>
-      <span class="group">
-        <label for="frame">Frame</label>
-        <button id="prev" type="button" aria-label="Previous frame">◀</button>
-        <input id="frame" type="number" min="0" step="1" />
-        <button id="next" type="button" aria-label="Next frame">▶</button>
-      </span>
-      <label>Zoom
-        <select id="zoom">
-          <option value="1">1×</option>
-          <option value="2" selected>2×</option>
-          <option value="3">3×</option>
-          <option value="4">4×</option>
-        </select>
+      <span class="brand">framedisplay</span>
+      <label class="field">Character <select id="char" disabled></select></label>
+      <div id="moons" role="radiogroup" aria-label="Moon"></div>
+      <span class="spacer"></span>
+      <span id="source" class="muted"></span>
+      <label class="button" id="folder-label" title="Pick the extracted game data folder">
+        <span aria-hidden="true">📁</span> Data folder
+        <input id="folder" type="file" webkitdirectory multiple />
       </label>
     </header>
-    <main id="view">
-      <canvas id="stage" width="800" height="600"></canvas>
-      <pre id="readout" aria-label="Frame readout"></pre>
+    <main id="app">
+      <aside id="patterns" aria-label="Patterns">
+        <input id="search" type="search" placeholder="Search patterns  ( / )" autocomplete="off" spellcheck="false" />
+        <ol id="plist" aria-label="Pattern list"></ol>
+        <div id="pcount" class="muted"></div>
+      </aside>
+      <section id="center">
+        <div id="stage-wrap">
+          <canvas id="stage"></canvas>
+          <div id="stage-msg" hidden></div>
+        </div>
+        <div id="legend" aria-label="Box categories"></div>
+        <div id="transport">
+          <button id="t-first" type="button" title="First frame (Home)" aria-label="First frame">⏮</button>
+          <button id="t-prev" type="button" title="Previous frame (←)" aria-label="Previous frame">◀</button>
+          <button id="t-play" type="button" title="Play / pause (Space)" aria-label="Play">▶</button>
+          <button id="t-next" type="button" title="Next frame (→)" aria-label="Next frame">▶|</button>
+          <button id="t-last" type="button" title="Last frame (End)" aria-label="Last frame">⏭</button>
+          <input id="t-scrub" type="range" min="0" max="0" value="0" step="1" aria-label="Frame" />
+          <span id="t-pos" class="mono"></span>
+          <button id="t-loop" type="button" title="Loop (L)" aria-pressed="true">⟲ Loop</button>
+          <label class="field" title="Speed ([ and ])">Speed
+            <select id="t-speed">
+              <option value="0.25">0.25×</option>
+              <option value="0.5">0.5×</option>
+              <option value="1" selected>1×</option>
+              <option value="2">2×</option>
+            </select>
+          </label>
+          <label class="field" title="Zoom (F, + and −)">Zoom
+            <select id="t-zoom">
+              <option value="fit" selected>Fit</option>
+              <option value="1">1×</option>
+              <option value="2">2×</option>
+              <option value="3">3×</option>
+              <option value="4">4×</option>
+              <option value="5">5×</option>
+              <option value="6">6×</option>
+            </select>
+          </label>
+        </div>
+      </section>
+      <aside id="side">
+        <button id="readout-toggle" type="button" title="Show / hide the readout (R)" aria-expanded="true">Readout</button>
+        <pre id="readout" aria-label="Frame readout"></pre>
+      </aside>
     </main>
     <footer id="status" role="status"></footer>
     <script type="module" src="/src/main.ts"></script>
