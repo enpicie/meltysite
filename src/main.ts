@@ -12,7 +12,7 @@ import type { Frame } from './formats/ha6';
 import { parseManifest } from './formats/manifest';
 import type { FromWorker, OpenGraphics, SpriteMeta, ToWorker } from './worker/protocol';
 import { folderInput, Legend, Readout, Status, durationText } from './view/controls';
-import { PatternList } from './view/patternList';
+import { PatternList, queryAfter } from './view/patternList';
 import { FILE_PREFIX, Picker } from './view/picker';
 import { PlaybackClock } from './view/playback';
 import { MAX_ZOOM, MIN_ZOOM, Stage } from './view/stage';
@@ -23,6 +23,15 @@ const NAME_RE = /^[A-Za-z0-9_.\-]+$/;
 const PALETTE = 0; // palette 0 only (R10); the index is part of the API (phase 1 §Worker)
 const LRU_SIZE = 256;
 const NO_CG_TEXT = 'no .cg for this character (.pat graphics not supported)';
+/** Footer line while no data source is loaded (phase 1 wording, kept). */
+const PICK_FOLDER_TEXT = 'Pick the extracted data folder (📁 Data folder) to load files.';
+/**
+ * Stage overlay while no data source is loaded (acceptance review A1): what to do, in plain
+ * words. The .env.local route exists only on the dev server, so the built page omits it.
+ */
+const SETUP_TEXT = import.meta.env.DEV
+  ? 'No game data loaded.\nClick 📁 Data folder (top right) and choose the extracted data folder,\nor put MBAACC_DATA=<that folder> in .env.local and restart npm run dev.'
+  : 'No game data loaded.\nClick 📁 Data folder (top right) and choose the extracted data folder.';
 
 // ---------------------------------------------------------------------------
 // LRU of decoded bitmaps keyed by (image, palette) (phase 1 §Worker; ruling 27)
@@ -126,6 +135,8 @@ const cache = new BitmapLru(LRU_SIZE);
 const clock = new PlaybackClock();
 
 let source: DataSource | null = null;
+/** True once startup has found no dev data and is waiting for the folder picker (A1). */
+let awaitingSource = false;
 let names: string[] = [];
 let roster: Roster = { main: [], special: [] };
 let sel: Selection | null = null;
@@ -273,8 +284,9 @@ function onDecodeReply(m: Extract<FromWorker, { kind: 'decoded' | 'empty' | 'err
 function render(): void {
   const z = effectiveZoom();
   const p = currentPattern();
-  stageMsg.hidden = !(character && workerGraphics === 'none');
-  stageMsg.textContent = NO_CG_TEXT;
+  const msg = awaitingSource ? SETUP_TEXT : character && workerGraphics === 'none' ? NO_CG_TEXT : null;
+  stageMsg.hidden = msg === null;
+  stageMsg.textContent = msg ?? '';
   if (!p || !character) {
     stage.draw(null, z);
     readout.clear();
@@ -489,6 +501,7 @@ async function openMoon(entry: RosterEntry, moon: number, characterChange: boole
   const resume = !characterChange && clock.playing;
   pause();
   sel = { kind: 'roster', key: entry.key, display: entry.display, moon, manifest: variant.manifest };
+  list.setQuery(queryAfter(characterChange ? 'character' : 'moon', list.query));
   picker.showCharacter(entry.key);
   if (characterChange) picker.setMoons(entry.variants.map((v) => v.index), moon);
   else picker.showMoon(moon);
@@ -555,6 +568,7 @@ async function openFile(base: string): Promise<void> {
   const token = ++openToken;
   pause();
   sel = { kind: 'file', key: base, display: base, moon: null, manifest: null };
+  list.setQuery(queryAfter('character', list.query));
   picker.showCharacter(FILE_PREFIX + base);
   picker.setMoons([], null);
   manifestWarnings = [];
@@ -674,6 +688,8 @@ window.addEventListener('keydown', (e) => {
 
 async function useSource(src: DataSource): Promise<void> {
   source = src;
+  awaitingSource = false;
+  render();
   status.setSource(src.label);
   try {
     names = await src.listTopLevel();
@@ -711,13 +727,20 @@ async function start(): Promise<void> {
       await dev.list(); // ok + JSON content type + array of strings
     } catch {
       // no dev middleware: fall back to the folder picker without an error
-      status.set('Pick the extracted data folder (📁 Data folder) to load files.');
+      waitForFolder();
       return;
     }
     await useSource(dev);
     return;
   }
-  status.set('Pick the extracted data folder (📁 Data folder) to load files.');
+  waitForFolder();
+}
+
+/** No source yet: say what to do in the footer (phase 1) and on the stage (A1). */
+function waitForFolder(): void {
+  awaitingSource = true;
+  status.set(PICK_FOLDER_TEXT);
+  render();
 }
 
 void start();

@@ -10,6 +10,15 @@ export function matches(p: { id: number; name: string }, query: string): boolean
   return String(p.id).startsWith(q) || p.name.toLowerCase().includes(q.toLowerCase());
 }
 
+/**
+ * The search text after the view changes (caller ruling on acceptance review A9): a character
+ * change clears it; a moon change keeps it, like the pattern and frame (R4), so the same
+ * filtered moves can be compared across moons.
+ */
+export function queryAfter(change: 'character' | 'moon', query: string): string {
+  return change === 'character' ? '' : query;
+}
+
 export class PatternList {
   private readonly search = el<HTMLInputElement>('search');
   private readonly list = el<HTMLOListElement>('plist');
@@ -41,6 +50,13 @@ export class PatternList {
 
   get query(): string {
     return this.search.value;
+  }
+
+  /** Sets the search text and refilters (no callback). */
+  setQuery(q: string): void {
+    if (this.search.value === q) return;
+    this.search.value = q;
+    this.refilter();
   }
 
   focusSearch(): void {
