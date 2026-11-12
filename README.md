@@ -39,10 +39,14 @@ Stop the server with `Ctrl+C` in its terminal.
 
 ### Without `.env.local`: the folder picker
 
-If `MBAACC_DATA` isn't set, the page says "Pick the extracted data folder". Click
-**📁 Data folder** in the top bar and choose the data folder. The browser asks to confirm that
-the site may read the folder's files; the files stay on your machine. The folder picker works
-in Chromium-based browsers, Firefox and Safari.
+If `MBAACC_DATA` isn't set, the page says "No game data loaded" and tells you what to do.
+Click **📁 Data folder** in the top bar and choose the data folder. The page reads the files in
+the browser; nothing is uploaded.
+
+The folder picker is the browser's folder upload (`<input type="file" webkitdirectory>`). The
+phase 1 design expects it to work in Chromium, Firefox and Safari
+([`phase-1.md`](docs/design/phase-1.md) §Decisions), but no browser's folder picker has been
+tried with this build yet.
 
 ## Using it
 
