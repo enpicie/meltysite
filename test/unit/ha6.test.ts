@@ -341,3 +341,71 @@ describe('S5 T2 (F4): a huge length prefix ends in an error, not an allocation o
     expect((thrown as Error).message).toContain('ATGV');
   });
 });
+
+// Phase 2 (docs/design/phase-2-poc.md §Duration and playback; test plan 1): the parser keeps the
+// duration tags it used to skip. ha6.md §Argument table: AFD0–AFD9 take no argument (digit =
+// duration), AFDL takes one word (duration, long form).
+describe('Phase 2: frame duration (ha6.md §Argument table AFD0–AFD9, AFDL)', () => {
+  it('AFD1–AFD9 set duration to the digit; AFD0 sets 0', () => {
+    const buf = buildHa6((w) => {
+      w.pstr(0);
+      for (let d = 0; d <= 9; d++) w.fstr().afst().afgp(0, d).tag(`AFD${d}`).afed().fend();
+      w.pend();
+    });
+    expect(pattern(parseHa6(buf), 0).frames.map((f) => f.duration)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
+  });
+
+  it('AFDL n sets duration to n (one i32 word)', () => {
+    const buf = buildHa6((w) => {
+      w.pstr(0).fstr().afst().afgp(0, 1).tag('AFDL').i32(37).afed().fend().pend();
+    });
+    expect(pattern(parseHa6(buf), 0).frames[0].duration).toBe(37);
+  });
+
+  it('a frame with no duration tag has duration undefined and is counted', () => {
+    const buf = buildHa6((w) => {
+      w.pstr(0).fstr().afst().afgp(0, 1).afed().fend();
+      w.fstr().afst().afgp(0, 2).tag('AFD3').afed().fend().pend();
+    });
+    const stats = new Ha6Stats();
+    const frames = pattern(parseHa6(buf, stats), 0).frames;
+    expect(frames[0].duration).toBeUndefined();
+    expect(frames[1].duration).toBe(3);
+    expect(stats.framesWithoutDuration).toBe(1);
+    expect(stats.framesWithSeveralDurations).toBe(0);
+  });
+
+  it('two duration tags in one frame: the last wins, and framesWithSeveralDurations counts the frame once', () => {
+    const buf = buildHa6((w) => {
+      w.pstr(0).fstr().afst().afgp(0, 1).tag('AFD2').tag('AFDL').i32(11).afed().fend();
+      w.fstr().afst().afgp(0, 1).tag('AFDL').i32(11).tag('AFD4').tag('AFD5').afed().fend().pend();
+    });
+    const stats = new Ha6Stats();
+    const frames = pattern(parseHa6(buf, stats), 0).frames;
+    expect(frames.map((f) => f.duration)).toEqual([11, 5]);
+    expect(stats.framesWithSeveralDurations).toBe(2);
+    expect(stats.framesWithoutDuration).toBe(0);
+  });
+
+  it('a frame without an AF block counts as without duration', () => {
+    const buf = buildHa6((w) => {
+      w.pstr(0).fstr().box('HRNM', 0, A).fend().pend();
+    });
+    const stats = new Ha6Stats();
+    expect(pattern(parseHa6(buf, stats), 0).frames[0].duration).toBeUndefined();
+    expect(stats.framesWithoutDuration).toBe(1);
+  });
+
+  it('AFDL in an unaligned stream reads its word at the odd offset and the rest of the frame stays intact', () => {
+    const buf = buildHa6((w) => {
+      // PTT2 with a 3-byte name leaves every later tag 3 bytes off 4-byte alignment.
+      w.pstr(0).lenBytes('PTT2', [0x61, 0x62, 0x63]);
+      w.fstr().afst().afgp(0, 42).tag('AFDL').i32(260).afof(-5, 9).afed().box('HRNM', 0, A).fend().pend();
+    });
+    const p = pattern(parseHa6(buf), 0);
+    expect(p.name).toBe('abc');
+    const f = p.frames[0];
+    expect([f.spriteId, f.duration, f.offsetX, f.offsetY]).toEqual([42, 260, -5, 9]);
+    expect(boxes(f)).toEqual([[0, A]]);
+  });
+});

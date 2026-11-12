@@ -11,6 +11,12 @@ export interface Frame {
   offsetX: number;
   offsetY: number;
   boxes: Map<number, Box>;
+  /**
+   * Duration in game frames from AFD0–AFD9 (the digit) or AFDL (its word); a later duration tag
+   * in the same frame wins (as ruling 32 does for offsets). Undefined when the frame has none
+   * (phase-2-poc.md §Duration and playback).
+   */
+  duration?: number;
 }
 
 export interface Pattern {
@@ -42,6 +48,10 @@ export class Ha6Stats {
   slotsEndedImplicitly = 0;
   /** Ruling 30 measurement: non-empty patterns with no PTT2. */
   nonEmptyWithoutPtt2 = 0;
+  /** Phase 2 (Q4): frames that end with no AFD0–AFD9/AFDL tag. */
+  framesWithoutDuration = 0;
+  /** Phase 2 (Q4): frames carrying two or more duration tags (the last one wins). */
+  framesWithSeveralDurations = 0;
 }
 
 const MAGIC = 'Hantei6DataFile';
@@ -126,6 +136,8 @@ interface Ctx {
   scopes: Scope[];
   pattern: OpenPattern | null;
   frame: Frame | null;
+  /** Duration tags seen in the open frame (phase 2 stats). */
+  frameDurations: number;
   frameSlots: Map<number, SlotRecord> | null;
   patterns: Pattern[];
   seenIds: Set<number>;
@@ -252,6 +264,7 @@ def('pattern', ['FSTR'], (_r, ctx) => {
   p.frames.push(f);
   p.frameSlots.push(slots);
   ctx.frame = f;
+  ctx.frameDurations = 0;
   ctx.frameSlots = slots;
   ctx.scopes.push('frame');
 });
@@ -259,6 +272,10 @@ def('pattern', ['FSTR'], (_r, ctx) => {
 // frame ---------------------------------------------------------------------
 
 def('frame', ['FEND'], (_r, ctx) => {
+  if (ctx.stats) {
+    if (ctx.frameDurations === 0) ctx.stats.framesWithoutDuration++;
+    else if (ctx.frameDurations > 1) ctx.stats.framesWithSeveralDurations++;
+  }
   ctx.frame = null;
   ctx.frameSlots = null;
   ctx.scopes.pop();
@@ -334,10 +351,16 @@ for (const c of ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'X']) {
     f.offsetY = v;
   });
 }
-def('af', ['AFD0', 'AFD1', 'AFD2', 'AFD3', 'AFD4', 'AFD5', 'AFD6', 'AFD7', 'AFD8', 'AFD9', 'AFF1', 'AFF2'], {
-  words: 0,
-});
-def('af', ['AFDL', 'AFFL', 'AFFE', 'AFAX', 'AFAY', 'AFAZ'], { words: 1 });
+// ha6.md §Argument table: AFD0–AFD9 carry no argument (digit = duration); AFDL has one word
+// (duration, long form). Phase 2 keeps the value; a later duration tag in the frame wins.
+function setDuration(ctx: Ctx, v: number): void {
+  currentFrame(ctx).duration = v;
+  ctx.frameDurations++;
+}
+for (let d = 0; d <= 9; d++) def('af', [`AFD${d}`], (_r, ctx) => setDuration(ctx, d));
+def('af', ['AFDL'], (r, ctx) => setDuration(ctx, r.i32()));
+def('af', ['AFF1', 'AFF2'], { words: 0 });
+def('af', ['AFFL', 'AFFE', 'AFAX', 'AFAY', 'AFAZ'], { words: 1 });
 def('af', ['AFJP', 'AFJC', 'AFHK', 'AFPR', 'AFCT', 'AFLP', 'AFRT', 'AFPA', 'AFPL', 'AFID', 'AFJH'], { words: 1 });
 def('af', ['AFAL', 'AFZM', 'AFTN'], { words: 2 });
 def('af', ['AFRG', 'AFGX'], { words: 3 });
@@ -389,6 +412,7 @@ export function parseHa6(buffer: ArrayBuffer, stats?: Ha6Stats): CharacterData {
     scopes: ['top'],
     pattern: null,
     frame: null,
+    frameDurations: 0,
     frameSlots: null,
     patterns: [],
     seenIds: new Set(),
