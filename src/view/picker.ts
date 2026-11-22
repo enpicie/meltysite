@@ -1,5 +1,5 @@
 // Character select and moon segmented control (phase-2-poc.md §UI; R3, R4, D6, D20).
-import { moonLabel, type Roster } from '../data/roster';
+import { moonLabel, type Roster, type RosterEntry } from '../data/roster';
 import { el, keepFocus } from './dom';
 
 /** Value of the extra option for a `?char` base that isn't in the roster (D18). */
@@ -20,8 +20,11 @@ export class Picker {
     });
   }
 
-  /** Two optgroups (D20), plus an optional single-file entry for a non-roster `?char` (D18). */
-  setRoster(roster: Roster, fileChar: string | null): void {
+  /**
+   * Two optgroups (D20), plus an optional single-file entry for a non-roster `?char` (D18).
+   * `display` gives each entry's shown name (edited, else the roster's).
+   */
+  setRoster(roster: Roster, fileChar: string | null, display: (e: RosterEntry) => string = (e) => e.display): void {
     const group = (label: string, entries: { value: string; text: string }[]) => {
       const g = document.createElement('optgroup');
       g.label = label;
@@ -35,8 +38,8 @@ export class Picker {
     };
     const groups: HTMLOptGroupElement[] = [];
     if (fileChar) groups.push(group('From ?char', [{ value: FILE_PREFIX + fileChar, text: `${fileChar} (single file)` }]));
-    if (roster.main.length) groups.push(group('Characters', roster.main.map((e) => ({ value: e.key, text: e.display }))));
-    if (roster.special.length) groups.push(group('Specials & bosses', roster.special.map((e) => ({ value: e.key, text: e.display }))));
+    if (roster.main.length) groups.push(group('Characters', roster.main.map((e) => ({ value: e.key, text: display(e) }))));
+    if (roster.special.length) groups.push(group('Specials & bosses', roster.special.map((e) => ({ value: e.key, text: display(e) }))));
     this.select.replaceChildren(...groups);
     this.select.disabled = groups.length === 0;
   }

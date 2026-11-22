@@ -1,22 +1,27 @@
 // Phase 2 page (docs/design/phase-2-poc.md §Page flow, §UI): data source → roster → character
 // and moon → manifest → worker (parse + compose) → pattern list, stage, transport, readout.
 // Phase 1's rules carry over where the phase 2 doc doesn't change them (phase-1.md rulings 1,
-// 18–23, 27, 44, 45, 47, 49, 50, 52).
+// 18–23, 27, 44, 45, 47, 49, 50, 52). 2026-11-21 (docs/design/2026-11-21-viewer-fixes-and-
+// editor.md): the stage fits the whole move, overlay toggles, Space everywhere but text fields,
+// no zoom/speed/loop controls, and display names from names/*.json.
 import './style.css';
 import type { DataSource } from './data/DataSource';
 import { directorySource } from './data/directorySource';
 import { httpSource } from './data/httpSource';
 import { buildRoster, defaultMoon, findEntry, moonLabel, resolveFiles, type Roster, type RosterEntry } from './data/roster';
-import { carrySelection, type ComposedCharacter, type ComposedPattern } from './formats/compose';
+import { carrySelection, type ComposedCharacter } from './formats/compose';
 import type { Frame } from './formats/ha6';
 import { parseManifest } from './formats/manifest';
+import { loadNames } from './names/load';
+import { characterName, withNames } from './names/names';
 import type { FromWorker, OpenGraphics, SpriteMeta, ToWorker } from './worker/protocol';
-import { folderInput, Legend, Readout, Status, durationText } from './view/controls';
-import { PatternList, queryAfter } from './view/patternList';
+import { BitmapLru } from './view/bitmapLru';
+import { folderInput, Overlays, Readout, Status, durationText } from './view/controls';
+import { PatternList, queryAfter, type ListedPattern } from './view/patternList';
 import { FILE_PREFIX, Picker } from './view/picker';
 import { PlaybackClock } from './view/playback';
-import { MAX_ZOOM, MIN_ZOOM, Stage } from './view/stage';
-import { actionFor, stepSpeed, Transport, type Action } from './view/transport';
+import { moveExtent, spriteRect, Stage, type Rect } from './view/stage';
+import { actionFor, Transport, type Action, type KeyTarget } from './view/transport';
 import { el } from './view/dom';
 
 const NAME_RE = /^[A-Za-z0-9_.\-]+$/;
@@ -32,56 +37,6 @@ const PICK_FOLDER_TEXT = 'Pick the extracted data folder (📁 Data folder) to l
 const SETUP_TEXT = import.meta.env.DEV
   ? 'No game data loaded.\nClick 📁 Data folder (top right) and choose the extracted data folder,\nor put MBAACC_DATA=<that folder> in .env.local and restart npm run dev.'
   : 'No game data loaded.\nClick 📁 Data folder (top right) and choose the extracted data folder.';
-
-// ---------------------------------------------------------------------------
-// LRU of decoded bitmaps keyed by (image, palette) (phase 1 §Worker; ruling 27)
-// ---------------------------------------------------------------------------
-
-interface Decoded extends SpriteMeta {
-  bitmap: ImageBitmap;
-  x1: number;
-  y1: number;
-  width: number;
-  height: number;
-}
-
-class BitmapLru {
-  private readonly map = new Map<string, Decoded>();
-  private readonly limit: number;
-  constructor(limit: number) {
-    this.limit = limit;
-  }
-  static key(image: number, palette: number): string {
-    return `${image}:${palette}`;
-  }
-  /** Present, without refreshing recency. */
-  has(key: string): boolean {
-    return this.map.has(key);
-  }
-  get(key: string): Decoded | undefined {
-    const v = this.map.get(key);
-    if (v) {
-      this.map.delete(key); // refresh recency
-      this.map.set(key, v);
-    }
-    return v;
-  }
-  set(key: string, v: Decoded): void {
-    const old = this.map.get(key);
-    if (old && old.bitmap !== v.bitmap) old.bitmap.close();
-    this.map.delete(key);
-    this.map.set(key, v);
-    while (this.map.size > this.limit) {
-      const [k, oldest] = this.map.entries().next().value as [string, Decoded];
-      oldest.bitmap.close();
-      this.map.delete(k);
-    }
-  }
-  clear(): void {
-    for (const v of this.map.values()) v.bitmap.close();
-    this.map.clear();
-  }
-}
 
 // ---------------------------------------------------------------------------
 // State
@@ -101,11 +56,15 @@ interface Selection {
   manifest: string | null;
 }
 
+/** Display names from names/*.json (bundled; empty when there are none). */
+const names = loadNames();
+for (const s of names.skipped) console.warn(`names: skipped ${s}`);
+
 const stage = new Stage(el<HTMLCanvasElement>('stage'));
 const stageMsg = el<HTMLElement>('stage-msg');
 const status = new Status();
 const readout = new Readout();
-const legend = new Legend(() => render());
+const overlays = new Overlays(() => render());
 const picker = new Picker(
   (value) => void selectCharacter(value),
   (index) => void switchMoon(index),
@@ -118,18 +77,6 @@ const transport = new Transport({
   next: () => stepFrame(1),
   last: () => setFrame(Number.MAX_SAFE_INTEGER),
   seek: (f) => setFrame(f),
-  loop: () => {
-    loop = !loop;
-    render();
-  },
-  speed: (v) => {
-    speed = v;
-    render();
-  },
-  zoom: (v) => {
-    zoom = v;
-    render();
-  },
 });
 const cache = new BitmapLru(LRU_SIZE);
 const clock = new PlaybackClock();
@@ -137,7 +84,7 @@ const clock = new PlaybackClock();
 let source: DataSource | null = null;
 /** True once startup has found no dev data and is waiting for the folder picker (A1). */
 let awaitingSource = false;
-let names: string[] = [];
+let fileNames: string[] = [];
 let roster: Roster = { main: [], special: [] };
 let sel: Selection | null = null;
 
@@ -146,6 +93,8 @@ let worker: Worker | null = null;
 let workerGraphics: { cg: string; pal: string } | 'none' | null = null;
 let openToken = 0;
 let character: ComposedCharacter | null = null;
+/** The character's patterns with display names applied (what the list, readout and stage use). */
+let patterns: ListedPattern[] = [];
 let imageCount = 0;
 let patternIndex = -1;
 let frame = 0;
@@ -158,17 +107,15 @@ const inFlight = new Set<string>();
  */
 const misses = new Map<string, { text: string; meta: SpriteMeta }>();
 
-let zoom: 'fit' | number = 'fit';
-let loop = true;
-let speed = 1;
 let rafId = 0;
 
-function currentPattern(): ComposedPattern | null {
-  return character?.patterns[patternIndex] ?? null;
+function currentPattern(): ListedPattern | null {
+  return patterns[patternIndex] ?? null;
 }
 
-function effectiveZoom(): number {
-  return zoom === 'fit' ? stage.fitZoom() : zoom;
+/** Shown name of a roster character (edited, else the roster's). */
+function displayName(key: string, fallback: string): string {
+  return characterName(names.byKey.get(key.toLowerCase()), fallback);
 }
 
 function spriteTypeText(meta: SpriteMeta): string | null {
@@ -239,7 +186,7 @@ function request(image: number, palette: number): void {
  * R8, D15: queue the pattern's distinct .cg sprites, from the current frame and wrapping;
  * cached, in-flight and known-missing ones are skipped. At most 82 measured (< LRU 256).
  */
-function prefetch(p: ComposedPattern, from: number): void {
+function prefetch(p: ListedPattern, from: number): void {
   const n = p.frames.length;
   const seen = new Set<number>();
   for (let k = 0; k < n; k++) {
@@ -273,39 +220,68 @@ function onDecodeReply(m: Extract<FromWorker, { kind: 'decoded' | 'empty' | 'err
       misses.set(key, { text: `image ${m.image}: decode error (${m.message})`, meta: {} });
     }
   }
-  const f = currentPattern()?.frames[frame];
-  if (f && f.usePat === 0 && f.spriteId === m.image && m.palette === PALETTE) render();
+  // Any sprite of the current move can widen its extent (§Fit), not only the one on screen.
+  if (m.palette === PALETTE && inCurrentPattern(m.image)) scheduleRender();
+}
+
+let renderQueued = false;
+
+/** One render on the next animation frame, however many sprites arrive before it. */
+function scheduleRender(): void {
+  if (renderQueued) return;
+  renderQueued = true;
+  requestAnimationFrame(() => {
+    renderQueued = false;
+    render();
+  });
 }
 
 // ---------------------------------------------------------------------------
 // Rendering
 // ---------------------------------------------------------------------------
 
+/**
+ * The move's extent (design note §Fit): every box and every decoded sprite of the pattern, so the
+ * scale holds still across its frames once its sprites (prefetched on selection) have arrived.
+ */
+function extentOf(p: ListedPattern): Rect {
+  const sprites: Rect[] = [];
+  for (const f of p.frames) {
+    if (!needsSprite(f)) continue;
+    const d = cache.peek(BitmapLru.key(f.spriteId, PALETTE));
+    if (d) sprites.push(spriteRect(f.offsetX, f.offsetY, d));
+  }
+  return moveExtent(
+    p.frames.flatMap((f) => [...f.boxes.values()]),
+    sprites,
+  );
+}
+
 function render(): void {
-  const z = effectiveZoom();
   const p = currentPattern();
   const msg = awaitingSource ? SETUP_TEXT : character && workerGraphics === 'none' ? NO_CG_TEXT : null;
   stageMsg.hidden = msg === null;
   stageMsg.textContent = msg ?? '';
   if (!p || !character) {
-    stage.draw(null, z);
+    stage.draw(null, moveExtent([], []), overlays.flags);
     readout.clear();
-    transport.update({ frame: 0, count: 0, durationText: '', playing: false, loop, speed, zoom });
+    transport.update({ frame: 0, count: 0, durationText: '', playing: false });
     return;
   }
+  const extent = extentOf(p);
   const f = p.frames[frame] ?? null;
   const moon = sel?.moon !== null && sel?.moon !== undefined ? `${moonLabel(sel.moon)} (${sel.manifest})` : null;
   const base = { pattern: p, moon, layer: character.layers[p.layer], nameFrom: p.nameLayer !== undefined ? character.layers[p.nameLayer] : null, frameIndex: frame };
   if (!f) {
-    stage.draw({ offsetX: 0, offsetY: 0, sprite: null, boxes: [] }, z, legend.visible);
+    stage.draw({ offsetX: 0, offsetY: 0, sprite: null, boxes: [] }, extent, overlays.flags);
     readout.set({ ...base, frame: null, sprite: '', spriteType: null });
   } else {
     const boxes = [...f.boxes].sort((a, b) => a[0] - b[0]);
     const { text, type, sprite } = spriteFor(f);
-    stage.draw({ offsetX: f.offsetX, offsetY: f.offsetY, sprite, boxes }, z, legend.visible);
+    stage.draw({ offsetX: f.offsetX, offsetY: f.offsetY, sprite, boxes }, extent, overlays.flags);
     readout.set({ ...base, frame: f, sprite: text, spriteType: type });
   }
-  transport.update({ frame, count: p.frames.length, durationText: durationText(f), playing: clock.playing, loop, speed, zoom });
+  transport.update({ frame, count: p.frames.length, durationText: durationText(f), playing: clock.playing });
 }
 
 new ResizeObserver(() => render()).observe(el('stage-wrap'));
@@ -326,7 +302,7 @@ function selectPatternIndex(index: number, frameIndex: number): void {
 }
 
 function selectPattern(id: number, frameIndex: number): void {
-  const i = character?.patterns.findIndex((p) => p.id === id) ?? -1;
+  const i = patterns.findIndex((p) => p.id === id);
   if (i >= 0) selectPatternIndex(i, frameIndex);
 }
 
@@ -350,7 +326,6 @@ function stepFrame(d: number): void {
 function play(): void {
   const p = currentPattern();
   if (!p || p.frames.length === 0 || clock.playing) return;
-  if (!loop && frame === p.frames.length - 1) frame = 0; // replay from the start
   clock.start(performance.now());
   if (!rafId) rafId = requestAnimationFrame(tick);
   render();
@@ -380,8 +355,6 @@ function tick(now: number): void {
     count: p.frames.length,
     duration: (i) => p.frames[i]?.duration,
     ready: (i) => isReady(p.frames[i]),
-    loop,
-    speed,
   });
   if (next !== frame || !clock.playing) {
     frame = next;
@@ -428,6 +401,7 @@ function onWorkerMessage(m: FromWorker): void {
     const ctx = pending;
     pending = null;
     character = m.character;
+    patterns = withNames(character.patterns, sel ? names.byKey.get(sel.key.toLowerCase()) : undefined, sel?.moon ?? null);
     imageCount = m.imageCount;
     const parseMs = m.timings.ha6Ms + m.timings.composeMs + m.timings.palMs + m.timings.cgIndexMs;
     const bw = m.warnings; // S4-G1: cell-table build warnings, logged once per open when non-zero
@@ -438,17 +412,18 @@ function onWorkerMessage(m: FromWorker): void {
     if (character.hiddenEmpty) parts.push(`${character.hiddenEmpty} empty hidden`);
     if (workerGraphics === 'none') parts.push('no .cg');
     if (manifestWarnings.length) parts.push(`manifest: ${manifestWarnings.join('; ')}`);
+    if (names.skipped.length) parts.push(`names skipped: ${names.skipped.join('; ')}`);
     status.set(`${source?.label ?? ''} · ${parts.join(' · ')}`);
-    list.setPatterns(character.patterns, character.layers, character.hiddenEmpty);
+    list.setPatterns(patterns, character.layers, character.hiddenEmpty);
     let index: number;
     let f = 0;
     if (ctx.carry) {
-      const c = carrySelection(character.patterns, ctx.carry.id, ctx.carry.frame);
+      const c = carrySelection(patterns, ctx.carry.id, ctx.carry.frame);
       index = c.index;
       f = c.frame;
     } else {
-      const zero = character.patterns.findIndex((p) => p.id === 0); // default pattern 0 (ruling 47)
-      index = character.patterns.length === 0 ? -1 : zero >= 0 ? zero : 0;
+      const zero = patterns.findIndex((p) => p.id === 0); // default pattern 0 (ruling 47)
+      index = patterns.length === 0 ? -1 : zero >= 0 ? zero : 0;
     }
     selectPatternIndex(index, f);
     if (ctx.resume) play();
@@ -469,6 +444,7 @@ let manifestWarnings: string[] = [];
 function clearView(): void {
   pause();
   character = null;
+  patterns = [];
   patternIndex = -1;
   frame = 0;
   list.setPatterns([], [], 0);
@@ -505,7 +481,7 @@ async function openMoon(entry: RosterEntry, moon: number, characterChange: boole
   picker.showCharacter(entry.key);
   if (characterChange) picker.setMoons(entry.variants.map((v) => v.index), moon);
   else picker.showMoon(moon);
-  const label = `${entry.display} ${moonLabel(moon)}`;
+  const label = `${displayName(entry.key, entry.display)} ${moonLabel(moon)}`;
   status.set(`${src.label} · loading ${label}…`);
 
   const t0 = performance.now();
@@ -524,7 +500,7 @@ async function openMoon(entry: RosterEntry, moon: number, characterChange: boole
   try {
     const manifest = parseManifest(manifestBuf);
     manifestWarnings = manifest.warnings;
-    files = resolveFiles(manifest, entry.display, names);
+    files = resolveFiles(manifest, entry.display, fileNames);
   } catch (e) {
     status.set(`${src.label} · ${variant.manifest}: ${(e as Error).message}`, true);
     clearView();
@@ -556,6 +532,7 @@ async function openMoon(entry: RosterEntry, moon: number, characterChange: boole
   if (!keep) {
     resetWorker();
     character = null;
+    patterns = [];
     patternIndex = -1;
   }
   sendOpen(token, layers, graphics, want, { token, label, readMs, carry, resume });
@@ -584,6 +561,7 @@ async function openFile(base: string): Promise<void> {
   const readMs = performance.now() - t0;
   resetWorker();
   character = null;
+  patterns = [];
   patternIndex = -1;
   sendOpen(token, [{ name: files[0], buffer: bufs[0] }], { cg: bufs[1], pal: bufs[2] }, { cg: files[1], pal: files[2] }, {
     token,
@@ -642,30 +620,15 @@ function run(a: Action): void {
       return list.step(1);
     case 'playPause':
       return togglePlay();
-    case 'loop':
-      loop = !loop;
-      return render();
-    case 'slower':
-    case 'faster':
-      speed = stepSpeed(speed, a === 'faster' ? 1 : -1);
-      return render();
     case 'moon0':
     case 'moon1':
     case 'moon2':
       void switchMoon(Number(a.slice(4)));
       return;
     case 'boxes':
-      legend.toggleAll();
-      return render();
+      return overlays.toggleBoxes();
     case 'readout':
       readout.toggle();
-      return render();
-    case 'zoomFit':
-      zoom = 'fit';
-      return render();
-    case 'zoomIn':
-    case 'zoomOut':
-      zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, effectiveZoom() + (a === 'zoomIn' ? 1 : -1)));
       return render();
     case 'search':
       return list.focusSearch();
@@ -676,7 +639,8 @@ function run(a: Action): void {
 }
 
 window.addEventListener('keydown', (e) => {
-  const a = actionFor(e, (e.target as HTMLElement | null)?.tagName);
+  // Space on a focused button, select or slider plays/pauses; preventDefault stops its native press.
+  const a = actionFor(e, e.target as KeyTarget | null);
   if (!a) return;
   e.preventDefault();
   run(a);
@@ -690,21 +654,20 @@ async function useSource(src: DataSource): Promise<void> {
   source = src;
   awaitingSource = false;
   render();
-  status.setSource(src.label);
   try {
-    names = await src.listTopLevel();
+    fileNames = await src.listTopLevel();
   } catch (e) {
     status.set(`${src.label} · ${(e as Error).message}`, true);
     return;
   }
-  roster = buildRoster(names);
+  roster = buildRoster(fileNames);
   const target = charParam ?? 'akiha';
   const entry = findEntry(roster, target);
   const first = roster.main[0] ?? roster.special[0];
   // D18: an explicit ?char outside the roster, or a folder with no manifests at all, loads the
   // phase 1 way (<char>.HA6/.cg/.pal).
   const fileChar = !entry && (charParam !== null || !first) ? target : null;
-  picker.setRoster(roster, fileChar);
+  picker.setRoster(roster, fileChar, (e) => displayName(e.key, e.display));
   if (entry) await openMoon(entry, defaultMoon(entry), true);
   else if (fileChar) await openFile(fileChar);
   else await openMoon(first, defaultMoon(first), true);

@@ -1,10 +1,13 @@
 // Phase 2 (docs/design/phase-2-poc.md §UI Pattern panel, Transport, §Keyboard shortcuts; R6, R8,
-// D14, D22): the pure parts of the UI — search matching, the keyboard map, speed stepping.
+// D22): the pure parts of the UI — search matching, the keyboard map, overlay toggles.
+// 2026-11-21 (design note §Space, §Overlay toggles, §Removed): Space everywhere but text fields;
+// the speed steps (D14) went with the speed control, and the l [ ] f + - keys with their controls.
 import * as fs from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { allShown, toggleAll, toggleBoxes } from '../../src/view/controls';
 import { matches } from '../../src/view/patternList';
 import { queryAfter } from '../../src/view/patternList';
-import { actionFor, KEYMAP, stepSpeed } from '../../src/view/transport';
+import { actionFor, isTextField, KEYMAP } from '../../src/view/transport';
 
 describe('pattern search: id prefix or case-insensitive name substring', () => {
   const p = { id: 122, name: 'EX髪呼び出し' };
@@ -34,53 +37,101 @@ describe('keyboard map (D22)', () => {
       ArrowUp: 'prevPattern',
       ArrowDown: 'nextPattern',
       ' ': 'playPause',
-      l: 'loop',
-      '[': 'slower',
-      ']': 'faster',
       '1': 'moon0',
       '2': 'moon1',
       '3': 'moon2',
       b: 'boxes',
       r: 'readout',
-      f: 'zoomFit',
-      '+': 'zoomIn',
-      '-': 'zoomOut',
       '/': 'search',
       Escape: 'escape',
     };
     for (const [k, a] of Object.entries(want)) expect(KEYMAP[k], k).toBe(a);
   });
 
+  it('no longer maps the removed loop, speed and zoom keys', () => {
+    for (const k of ['l', 'L', '[', ']', 'f', 'F', '+', '=', '-', '_']) expect(KEYMAP[k], k).toBeUndefined();
+  });
+
   it('is ignored in INPUT, SELECT and TEXTAREA except Esc (phase 1 ruling 50)', () => {
-    for (const tag of ['INPUT', 'SELECT', 'TEXTAREA']) {
-      expect(actionFor({ key: 'ArrowLeft' }, tag)).toBeNull();
-      expect(actionFor({ key: ' ' }, tag)).toBeNull();
-      expect(actionFor({ key: '/' }, tag)).toBeNull();
-      expect(actionFor({ key: 'Escape' }, tag)).toBe('escape');
+    for (const tagName of ['INPUT', 'SELECT', 'TEXTAREA']) {
+      expect(actionFor({ key: 'ArrowLeft' }, { tagName })).toBeNull();
+      expect(actionFor({ key: '/' }, { tagName })).toBeNull();
+      expect(actionFor({ key: 'Escape' }, { tagName })).toBe('escape');
     }
   });
 
-  it('works on the page body and lets a focused button keep Space/Enter', () => {
-    expect(actionFor({ key: ' ' }, 'BODY')).toBe('playPause');
-    expect(actionFor({ key: ' ' }, 'BUTTON')).toBeNull();
-    expect(actionFor({ key: 'ArrowRight' }, 'BUTTON')).toBe('nextFrame');
+  it('works on the page body and on a focused button', () => {
+    expect(actionFor({ key: 'ArrowRight' }, { tagName: 'BUTTON' })).toBe('nextFrame');
+    expect(actionFor({ key: 'ArrowRight' }, { tagName: 'BODY' })).toBe('nextFrame');
     expect(actionFor({ key: 'ArrowRight' }, undefined)).toBe('nextFrame');
   });
 
   it('leaves Ctrl/Alt/Meta combinations to the browser, and unknown keys alone', () => {
-    expect(actionFor({ key: 'r', ctrlKey: true }, 'BODY')).toBeNull();
-    expect(actionFor({ key: 'f', metaKey: true }, 'BODY')).toBeNull();
-    expect(actionFor({ key: 'q' }, 'BODY')).toBeNull();
+    expect(actionFor({ key: 'r', ctrlKey: true }, { tagName: 'BODY' })).toBeNull();
+    expect(actionFor({ key: 'b', metaKey: true }, { tagName: 'BODY' })).toBeNull();
+    expect(actionFor({ key: 'q' }, { tagName: 'BODY' })).toBeNull();
   });
 });
 
-describe('speed steps (D14: 0.25, 0.5, 1, 2)', () => {
-  it('[ and ] move one step and clamp at the ends', () => {
-    expect(stepSpeed(1, 1)).toBe(2);
-    expect(stepSpeed(2, 1)).toBe(2);
-    expect(stepSpeed(1, -1)).toBe(0.5);
-    expect(stepSpeed(0.5, -1)).toBe(0.25);
-    expect(stepSpeed(0.25, -1)).toBe(0.25);
+describe('Space plays and pauses everywhere except in a text field (2026-11-21)', () => {
+  // Oracle corrected, not weakened: phase 2 let a focused button keep Space; the dispatch
+  // redefines that (transport.ts:60-69 swallowed it), so a focused button now plays/pauses.
+  it('on the body, a focused button, a select and a range slider', () => {
+    expect(actionFor({ key: ' ' }, { tagName: 'BODY' })).toBe('playPause');
+    expect(actionFor({ key: ' ' }, { tagName: 'BUTTON' })).toBe('playPause');
+    expect(actionFor({ key: ' ' }, { tagName: 'SELECT' })).toBe('playPause');
+    expect(actionFor({ key: ' ' }, { tagName: 'INPUT', type: 'range' })).toBe('playPause');
+    expect(actionFor({ key: ' ' }, { tagName: 'INPUT', type: 'checkbox' })).toBe('playPause');
+    expect(actionFor({ key: ' ' }, null)).toBe('playPause');
+  });
+
+  it('not while typing: text-like inputs, textarea, contenteditable', () => {
+    for (const type of ['', 'text', 'search', 'email', 'url', 'tel', 'password', 'number', 'TEXT']) {
+      expect(actionFor({ key: ' ' }, { tagName: 'INPUT', type }), type).toBeNull();
+    }
+    expect(actionFor({ key: ' ' }, { tagName: 'input' })).toBeNull(); // no type attribute = text
+    expect(actionFor({ key: ' ' }, { tagName: 'TEXTAREA' })).toBeNull();
+    expect(actionFor({ key: ' ' }, { tagName: 'DIV', isContentEditable: true })).toBeNull();
+  });
+
+  it('isTextField agrees', () => {
+    expect(isTextField({ tagName: 'INPUT', type: 'search' })).toBe(true);
+    expect(isTextField({ tagName: 'INPUT', type: 'range' })).toBe(false);
+    expect(isTextField({ tagName: 'SELECT' })).toBe(false);
+    expect(isTextField(null)).toBe(false);
+  });
+});
+
+describe('overlay toggles (2026-11-21 §Overlay toggles)', () => {
+  const on = { categories: [true, true, true, true, true, true, true], origin: true, ground: true };
+  const off = { categories: [false, false, false, false, false, false, false], origin: false, ground: false };
+
+  it('All: everything off when anything is shown, everything on when nothing is', () => {
+    expect(toggleAll(on)).toEqual(off);
+    expect(toggleAll(off)).toEqual(on);
+    expect(toggleAll({ ...off, ground: true })).toEqual(off);
+    expect(toggleAll({ ...off, categories: [false, false, true, false, false, false, false] })).toEqual(off);
+  });
+
+  it('All is pressed only when everything is on', () => {
+    expect(allShown(on)).toBe(true);
+    expect(allShown({ ...on, origin: false })).toBe(false);
+    expect(allShown({ ...on, categories: [true, true, true, false, true, true, true] })).toBe(false);
+    expect(allShown(off)).toBe(false);
+  });
+
+  it('Boxes (B): every category off if any is on, else all on; origin and ground untouched', () => {
+    expect(toggleBoxes(on)).toEqual({ ...on, categories: off.categories });
+    expect(toggleBoxes({ ...off, origin: true })).toEqual({ ...off, origin: true, categories: on.categories });
+    const some = { ...on, categories: [false, true, false, false, false, false, false] };
+    expect(toggleBoxes(some).categories).toEqual(off.categories);
+  });
+
+  it('does not change its input', () => {
+    const f = { ...on, categories: [...on.categories] };
+    toggleAll(f);
+    toggleBoxes(f);
+    expect(f).toEqual(on);
   });
 });
 

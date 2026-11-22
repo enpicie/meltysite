@@ -1,10 +1,10 @@
-// Readout, status line and box legend (phase-1.md §Controls and readout, rulings 46–51;
-// phase-2-poc.md §UI Readout, Status line, Boxes; R7, R9, D21). Pattern, frame and zoom
-// controls moved to patternList.ts and transport.ts in phase 2.
+// Readout, status line and overlay toggles (phase-1.md §Controls and readout, rulings 46–51;
+// phase-2-poc.md §UI Readout, Status line, Boxes; R7, R9, D21; design note 2026-11-21 §Overlay
+// toggles: Boxes, Origin, Ground and All beside the category chips; the readout starts hidden).
 import type { Frame, Pattern } from '../formats/ha6';
 import { el, keepFocus } from './dom';
 import { gameFrames } from './playback';
-import { CATEGORIES, slotCategory } from './stage';
+import { CATEGORIES, slotCategory, type OverlayFlags } from './stage';
 
 /** `id — name`, or the id alone when the pattern has no name (ruling 30). */
 export function patternLabel(p: Pattern): string {
@@ -20,7 +20,8 @@ export function durationText(frame: Frame | null): string {
 }
 
 export interface ReadoutInfo {
-  pattern: Pattern;
+  /** `name` is what the viewer shows; `gameName` the game's own (src/names/names.ts withNames). */
+  pattern: Pattern & { gameName?: string; note?: string };
   /** e.g. "Full (akiha_1.txt)"; null for a single-file character. */
   moon: string | null;
   /** The HA6 file the pattern came from. */
@@ -45,9 +46,10 @@ export class Readout {
     this.toggleBtn.addEventListener('click', () => this.toggle());
   }
 
+  /** Shows or hides the readout column (hidden at start: index.html). */
   toggle(): void {
     const hidden = this.app.classList.toggle('readout-hidden');
-    this.toggleBtn.setAttribute('aria-expanded', String(!hidden));
+    this.toggleBtn.setAttribute('aria-pressed', String(!hidden));
   }
 
   clear(): void {
@@ -58,6 +60,8 @@ export class Readout {
   set(info: ReadoutInfo): void {
     const { pattern, frameIndex, frame } = info;
     const lines = [`pattern  ${patternLabel(pattern)}${info.nameFrom ? `  (name from ${info.nameFrom})` : ''}`];
+    if (pattern.gameName !== undefined && pattern.gameName !== pattern.name) lines.push(`game     ${pattern.gameName || '(no name)'}`);
+    if (pattern.note) lines.push(`note     ${pattern.note}`);
     if (info.moon) lines.push(`moon     ${info.moon}`);
     lines.push(`layer    ${info.layer}`);
     if (!frame) {
@@ -79,57 +83,93 @@ export class Readout {
 
 export class Status {
   private readonly elStatus = el<HTMLElement>('status');
-  private readonly source = el<HTMLElement>('source');
 
   set(text: string, error = false): void {
     this.elStatus.textContent = text;
     this.elStatus.title = text;
     this.elStatus.classList.toggle('error', error);
   }
-
-  setSource(label: string): void {
-    this.source.textContent = label;
-  }
 }
 
-/** Seven toggle chips in ha6.md category colors, all on by default (R7, D21). */
-export class Legend {
-  private readonly root = el<HTMLElement>('legend');
-  readonly visible: boolean[] = CATEGORIES.map(() => true);
-  private readonly buttons: HTMLButtonElement[];
+// ---------------------------------------------------------------------------
+// Overlay toggles (pure state changes, then the DOM)
+// ---------------------------------------------------------------------------
+
+/** Everything on: every box category, the origin and the ground line. */
+export function allShown(f: OverlayFlags): boolean {
+  return f.origin && f.ground && f.categories.every((v) => v);
+}
+
+/** Boxes (B): all categories off if any is on, otherwise all on. */
+export function toggleBoxes(f: OverlayFlags): OverlayFlags {
+  const to = !f.categories.some((v) => v);
+  return { ...f, categories: f.categories.map(() => to) };
+}
+
+/** All: everything off if anything is shown, otherwise everything on. */
+export function toggleAll(f: OverlayFlags): OverlayFlags {
+  const to = !(f.origin || f.ground || f.categories.some((v) => v));
+  return { categories: f.categories.map(() => to), origin: to, ground: to };
+}
+
+/**
+ * The Overlays section: All, Boxes, Origin and Ground buttons, then seven category chips in
+ * ha6.md colors (R7, D21) that double as the box legend. Everything starts on.
+ */
+export class Overlays {
+  flags: OverlayFlags = { categories: CATEGORIES.map(() => true), origin: true, ground: true };
+  private readonly all = el<HTMLButtonElement>('ov-all');
+  private readonly boxes = el<HTMLButtonElement>('ov-boxes');
+  private readonly origin = el<HTMLButtonElement>('ov-origin');
+  private readonly ground = el<HTMLButtonElement>('ov-ground');
+  private readonly chips: HTMLButtonElement[];
+  private readonly onChange: () => void;
 
   constructor(onChange: () => void) {
-    this.buttons = CATEGORIES.map((c, i) => {
+    this.onChange = onChange;
+    const on = (b: HTMLButtonElement, change: (f: OverlayFlags) => OverlayFlags) => {
+      keepFocus(b);
+      b.addEventListener('click', () => this.apply(change(this.flags)));
+    };
+    on(this.all, toggleAll);
+    on(this.boxes, toggleBoxes);
+    on(this.origin, (f) => ({ ...f, origin: !f.origin }));
+    on(this.ground, (f) => ({ ...f, ground: !f.ground }));
+    this.chips = CATEGORIES.map((c, i) => {
       const b = document.createElement('button');
       b.type = 'button';
-      b.setAttribute('aria-pressed', 'true');
-      b.title = `Slots ${c.slots}: show / hide (B toggles all)`;
+      b.title = `Slots ${c.slots}: show / hide`;
       const sw = document.createElement('span');
       sw.className = 'swatch';
       sw.style.background = `rgb(${c.rgb.join(', ')})`;
       const label = document.createElement('span');
       label.textContent = `${c.label} ${c.slots}`;
       b.append(sw, label);
-      keepFocus(b);
-      b.addEventListener('click', () => {
-        this.visible[i] = !this.visible[i];
-        this.sync();
-        onChange();
-      });
+      on(b, (f) => ({ ...f, categories: f.categories.map((v, j) => (j === i ? !v : v)) }));
       return b;
     });
-    this.root.replaceChildren(...this.buttons);
-  }
-
-  /** B: all off if any is on, otherwise all on. */
-  toggleAll(): void {
-    const to = !this.visible.some((v) => v);
-    this.visible.fill(to);
+    el<HTMLElement>('legend').replaceChildren(...this.chips);
     this.sync();
   }
 
+  /** B key. */
+  toggleBoxes(): void {
+    this.apply(toggleBoxes(this.flags));
+  }
+
+  private apply(f: OverlayFlags): void {
+    this.flags = f;
+    this.sync();
+    this.onChange();
+  }
+
   private sync(): void {
-    this.buttons.forEach((b, i) => b.setAttribute('aria-pressed', String(this.visible[i])));
+    const f = this.flags;
+    this.all.setAttribute('aria-pressed', String(allShown(f)));
+    this.boxes.setAttribute('aria-pressed', String(f.categories.some((v) => v)));
+    this.origin.setAttribute('aria-pressed', String(f.origin));
+    this.ground.setAttribute('aria-pressed', String(f.ground));
+    this.chips.forEach((b, i) => b.setAttribute('aria-pressed', String(f.categories[i])));
   }
 }
 
