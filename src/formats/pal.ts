@@ -27,3 +27,28 @@ export function parsePal(buffer: ArrayBuffer): Uint32Array[] {
   }
   return palettes;
 }
+
+/**
+ * Palettes the viewer cycles through (dispatch 2026-11-22, requirement 2). Noah: "there are 36
+ * palettes per character by default", so only slots 0–35 are considered.
+ */
+export const CYCLE_SLOTS = 36;
+
+/**
+ * The palette slots Tab cycles through, in order: slots 0 … min(count, `slots`) − 1, skipping any
+ * slot whose 1024 stored bytes are identical to an earlier slot's. Compares the file's bytes, not
+ * the parsed palettes (whose alpha and entry 0 are normalized). Throws on a bad size, like parsePal.
+ */
+export function paletteCycle(buffer: ArrayBuffer, slots = CYCLE_SLOTS): number[] {
+  if (buffer.byteLength < 4) throw new Error(`.pal too short: ${buffer.byteLength} bytes`);
+  const count = new DataView(buffer).getUint32(0, true);
+  if (buffer.byteLength !== 4 + count * 1024) throw new Error(`.pal size ${buffer.byteLength} ≠ 4 + ${count} × 1024`);
+  const n = Math.min(count, slots);
+  const words = (p: number) => new Uint32Array(buffer, 4 + p * 1024, 256);
+  const kept: number[] = [];
+  for (let p = 0; p < n; p++) {
+    const a = words(p);
+    if (!kept.some((q) => words(q).every((v, i) => v === a[i]))) kept.push(p);
+  }
+  return kept;
+}

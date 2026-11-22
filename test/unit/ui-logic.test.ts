@@ -198,3 +198,42 @@ describe('overlay toggles header (2026-11-21 follow-up)', () => {
     expect(body.indexOf('Toggle Views')).toBeLessThan(body.indexOf('id="ov-all"'));
   });
 });
+
+describe('Tab / Shift+Tab step the palette, under the same rule as Space (2026-11-22)', () => {
+  it('Tab is the next palette and Shift+Tab the previous one', () => {
+    expect(KEYMAP.Tab).toBe('nextPalette');
+    expect(actionFor({ key: 'Tab' }, { tagName: 'BODY' })).toBe('nextPalette');
+    expect(actionFor({ key: 'Tab', shiftKey: true }, { tagName: 'BODY' })).toBe('prevPalette');
+  });
+
+  it('on the body, a focused button, a select, a range slider and the folder input', () => {
+    for (const t of [null, { tagName: 'BODY' }, { tagName: 'BUTTON' }, { tagName: 'SELECT' }, { tagName: 'INPUT', type: 'range' }, { tagName: 'INPUT', type: 'file' }]) {
+      expect(actionFor({ key: 'Tab' }, t), JSON.stringify(t)).toBe('nextPalette');
+      expect(actionFor({ key: 'Tab', shiftKey: true }, t), JSON.stringify(t)).toBe('prevPalette');
+    }
+  });
+
+  it('not while typing (the pattern search included): Tab keeps moving focus there', () => {
+    for (const t of [{ tagName: 'INPUT', type: 'search' }, { tagName: 'INPUT', type: 'text' }, { tagName: 'INPUT' }, { tagName: 'TEXTAREA' }, { tagName: 'DIV', isContentEditable: true }]) {
+      expect(actionFor({ key: 'Tab' }, t), JSON.stringify(t)).toBeNull();
+      expect(actionFor({ key: 'Tab', shiftKey: true }, t), JSON.stringify(t)).toBeNull();
+    }
+  });
+
+  it('Ctrl/Alt/Meta+Tab are left to the browser', () => {
+    expect(actionFor({ key: 'Tab', ctrlKey: true }, { tagName: 'BODY' })).toBeNull();
+    expect(actionFor({ key: 'Tab', altKey: true }, { tagName: 'BODY' })).toBeNull();
+    expect(actionFor({ key: 'Tab', metaKey: true, shiftKey: true }, { tagName: 'BODY' })).toBeNull();
+  });
+
+  it('Shift leaves the other keys as they were', () => {
+    expect(actionFor({ key: ' ', shiftKey: true }, { tagName: 'BODY' })).toBe('playPause');
+    expect(actionFor({ key: 'ArrowRight', shiftKey: true }, { tagName: 'BODY' })).toBe('nextFrame');
+  });
+
+  it('the palette indicator sits in the top bar, right after the moon buttons', () => {
+    const html = fs.readFileSync(new URL('../../index.html', import.meta.url), 'utf8');
+    const bar = html.match(/<header id="bar">([\s\S]*?)<\/header>/)![1];
+    expect(bar).toMatch(/<div id="moons"[^>]*><\/div>\s*<span id="palette"[^>]*><\/span>/);
+  });
+});

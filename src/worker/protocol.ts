@@ -51,6 +51,8 @@ export type FromWorker =
       /** 0 with graphics 'none'. */
       imageCount: number;
       paletteCount: number;
+      /** The palette slots Tab cycles through (pal.ts paletteCycle); [] with graphics 'none'. */
+      paletteCycle: number[];
       timings: OpenTimings;
       /** Cell-table build counts (CgFile.buildWarnings; S4-G1); zeros when kept or absent. */
       warnings: CgWarnings;
