@@ -1,9 +1,11 @@
 // Tab cycles palettes (docs/dispatch/2026-11-22-tab-palettes.md, requirement 2): the cycle over the
 // real .pal files, comparing palettes as drawn (docs/dispatch/2026-11-22-palette-dedupe-and-dead-code.md,
-// Noah's ruling: "if theyre identical, count them as 1"). Expected values are the controller's
-// measurements in that dispatch ("43 files × 36, hermes.pal × 1"); a mismatch means the dispatch or
-// the code is wrong, so report it, never adjust it away. Skipped with MBAACC_DATA unset. Game files
-// are only listed and read.
+// Noah's ruling: "if theyre identical, count them as 1"). Whose measurement each expectation is:
+// the 44 files × 64 palettes are the controller's (docs/dispatch/2026-11-22-tab-palettes.md), and
+// "43 files × 36, hermes.pal × 1" is the controller's in the dedupe dispatch; the slot-36 case (stored: 37 distinct over 64; drawn: 0–35 over all 64) is the
+// builder's, reported in docs/build-records/2026-11-22-palette-dedupe-report.md and re-measured by
+// the auditor. A mismatch means that source or the code is wrong, so report it, never adjust it
+// away. Skipped with MBAACC_DATA unset. Game files are only listed and read.
 import { describe, expect, it } from 'vitest';
 import { paletteCycle, parsePal } from '../../src/formats/pal';
 import { listByExt, readFile, resolveDataDir } from '../helpers/data';
