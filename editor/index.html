@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>framedisplay names editor</title>
+  </head>
+  <body>
+    <header id="bar">
+      <label class="field">Character <select id="char" disabled></select></label>
+      <label class="field">Name <input id="char-name" type="text" autocomplete="off" spellcheck="false" disabled /></label>
+      <div id="moons" role="radiogroup" aria-label="Moon"></div>
+      <span class="spacer"></span>
+      <button id="save" type="button" disabled>Save</button>
+    </header>
+    <main id="sheet">
+      <table>
+        <thead>
+          <tr>
+            <th class="id">Id</th>
+            <th>Game name</th>
+            <th>All moons</th>
+            <th id="moon-col">This moon only</th>
+            <th>Note</th>
+          </tr>
+        </thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </main>
+    <footer id="status" role="status"></footer>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
