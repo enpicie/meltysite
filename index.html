@@ -7,28 +7,35 @@
   </head>
   <body>
     <header id="bar">
-      <span class="brand">framedisplay</span>
       <label class="field">Character <select id="char" disabled></select></label>
       <div id="moons" role="radiogroup" aria-label="Moon"></div>
       <span class="spacer"></span>
-      <span id="source" class="muted"></span>
+      <button id="readout-toggle" type="button" title="Show / hide the readout (R)" aria-pressed="false">Readout</button>
       <label class="button" id="folder-label" title="Pick the extracted game data folder">
         <span aria-hidden="true">📁</span> Data folder
         <input id="folder" type="file" webkitdirectory multiple />
       </label>
     </header>
-    <main id="app">
+    <main id="app" class="readout-hidden">
       <aside id="patterns" aria-label="Patterns">
         <input id="search" type="search" placeholder="Search patterns  ( / )" autocomplete="off" spellcheck="false" />
         <ol id="plist" aria-label="Pattern list"></ol>
         <div id="pcount" class="muted"></div>
+        <section id="overlays" aria-label="Overlays">
+          <div id="ov-main">
+            <button id="ov-all" type="button" title="Everything on / off" aria-pressed="true">All</button>
+            <button id="ov-boxes" type="button" title="All boxes on / off (B)" aria-pressed="true">Boxes</button>
+            <button id="ov-origin" type="button" title="Origin + on / off" aria-pressed="true">+ Origin</button>
+            <button id="ov-ground" type="button" title="Ground line on / off" aria-pressed="true">Ground</button>
+          </div>
+          <div id="legend" aria-label="Box categories"></div>
+        </section>
       </aside>
       <section id="center">
         <div id="stage-wrap">
           <canvas id="stage"></canvas>
           <div id="stage-msg" hidden></div>
         </div>
-        <div id="legend" aria-label="Box categories"></div>
         <div id="transport">
           <button id="t-first" type="button" title="First frame (Home)" aria-label="First frame">⏮&#xFE0E;</button>
           <button id="t-prev" type="button" title="Previous frame (←)" aria-label="Previous frame">|◀&#xFE0E;</button>
@@ -37,30 +44,9 @@
           <button id="t-last" type="button" title="Last frame (End)" aria-label="Last frame">⏭&#xFE0E;</button>
           <input id="t-scrub" type="range" min="0" max="0" value="0" step="1" aria-label="Frame" />
           <span id="t-pos" class="mono"></span>
-          <button id="t-loop" type="button" title="Loop (L)" aria-pressed="true">⟲ Loop</button>
-          <label class="field" title="Speed ([ and ])">Speed
-            <select id="t-speed">
-              <option value="0.25">0.25×</option>
-              <option value="0.5">0.5×</option>
-              <option value="1" selected>1×</option>
-              <option value="2">2×</option>
-            </select>
-          </label>
-          <label class="field" title="Zoom (F, + and −)">Zoom
-            <select id="t-zoom">
-              <option value="fit" selected>Fit</option>
-              <option value="1">1×</option>
-              <option value="2">2×</option>
-              <option value="3">3×</option>
-              <option value="4">4×</option>
-              <option value="5">5×</option>
-              <option value="6">6×</option>
-            </select>
-          </label>
         </div>
       </section>
       <aside id="side">
-        <button id="readout-toggle" type="button" title="Show / hide the readout (R)" aria-expanded="true">Readout</button>
         <pre id="readout" aria-label="Frame readout"></pre>
       </aside>
     </main>

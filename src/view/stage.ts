@@ -1,7 +1,7 @@
-// Canvas drawing: sprite, boxes, origin (phase-1.md §Rendering; rulings 38–43). Phase 2
-// (phase-2-poc.md §UI Stage, D19, D21): the canvas fills its container, zoom is an integer with
-// Fit as the default, and box categories can be hidden. Draw order, colors, crosshair and
-// missing-sprite rules are phase 1's.
+// Canvas drawing: sprite, boxes, origin (phase-1.md §Rendering; rulings 38–43). The canvas
+// fills its container; the scale fits the whole move into it (design note 2026-11-21 §Fit,
+// replacing phase 2's integer zoom). Box categories, the origin `+` and the ground line can each
+// be hidden. Draw order, colors, crosshair and missing-sprite rules are phase 1's.
 import type { Box } from '../formats/ha6';
 
 const BACKGROUND = '#2b2b2b';
@@ -11,13 +11,10 @@ const CROSSHAIR_ARM = 8; // CSS px
 const FILL_ALPHA = 0.3;
 const OUTLINE_ALPHA = 0.6;
 
-/** Fit frames origin-space x ∈ [−160, 160] and y ∈ [−256, 32] (the 256×256 cell plus margins). */
-const FIT_W = 320;
-const FIT_H = 288;
-/** The origin sits this many origin-space px below the centre, so that box is centred. */
-const ORIGIN_BELOW_CENTRE = 112;
-export const MIN_ZOOM = 1;
-export const MAX_ZOOM = 6;
+/** CSS px kept clear around the move. */
+const FIT_PAD = 16;
+/** An extent narrower than this (game px) on an axis is widened to it, so the scale stays finite. */
+export const MIN_EXTENT = 64;
 
 export interface SlotCategory {
   /** Short name for the readout (ruling 46). */
@@ -63,9 +60,65 @@ export function slotCategory(slot: number): SlotCategory {
   return { name: c.label, rgb: c.rgb };
 }
 
-/** Fit zoom for a W×H CSS px view: max(1, floor(min(W / 320, H / 288))) (§UI Stage). */
-export function fitZoom(width: number, height: number): number {
-  return Math.max(MIN_ZOOM, Math.floor(Math.min(width / FIT_W, height / FIT_H)));
+/** A rectangle in game (origin-space) pixels, x1 ≤ x2 and y1 ≤ y2. */
+export interface Rect {
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+}
+
+/** Placed rectangle of a decoded sprite (cg.md §Placing). */
+export function spriteRect(offsetX: number, offsetY: number, s: { x1: number; y1: number; width: number; height: number }): Rect {
+  const x = -128 + offsetX + s.x1;
+  const y = -224 + offsetY + s.y1;
+  return { x1: x, y1: y, x2: x + s.width, y2: y + s.height };
+}
+
+/**
+ * The extent of a move: the origin, every box (shown or hidden) and every placed sprite rectangle
+ * given, widened to MIN_EXTENT on a narrow axis.
+ */
+export function moveExtent(boxes: Iterable<Box>, sprites: Iterable<Rect>): Rect {
+  const r = { x1: 0, y1: 0, x2: 0, y2: 0 };
+  const add = (x1: number, y1: number, x2: number, y2: number) => {
+    r.x1 = Math.min(r.x1, x1, x2);
+    r.x2 = Math.max(r.x2, x1, x2);
+    r.y1 = Math.min(r.y1, y1, y2);
+    r.y2 = Math.max(r.y2, y1, y2);
+  };
+  for (const [x1, y1, x2, y2] of boxes) add(x1, y1, x2, y2);
+  for (const s of sprites) add(s.x1, s.y1, s.x2, s.y2);
+  for (const [lo, hi] of [['x1', 'x2'], ['y1', 'y2']] as const) {
+    const size = r[hi] - r[lo];
+    if (size < MIN_EXTENT) {
+      const mid = (r[lo] + r[hi]) / 2;
+      r[lo] = mid - MIN_EXTENT / 2;
+      r[hi] = mid + MIN_EXTENT / 2;
+    }
+  }
+  return r;
+}
+
+/**
+ * Fractional fit of `extent` into a cssW×cssH view with FIT_PAD CSS px clear on each side:
+ * `scale` is device px per game px; the extent is centred and the origin (ox, oy) is rounded to a
+ * whole device pixel (ruling 39).
+ */
+export function fitTransform(extent: Rect, cssW: number, cssH: number, dpr: number): { scale: number; ox: number; oy: number } {
+  const availW = Math.max(1, cssW - 2 * FIT_PAD) * dpr;
+  const availH = Math.max(1, cssH - 2 * FIT_PAD) * dpr;
+  const scale = Math.min(availW / (extent.x2 - extent.x1), availH / (extent.y2 - extent.y1));
+  const ox = Math.round((cssW * dpr) / 2 - (scale * (extent.x1 + extent.x2)) / 2);
+  const oy = Math.round((cssH * dpr) / 2 - (scale * (extent.y1 + extent.y2)) / 2);
+  return { scale, ox, oy };
+}
+
+/** What to draw besides the sprite. `categories[i]` false hides category i's boxes (R7). */
+export interface OverlayFlags {
+  categories: readonly boolean[];
+  origin: boolean;
+  ground: boolean;
 }
 
 export interface SpriteDraw {
@@ -98,22 +151,13 @@ export class Stage {
     return window.devicePixelRatio || 1;
   }
 
-  /** The canvas's CSS size (it fills its grid cell; D19). */
+  /** The canvas's CSS size (it fills its container). */
   get cssSize(): { width: number; height: number } {
     return { width: Math.max(1, this.canvas.clientWidth), height: Math.max(1, this.canvas.clientHeight) };
   }
 
-  /** Fit zoom for the current size. */
-  fitZoom(): number {
-    const { width, height } = this.cssSize;
-    return fitZoom(width, height);
-  }
-
-  /**
-   * Draws `scene`, or only the background when `scene` is null (nothing to show). `visible[i]`
-   * hides category i's boxes when false (R7).
-   */
-  draw(scene: Scene | null, zoom: number, visible: readonly boolean[] = CATEGORIES.map(() => true)): void {
+  /** Draws `scene` fitted to `extent`, or only the background when `scene` is null. */
+  draw(scene: Scene | null, extent: Rect, show: OverlayFlags): void {
     const dpr = this.dpr;
     const { width: cssW, height: cssH } = this.cssSize;
     const w = Math.round(cssW * dpr);
@@ -132,17 +176,15 @@ export class Stage {
     ctx.fillRect(0, 0, w, h);
     if (!scene) return;
 
-    // Origin in device pixels, rounded to whole pixels (ruling 39): centred horizontally, and
-    // 112·zoom CSS px below the vertical centre so the Fit box is centred.
-    const ox = Math.round((cssW / 2) * dpr);
-    const oy = Math.round((cssH / 2 + ORIGIN_BELOW_CENTRE * zoom) * dpr);
-    const s = zoom * dpr;
+    const { scale: s, ox, oy } = fitTransform(extent, cssW, cssH, dpr);
 
     // 2. ground line: the device-pixel row whose top edge is origin y = 0 (ruling 43)
-    ctx.fillStyle = GROUND;
-    ctx.fillRect(0, oy, w, 1);
+    if (show.ground) {
+      ctx.fillStyle = GROUND;
+      ctx.fillRect(0, oy, w, 1);
+    }
 
-    // 3. sprite at (−128 + offsetX + x1, −224 + offsetY + y1), native size (cg.md §Placing)
+    // 3. sprite at (−128 + offsetX + x1, −224 + offsetY + y1), nearest-neighbour (cg.md §Placing)
     if (scene.sprite) {
       ctx.setTransform(s, 0, 0, s, ox, oy);
       ctx.imageSmoothingEnabled = false;
@@ -152,7 +194,7 @@ export class Stage {
 
     // 4. boxes, ascending slots so higher slots draw on top (doc §Rendering; rulings 40, 41)
     for (const [slot, [x1, y1, x2, y2]] of scene.boxes) {
-      if (visible[categoryIndex(slot)] === false) continue;
+      if (show.categories[categoryIndex(slot)] === false) continue;
       const [r, g, b] = slotCategory(slot).rgb;
       ctx.setTransform(s, 0, 0, s, ox, oy);
       ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${FILL_ALPHA})`;
@@ -171,10 +213,12 @@ export class Stage {
     }
 
     // 5. origin crosshair, arms ±8 CSS px, 1 device px wide (ruling 42)
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    const arm = Math.round(CROSSHAIR_ARM * dpr);
-    ctx.fillStyle = CROSSHAIR;
-    ctx.fillRect(ox - arm, oy, 2 * arm + 1, 1);
-    ctx.fillRect(ox, oy - arm, 1, 2 * arm + 1);
+    if (show.origin) {
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      const arm = Math.round(CROSSHAIR_ARM * dpr);
+      ctx.fillStyle = CROSSHAIR;
+      ctx.fillRect(ox - arm, oy, 2 * arm + 1, 1);
+      ctx.fillRect(ox, oy - arm, 1, 2 * arm + 1);
+    }
   }
 }

@@ -1,6 +1,6 @@
 // Transport bar and keyboard map (phase-2-poc.md §UI Transport, §Keyboard shortcuts; R8, R9,
-// D14, D22).
-import { SPEEDS } from './playback';
+// D22). 2026-11-21 (design note §Space, §Removed): Space plays and pauses everywhere except in a
+// text field; the loop, speed and zoom controls and their keys are gone.
 import { el, keepFocus } from './dom';
 
 export type Action =
@@ -11,17 +11,11 @@ export type Action =
   | 'prevPattern'
   | 'nextPattern'
   | 'playPause'
-  | 'loop'
-  | 'slower'
-  | 'faster'
   | 'moon0'
   | 'moon1'
   | 'moon2'
   | 'boxes'
   | 'readout'
-  | 'zoomFit'
-  | 'zoomIn'
-  | 'zoomOut'
   | 'search'
   | 'escape';
 
@@ -34,10 +28,6 @@ export const KEYMAP: Record<string, Action> = {
   ArrowUp: 'prevPattern',
   ArrowDown: 'nextPattern',
   ' ': 'playPause',
-  l: 'loop',
-  L: 'loop',
-  '[': 'slower',
-  ']': 'faster',
   '1': 'moon0',
   '2': 'moon1',
   '3': 'moon2',
@@ -45,36 +35,44 @@ export const KEYMAP: Record<string, Action> = {
   B: 'boxes',
   r: 'readout',
   R: 'readout',
-  f: 'zoomFit',
-  F: 'zoomFit',
-  '+': 'zoomIn',
-  '=': 'zoomIn',
-  '-': 'zoomOut',
-  '_': 'zoomOut',
   '/': 'search',
   Escape: 'escape',
 };
 
+/** INPUT types you type text into. Others (range, checkbox, file, …) aren't text fields. */
+const TEXT_INPUT_TYPES = new Set(['', 'text', 'search', 'email', 'url', 'tel', 'password', 'number']);
+
+/** The focused element as far as the keyboard map cares. */
+export interface KeyTarget {
+  tagName?: string;
+  /** An INPUT's type attribute. */
+  type?: string;
+  isContentEditable?: boolean;
+}
+
+/** Is `t` a field you type text into? */
+export function isTextField(t: KeyTarget | null | undefined): boolean {
+  if (!t) return false;
+  const tag = (t.tagName ?? '').toUpperCase();
+  if (tag === 'TEXTAREA' || t.isContentEditable) return true;
+  return tag === 'INPUT' && TEXT_INPUT_TYPES.has((t.type ?? '').toLowerCase());
+}
+
 /**
- * The action for a key press, or null. Ignored in a text INPUT, SELECT or TEXTAREA except Esc
- * (phase 1 ruling 50). On a focused BUTTON, Space and Enter keep their native meaning (press
- * it). Ctrl/Alt/Meta combinations are left to the browser.
+ * The action for a key press, or null. Ctrl/Alt/Meta combinations are left to the browser. Esc
+ * works everywhere. Space plays and pauses everywhere except in a text field (a focused button,
+ * select or slider included). Other keys are ignored in an INPUT, SELECT or TEXTAREA (phase 1
+ * ruling 50).
  */
-export function actionFor(e: { key: string; ctrlKey?: boolean; altKey?: boolean; metaKey?: boolean }, targetTag: string | undefined): Action | null {
+export function actionFor(e: { key: string; ctrlKey?: boolean; altKey?: boolean; metaKey?: boolean }, target: KeyTarget | null | undefined): Action | null {
   if (e.ctrlKey || e.altKey || e.metaKey) return null;
   const action = KEYMAP[e.key];
   if (!action) return null;
-  const tag = (targetTag ?? '').toUpperCase();
-  if (/^(INPUT|SELECT|TEXTAREA)$/.test(tag) && action !== 'escape') return null;
-  if (tag === 'BUTTON' && (e.key === ' ' || e.key === 'Enter')) return null;
+  if (action === 'escape') return action;
+  if (action === 'playPause') return isTextField(target) ? null : action;
+  const tag = (target?.tagName ?? '').toUpperCase();
+  if (/^(INPUT|SELECT|TEXTAREA)$/.test(tag) || target?.isContentEditable) return null;
   return action;
-}
-
-/** The next speed in SPEEDS, clamped at the ends. */
-export function stepSpeed(speed: number, d: number): number {
-  const i = SPEEDS.indexOf(speed as (typeof SPEEDS)[number]);
-  const at = i < 0 ? SPEEDS.indexOf(1) : i;
-  return SPEEDS[Math.min(SPEEDS.length - 1, Math.max(0, at + d))];
 }
 
 export interface TransportHandlers {
@@ -84,9 +82,6 @@ export interface TransportHandlers {
   next(): void;
   last(): void;
   seek(frame: number): void;
-  loop(): void;
-  speed(v: number): void;
-  zoom(v: 'fit' | number): void;
 }
 
 export class Transport {
@@ -97,9 +92,6 @@ export class Transport {
   private readonly last = el<HTMLButtonElement>('t-last');
   private readonly scrub = el<HTMLInputElement>('t-scrub');
   private readonly pos = el<HTMLElement>('t-pos');
-  private readonly loopBtn = el<HTMLButtonElement>('t-loop');
-  private readonly speedSel = el<HTMLSelectElement>('t-speed');
-  private readonly zoomSel = el<HTMLSelectElement>('t-zoom');
 
   constructor(h: TransportHandlers) {
     const buttons: [HTMLButtonElement, () => void][] = [
@@ -108,7 +100,6 @@ export class Transport {
       [this.play, h.playPause],
       [this.next, h.next],
       [this.last, h.last],
-      [this.loopBtn, h.loop],
     ];
     for (const [b, f] of buttons) {
       keepFocus(b);
@@ -117,19 +108,10 @@ export class Transport {
     this.scrub.addEventListener('input', () => h.seek(Number(this.scrub.value)));
     // After a mouse drag, give the keyboard back to the shortcuts.
     this.scrub.addEventListener('pointerup', () => this.scrub.blur());
-    this.speedSel.addEventListener('change', () => {
-      h.speed(Number(this.speedSel.value));
-      this.speedSel.blur();
-    });
-    this.zoomSel.addEventListener('change', () => {
-      const v = this.zoomSel.value;
-      h.zoom(v === 'fit' ? 'fit' : Number(v));
-      this.zoomSel.blur();
-    });
   }
 
   /** Position, duration text and enabled state for the current pattern. */
-  update(s: { frame: number; count: number; durationText: string; playing: boolean; loop: boolean; speed: number; zoom: 'fit' | number }): void {
+  update(s: { frame: number; count: number; durationText: string; playing: boolean }): void {
     const none = s.count === 0;
     for (const b of [this.first, this.prev, this.play, this.next, this.last]) b.disabled = none;
     this.scrub.disabled = none;
@@ -138,8 +120,5 @@ export class Transport {
     this.pos.textContent = none ? '' : `${s.frame} / ${s.count} · ${s.durationText}`;
     this.play.textContent = s.playing ? '❚❚' : '▶︎'; // U+FE0E: text style, not emoji (as in index.html)
     this.play.setAttribute('aria-label', s.playing ? 'Pause' : 'Play');
-    this.loopBtn.setAttribute('aria-pressed', String(s.loop));
-    this.speedSel.value = String(s.speed);
-    this.zoomSel.value = String(s.zoom);
   }
 }

@@ -1,10 +1,10 @@
-// Playback clock (docs/design/phase-2-poc.md §Duration and playback; R8, D11–D14). Pure: the
+// Playback clock (docs/design/phase-2-poc.md §Duration and playback; R8, D11–D13). Pure: the
 // caller passes the time (requestAnimationFrame's timestamp in the page, plain numbers in tests).
+// Plays at game speed and always loops: the speed and loop controls were removed on 2026-11-21
+// (design note §Removed).
 
 /** One game frame at 60 game frames per second, in ms. */
 export const GAME_FRAME_MS = 1000 / 60;
-/** Speeds offered by the transport (D14). */
-export const SPEEDS = [0.25, 0.5, 1, 2] as const;
 /** Safety bound on frames advanced in one tick (a tab resumed after a long sleep). */
 const MAX_STEPS_PER_TICK = 10_000;
 
@@ -13,9 +13,9 @@ export function gameFrames(duration: number | undefined): number {
   return Math.max(1, duration ?? 1);
 }
 
-/** Wall-clock ms a frame lasts at `speed` (speed divides the time). */
-export function frameMs(duration: number | undefined, speed: number): number {
-  return (gameFrames(duration) * GAME_FRAME_MS) / speed;
+/** Wall-clock ms a frame lasts. */
+export function frameMs(duration: number | undefined): number {
+  return gameFrames(duration) * GAME_FRAME_MS;
 }
 
 export interface ClockInput {
@@ -26,15 +26,12 @@ export interface ClockInput {
   duration(index: number): number | undefined;
   /** False while the frame's sprite is still decoding: the clock holds (D13). */
   ready(index: number): boolean;
-  loop: boolean;
-  speed: number;
 }
 
 /**
  * Accumulator clock. Each tick adds the elapsed time and advances as many frames as it covers,
- * so a slow tab skips frames instead of drifting. At the last frame it wraps to 0 when looping,
- * otherwise it stops on the last frame and `playing` turns false. Frames are played linearly;
- * jump and loop tags aren't followed (D12).
+ * so a slow tab skips frames instead of drifting. After the last frame it wraps to 0. Frames are
+ * played linearly; jump and loop tags aren't followed (D12).
  */
 export class PlaybackClock {
   playing = false;
@@ -73,17 +70,10 @@ export class PlaybackClock {
     }
     this.acc += elapsed;
     for (let steps = 0; steps < MAX_STEPS_PER_TICK; steps++) {
-      const need = frameMs(input.duration(frame), input.speed);
+      const need = frameMs(input.duration(frame));
       if (this.acc < need) break;
       this.acc -= need;
-      if (frame + 1 < input.count) {
-        frame++;
-      } else if (input.loop) {
-        frame = 0;
-      } else {
-        this.stop();
-        return frame;
-      }
+      frame = frame + 1 < input.count ? frame + 1 : 0;
       if (!input.ready(frame)) {
         this.acc = 0; // the new frame gets its full duration once its sprite arrives
         this.holding = true;

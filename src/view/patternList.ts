@@ -1,7 +1,11 @@
 // Searchable pattern list (phase-2-poc.md §UI Pattern panel; R6, D9, D10). A plain DOM list:
-// the measured lists run to a few hundred rows, so no virtualization.
+// the measured lists run to a few hundred rows, so no virtualization. Names are the displayed
+// ones (edited, else the game's: src/names/names.ts withNames); search matches what is shown.
 import type { ComposedPattern } from '../formats/compose';
 import { el } from './dom';
+
+/** A pattern as listed: `gameName` and `note` come from the name files. */
+export type ListedPattern = ComposedPattern & { gameName?: string; note?: string };
 
 /** Search: an id prefix, or a case-insensitive substring of the name. Empty matches all. */
 export function matches(p: { id: number; name: string }, query: string): boolean {
@@ -23,10 +27,10 @@ export class PatternList {
   private readonly search = el<HTMLInputElement>('search');
   private readonly list = el<HTMLOListElement>('plist');
   private readonly count = el<HTMLElement>('pcount');
-  private patterns: ComposedPattern[] = [];
+  private patterns: ListedPattern[] = [];
   private layers: string[] = [];
   private hidden = 0;
-  private filtered: ComposedPattern[] = [];
+  private filtered: ListedPattern[] = [];
   private selectedId: number | null = null;
   private readonly onSelect: (id: number) => void;
 
@@ -64,7 +68,7 @@ export class PatternList {
     this.search.select();
   }
 
-  setPatterns(patterns: ComposedPattern[], layers: string[], hiddenEmpty: number): void {
+  setPatterns(patterns: ListedPattern[], layers: string[], hiddenEmpty: number): void {
     this.patterns = patterns;
     this.layers = layers;
     this.hidden = hiddenEmpty;
@@ -100,7 +104,7 @@ export class PatternList {
     this.showSelected(this.selectedId);
   }
 
-  private row(p: ComposedPattern): HTMLLIElement {
+  private row(p: ListedPattern): HTMLLIElement {
     const li = document.createElement('li');
     li.dataset.id = String(p.id);
     li.setAttribute('aria-selected', 'false');
@@ -118,7 +122,8 @@ export class PatternList {
     frames.className = 'pframes';
     frames.textContent = `${p.frames.length}f`;
     li.append(id, name, frames);
-    li.title = `${p.id} · ${p.name || '(no name)'} · ${p.frames.length} frames · ${this.layers[p.layer]}`;
+    const game = p.gameName !== undefined && p.gameName !== p.name ? ` · game: ${p.gameName || '(no name)'}` : '';
+    li.title = `${p.id} · ${p.name || '(no name)'}${game} · ${p.frames.length} frames · ${this.layers[p.layer]}${p.note ? `\n${p.note}` : ''}`;
     return li;
   }
 }
