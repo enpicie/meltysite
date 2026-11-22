@@ -35,7 +35,6 @@ input {
   color: inherit;
 }
 button,
-.button,
 select {
   background: #333337;
   border: 1px solid #45454a;
@@ -44,7 +43,6 @@ select {
   cursor: pointer;
 }
 button:hover,
-.button:hover,
 select:hover {
   background: #3c3c41;
 }
@@ -91,18 +89,9 @@ select:disabled {
 .spacer {
   flex: 1;
 }
-#folder-label {
-  position: relative;
-  display: inline-flex;
-  gap: 0.35rem;
-  align-items: center;
-}
-#folder {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  opacity: 0;
-  pointer-events: none;
+#export-boxes {
+  margin: 0;
+  accent-color: var(--accent);
 }
 #moons {
   display: inline-flex;
@@ -114,6 +103,8 @@ select:disabled {
   display: none;
 }
 #moons button {
+  display: inline-flex;
+  align-items: center;
   border: 0;
   border-radius: 0;
   background: transparent;
@@ -130,6 +121,12 @@ select:disabled {
   opacity: 0.6;
   font-size: 0.8em;
   margin-left: 0.35em;
+}
+/* the icon fits inside the text's line, so the buttons keep their height */
+#moons .icon {
+  height: 1.25em;
+  width: auto;
+  margin-right: 0.3em;
 }
 
 /* main grid -------------------------------------------------------------- */
@@ -313,6 +310,14 @@ select:disabled {
 #t-pos {
   min-width: 7em;
   font-size: 12px;
+}
+#zoom {
+  display: inline-flex;
+  gap: 0.25rem;
+}
+#z-out,
+#z-in {
+  min-width: 2em;
 }
 
 /* readout column */

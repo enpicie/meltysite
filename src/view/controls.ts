@@ -172,8 +172,3 @@ export class Overlays {
     this.chips.forEach((b, i) => b.setAttribute('aria-pressed', String(f.categories[i])));
   }
 }
-
-/** The data folder input (phase 1 ruling 10). */
-export function folderInput(): HTMLInputElement {
-  return el<HTMLInputElement>('folder');
-}

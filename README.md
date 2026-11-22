@@ -43,22 +43,15 @@ needs ^22.12, ^24 or ≥26; this was built on 24.14) and the extracted data fold
 
 Stop the server with `Ctrl+C` in its terminal.
 
-### Without `.env.local`: the folder picker
-
-If `MBAACC_DATA` isn't set, the page says "No game data loaded" and tells you what to do.
-Click **📁 Data folder** in the top bar and choose the data folder. The page reads the files in
-the browser; nothing is uploaded.
-
-The folder picker is the browser's folder upload (`<input type="file" webkitdirectory>`). The
-phase 1 design expects it to work in Chromium, Firefox and Safari
-([`phase-1.md`](docs/design/phase-1.md) §Decisions), but no browser's folder picker has been
-tried with this build yet.
+If `MBAACC_DATA` isn't set, the page says "No game data loaded" and tells you to set it in
+`.env.local` and restart `npm run dev`. The dev server is the only data source: there is no
+folder picker, and the production build (`npm run build`) has no data source yet.
 
 ## Using it
 
 - **Character**: the drop-down at the top. Main characters come first, then "Specials &
   bosses".
-- **Moon**: the Crescent / Full / Half control next to it. Specials show their own variant
+- **Moon**: the moon control next to it: C / F / H with the moon icons (Crescent, Full, Half). Specials show their own variant
   numbers (for example "9"). Switching moon keeps the pattern and frame when the new moon has
   them.
 - **Patterns**: the list on the left (`id · name · frames`). Type in the search box to filter
@@ -68,6 +61,14 @@ tried with this build yet.
 - **Stage**: the sprite, its boxes, the origin `+` and the ground line. The whole move is
   scaled to fill the stage (fractional scale, sharp pixels) and refits when the window
   changes; the scale stays the same across the move's frames.
+- **Zoom**: **−**, **+** and **Reset** at the right of the transport bar, or the `+` / `-`
+  keys. Each step is ×1.25 on top of the fitted scale, from about ×0.41 to ×9.3, centred on the
+  stage. The zoom stays until Reset, across frames, patterns, moons, characters and palettes.
+- **Export PNG** (top right): saves the current frame at its real pixel size (1 sprite pixel =
+  1 image pixel, whatever the zoom), in the current palette, on a transparent background,
+  cropped to the content. Tick **Include boxes** to add the boxes the stage shows. The origin
+  and ground line are never included. The file is named
+  `<character>_<moon>_<pattern>_f<frame>_p<palette>.png` (`_boxes` added with boxes).
 - **Overlays**: under the pattern list. **All** turns everything on or off; **Boxes**, **+
   Origin** and **Ground** toggle each one; the colored chips show or hide one box category
   and are the color key.
@@ -88,6 +89,7 @@ tried with this build yet.
 | Home / End | first / last frame (pauses) |
 | ↑ / ↓ | previous / next pattern in the (filtered) list |
 | Space | play / pause (anywhere except while typing in a text field) |
+| + / - | zoom in / out (also `=` and the numpad + / −; not while typing in a text field) |
 | 1 / 2 / 3 | Crescent / Full / Half |
 | B | all boxes on / off |
 | R | readout show / hide |

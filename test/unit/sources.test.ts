@@ -1,9 +1,8 @@
 // S5 T7 (docs/checks/phase-1-test-spec.md, "Tests to write now"; ruling 57 as amended for S5):
-// the swappable data sources of doc §Data source. "Case-insensitive lookup is required" (F11),
-// non-2xx and network failures reject (S1), listed names are readable (Q2-3), and the duplicate
-// tie-break is shallowest-then-first with a warning (ruling 11, S2). No real network, no game data.
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { directorySource } from '../../src/data/directorySource';
+// the data source of doc §Data source. "Case-insensitive lookup is required" (F11), and non-2xx
+// and network failures reject (S1). No real network, no game data. The folder-picker source and
+// its tests (T7h–T7l, listTopLevel cases) went with the picker (dispatch 2026-11-22).
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { httpSource } from '../../src/data/httpSource';
 
 // ---------------------------------------------------------------------------
@@ -117,110 +116,11 @@ describe("S5 T7 httpSource('/__data') (F11, S1; doc §Data source)", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// directorySource over a fake folder pick
-// ---------------------------------------------------------------------------
-
-/** A File whose webkitRelativePath is `rel` (as an <input webkitdirectory> pick gives it). */
-function pickedFile(rel: string, bytes: number[]): File {
-  const f = new File([new Uint8Array(bytes)], rel.slice(rel.lastIndexOf('/') + 1));
-  Object.defineProperty(f, 'webkitRelativePath', { value: rel });
-  return f;
-}
-
-const picked = (): File[] => [
-  pickedFile('data/akiha.HA6', [1]),
-  pickedFile('data/sub/AKIHA.ha6', [2]),
-  pickedFile('data/akiha.cg', [3]),
-];
-
-describe('S5 T7 directorySource(files) (F11, Q2-3, S2 tie-break; doc §Data source, ruling 11)', () => {
-  let warn: ReturnType<typeof vi.spyOn>;
-
-  beforeEach(() => {
-    warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-  });
-
-  afterEach(() => {
-    warn.mockRestore();
-  });
-
-  it("T7h (F11, S2): read('Akiha.Ha6') resolves to [1] (the shallowest of the two case-variant duplicates wins)", async () => {
-    const buf = await directorySource(picked()).read('Akiha.Ha6');
-    expect([...new Uint8Array(buf)]).toEqual([1]);
-  });
-
-  it('T7i (S2): console.warn is called at least once for the duplicate', async () => {
-    const src = directorySource(picked());
-    await src.list();
-    await src.read('Akiha.Ha6');
-    expect(warn).toHaveBeenCalled();
-  });
-
-  it("T7j: label === 'Folder: data'", () => {
-    expect(directorySource(picked()).label).toBe('Folder: data');
-  });
-
-  it("T7k (F11): read('missing.pal') rejects with 'Not found: missing.pal'", async () => {
-    const e = await rejection(directorySource(picked()).read('missing.pal'));
-    expect(e).toBeInstanceOf(Error);
-    expect((e as Error).message).toContain('Not found: missing.pal');
-  });
-
-  it('T7l (Q2-3): every name list() returns resolves with read()', async () => {
-    const src = directorySource(picked());
-    const names = await src.list();
-    expect(names.length).toBeGreaterThan(0); // guard: an empty listing would pass vacuously
-    for (const name of names) {
-      await expect(src.read(name), name).resolves.toBeInstanceOf(ArrayBuffer);
-    }
-  });
-});
-
 // Phase 2 (docs/design/phase-2-poc.md §DataSource, D3; test plan 1): listTopLevel() — the roster
-// is built from top-level names only, so old/ copies picked up by the folder picker never add a
-// character whose files can't resolve.
+// is built from top-level names only.
 describe('Phase 2 listTopLevel() (D3)', () => {
-  let warn: ReturnType<typeof vi.spyOn>;
-
-  beforeEach(() => {
-    warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-  });
-
   afterEach(() => {
-    warn.mockRestore();
     vi.unstubAllGlobals();
-  });
-
-  it('directorySource: only files directly inside the picked folder; nested files are excluded', async () => {
-    const src = directorySource([
-      pickedFile('data/akiha_0.txt', [1]),
-      pickedFile('data/akiha.HA6', [2]),
-      pickedFile('data/old/b_arc_0.txt', [3]),
-      pickedFile('data/_csel/csel_akiha.txt', [4]),
-      pickedFile('data/old/deeper/x.HA6', [5]),
-    ]);
-    expect((await src.listTopLevel()).sort()).toEqual(['akiha.HA6', 'akiha_0.txt']);
-    // list() keeps its phase 1 behavior: any depth.
-    expect((await src.list()).sort()).toEqual(['akiha.HA6', 'akiha_0.txt', 'b_arc_0.txt', 'csel_akiha.txt', 'x.HA6']);
-  });
-
-  it('directorySource: every top-level name reads its own top-level file even when a nested duplicate exists', async () => {
-    const src = directorySource([pickedFile('data/old/akiha_0.txt', [9]), pickedFile('data/akiha_0.txt', [1])]);
-    expect(await src.listTopLevel()).toEqual(['akiha_0.txt']);
-    expect([...new Uint8Array(await src.read('akiha_0.txt'))]).toEqual([1]);
-  });
-
-  it('directorySource: a flat selection (no folder part) falls back to all files', async () => {
-    const flat = [new File([new Uint8Array([1])], 'akiha_0.txt'), new File([new Uint8Array([2])], 'akiha.HA6')];
-    expect((await directorySource(flat).listTopLevel()).sort()).toEqual(['akiha.HA6', 'akiha_0.txt']);
-  });
-
-  it('directorySource: listTopLevel() reads nothing (no File.arrayBuffer call)', async () => {
-    const f = pickedFile('data/akiha_0.txt', [1]);
-    const spy = vi.spyOn(f, 'arrayBuffer');
-    await directorySource([f]).listTopLevel();
-    expect(spy).not.toHaveBeenCalled();
   });
 
   it('httpSource: listTopLevel() equals list() and shares its single index.json fetch', async () => {

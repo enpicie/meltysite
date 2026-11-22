@@ -11,11 +11,9 @@
       <div id="moons" role="radiogroup" aria-label="Moon"></div>
       <span id="palette" class="mono muted" title="Colour palette: Tab next, Shift+Tab previous"></span>
       <span class="spacer"></span>
+      <button id="export" type="button" title="Save the current frame as a PNG, actual pixel size" disabled>Export PNG</button>
+      <label class="field" id="export-boxes-label"><input id="export-boxes" type="checkbox" /> Include boxes</label>
       <button id="readout-toggle" type="button" title="Show / hide the readout (R)" aria-pressed="false">Readout</button>
-      <label class="button" id="folder-label" title="Pick the extracted game data folder">
-        <span aria-hidden="true">📁</span> Data folder
-        <input id="folder" type="file" webkitdirectory multiple />
-      </label>
     </header>
     <main id="app" class="readout-hidden">
       <aside id="patterns" aria-label="Patterns">
@@ -46,6 +44,11 @@
           <button id="t-last" type="button" title="Last frame (End)" aria-label="Last frame">⏭&#xFE0E;</button>
           <input id="t-scrub" type="range" min="0" max="0" value="0" step="1" aria-label="Frame" />
           <span id="t-pos" class="mono"></span>
+          <span id="zoom" role="group" aria-label="Zoom">
+            <button id="z-out" type="button" title="Zoom out (−)" aria-label="Zoom out">−</button>
+            <button id="z-in" type="button" title="Zoom in (+)" aria-label="Zoom in">+</button>
+            <button id="z-reset" type="button" title="Back to the fitted size" aria-label="Reset zoom">Reset</button>
+          </span>
         </div>
       </section>
       <aside id="side">
