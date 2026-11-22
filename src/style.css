@@ -82,6 +82,12 @@ select:disabled {
 #char {
   min-width: 12em;
 }
+#palette {
+  font-size: 12px;
+}
+#palette:empty {
+  display: none;
+}
 .spacer {
   flex: 1;
 }

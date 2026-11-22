@@ -1,6 +1,7 @@
 // Transport bar and keyboard map (phase-2-poc.md §UI Transport, §Keyboard shortcuts; R8, R9,
 // D22). 2026-11-21 (design note §Space, §Removed): Space plays and pauses everywhere except in a
-// text field; the loop, speed and zoom controls and their keys are gone.
+// text field; the loop, speed and zoom controls and their keys are gone. 2026-11-22 (dispatch, Tab
+// cycles palettes): Tab and Shift+Tab step the palette, under the same rule as Space.
 import { el, keepFocus } from './dom';
 
 export type Action =
@@ -11,6 +12,8 @@ export type Action =
   | 'prevPattern'
   | 'nextPattern'
   | 'playPause'
+  | 'nextPalette'
+  | 'prevPalette'
   | 'moon0'
   | 'moon1'
   | 'moon2'
@@ -28,6 +31,7 @@ export const KEYMAP: Record<string, Action> = {
   ArrowUp: 'prevPattern',
   ArrowDown: 'nextPattern',
   ' ': 'playPause',
+  Tab: 'nextPalette', // Shift+Tab: prevPalette (actionFor)
   '1': 'moon0',
   '2': 'moon1',
   '3': 'moon2',
@@ -60,16 +64,17 @@ export function isTextField(t: KeyTarget | null | undefined): boolean {
 
 /**
  * The action for a key press, or null. Ctrl/Alt/Meta combinations are left to the browser. Esc
- * works everywhere. Space plays and pauses everywhere except in a text field (a focused button,
- * select or slider included). Other keys are ignored in an INPUT, SELECT or TEXTAREA (phase 1
- * ruling 50).
+ * works everywhere. Space plays and pauses, and Tab / Shift+Tab step the palette, everywhere except
+ * in a text field (a focused button, select or slider included), where Tab keeps moving focus.
+ * Other keys are ignored in an INPUT, SELECT or TEXTAREA (phase 1 ruling 50).
  */
-export function actionFor(e: { key: string; ctrlKey?: boolean; altKey?: boolean; metaKey?: boolean }, target: KeyTarget | null | undefined): Action | null {
+export function actionFor(e: { key: string; shiftKey?: boolean; ctrlKey?: boolean; altKey?: boolean; metaKey?: boolean }, target: KeyTarget | null | undefined): Action | null {
   if (e.ctrlKey || e.altKey || e.metaKey) return null;
   const action = KEYMAP[e.key];
   if (!action) return null;
   if (action === 'escape') return action;
   if (action === 'playPause') return isTextField(target) ? null : action;
+  if (action === 'nextPalette') return isTextField(target) ? null : e.shiftKey ? 'prevPalette' : action;
   const tag = (target?.tagName ?? '').toUpperCase();
   if (/^(INPUT|SELECT|TEXTAREA)$/.test(tag) || target?.isContentEditable) return null;
   return action;

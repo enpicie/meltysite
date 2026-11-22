@@ -3,7 +3,8 @@
 // Phase 1's rules carry over where the phase 2 doc doesn't change them (phase-1.md rulings 1,
 // 18–23, 27, 44, 45, 47, 49, 50, 52). 2026-11-21 (docs/design/2026-11-21-viewer-fixes-and-
 // editor.md): the stage fits the whole move, overlay toggles, Space everywhere but text fields,
-// no zoom/speed/loop controls, and display names from names/*.json.
+// no zoom/speed/loop controls, and display names from names/*.json. 2026-11-22 (dispatch, Tab
+// cycles palettes): Tab / Shift+Tab step through the character's palettes.
 import './style.css';
 import type { DataSource } from './data/DataSource';
 import { directorySource } from './data/directorySource';
@@ -17,6 +18,7 @@ import { characterName, withNames } from './names/names';
 import type { FromWorker, OpenGraphics, SpriteMeta, ToWorker } from './worker/protocol';
 import { BitmapLru } from './view/bitmapLru';
 import { folderInput, Overlays, Readout, Status, durationText } from './view/controls';
+import { PaletteCycle } from './view/palette';
 import { PatternList, queryAfter, type ListedPattern } from './view/patternList';
 import { FILE_PREFIX, Picker } from './view/picker';
 import { PlaybackClock } from './view/playback';
@@ -25,7 +27,6 @@ import { actionFor, Transport, type Action, type KeyTarget } from './view/transp
 import { el } from './view/dom';
 
 const NAME_RE = /^[A-Za-z0-9_.\-]+$/;
-const PALETTE = 0; // palette 0 only (R10); the index is part of the API (phase 1 §Worker)
 const LRU_SIZE = 256;
 const NO_CG_TEXT = 'no .cg for this character (.pat graphics not supported)';
 /** Footer line while no data source is loaded (phase 1 wording, kept). */
@@ -79,6 +80,15 @@ const transport = new Transport({
   seek: (f) => setFrame(f),
 });
 const cache = new BitmapLru(LRU_SIZE);
+/** Which palette is on; its position carries across patterns, frames, moons (and characters, in range). */
+const palettes = new PaletteCycle();
+const paletteEl = el<HTMLElement>('palette');
+/**
+ * Decoded sprite rectangles by image (from the image record, so the same in every palette:
+ * cg.ts decode). The move extent reads these, so a palette change doesn't make the stage jump
+ * while the new palette's bitmaps decode. Cleared with the cache when the .cg changes.
+ */
+const geometry = new Map<number, { x1: number; y1: number; width: number; height: number }>();
 const clock = new PlaybackClock();
 
 let source: DataSource | null = null;
@@ -156,21 +166,21 @@ function spriteFor(f: Frame): { text: string; type: string | null; sprite: { bit
   if (f.spriteId < 0) return { text: 'no sprite (no AFGP)', type: null, sprite: null };
   if (workerGraphics === 'none') return { text: NO_CG_TEXT, type: null, sprite: null };
   const id = f.spriteId;
-  const key = BitmapLru.key(id, PALETTE);
+  const key = BitmapLru.key(id, palettes.palette);
   const hit = cache.get(key);
   if (hit) {
     return { text: `${id} · ${hit.name ?? ''}`, type: spriteTypeText(hit), sprite: { bitmap: hit.bitmap, x1: hit.x1, y1: hit.y1 } };
   }
   const miss = misses.get(key);
   if (miss) return { text: miss.text, type: spriteTypeText(miss.meta), sprite: null };
-  request(id, PALETTE);
+  request(id, palettes.palette);
   return { text: `${id} · decoding…`, type: null, sprite: null };
 }
 
 /** Ready to show: no sprite needed, or its bitmap or its miss reply is here (D13). */
 function isReady(f: Frame | undefined): boolean {
   if (!f || !needsSprite(f)) return true;
-  const key = BitmapLru.key(f.spriteId, PALETTE);
+  const key = BitmapLru.key(f.spriteId, palettes.palette);
   return cache.has(key) || misses.has(key);
 }
 
@@ -193,8 +203,8 @@ function prefetch(p: ListedPattern, from: number): void {
     const f = p.frames[(from + k) % n];
     if (!needsSprite(f) || seen.has(f.spriteId)) continue;
     seen.add(f.spriteId);
-    const key = BitmapLru.key(f.spriteId, PALETTE);
-    if (!cache.has(key) && !misses.has(key)) request(f.spriteId, PALETTE);
+    const key = BitmapLru.key(f.spriteId, palettes.palette);
+    if (!cache.has(key) && !misses.has(key)) request(f.spriteId, palettes.palette);
   }
 }
 
@@ -212,6 +222,7 @@ function onDecodeReply(m: Extract<FromWorker, { kind: 'decoded' | 'empty' | 'err
       console.warn(`image ${m.image}: clipped ${warnings.clipped}, type mismatches ${warnings.typeMismatch}, skipped ${warnings.skippedAligns}`);
     }
     cache.set(key, { bitmap: m.bitmap, x1: m.x1, y1: m.y1, width: m.width, height: m.height, name: m.name, type: m.type, bpp: m.bpp });
+    geometry.set(m.image, { x1: m.x1, y1: m.y1, width: m.width, height: m.height });
     misses.delete(key);
   } else if (inCurrentPattern(m.image)) {
     if (m.kind === 'empty') misses.set(key, { text: emptyText(m.image, m.reason), meta: m });
@@ -221,7 +232,7 @@ function onDecodeReply(m: Extract<FromWorker, { kind: 'decoded' | 'empty' | 'err
     }
   }
   // Any sprite of the current move can widen its extent (§Fit), not only the one on screen.
-  if (m.palette === PALETTE && inCurrentPattern(m.image)) scheduleRender();
+  if (m.palette === palettes.palette && inCurrentPattern(m.image)) scheduleRender();
 }
 
 let renderQueued = false;
@@ -248,7 +259,7 @@ function extentOf(p: ListedPattern): Rect {
   const sprites: Rect[] = [];
   for (const f of p.frames) {
     if (!needsSprite(f)) continue;
-    const d = cache.peek(BitmapLru.key(f.spriteId, PALETTE));
+    const d = geometry.get(f.spriteId);
     if (d) sprites.push(spriteRect(f.offsetX, f.offsetY, d));
   }
   return moveExtent(
@@ -262,6 +273,7 @@ function render(): void {
   const msg = awaitingSource ? SETUP_TEXT : character && workerGraphics === 'none' ? NO_CG_TEXT : null;
   stageMsg.hidden = msg === null;
   stageMsg.textContent = msg ?? '';
+  paletteEl.textContent = character ? palettes.text : '';
   if (!p || !character) {
     stage.draw(null, moveExtent([], []), overlays.flags);
     readout.clear();
@@ -312,6 +324,18 @@ function setFrame(i: number): void {
   if (!p || p.frames.length === 0) return;
   pause();
   frame = Math.min(Math.max(i, 0), p.frames.length - 1);
+  render();
+}
+
+/**
+ * Tab / Shift+Tab (dispatch 2026-11-22): the next or previous palette, wrapping. Frame and
+ * playback stay as they are; the pattern's sprites are queued in the new palette, current frame
+ * first, and the extent holds (geometry), so the stage only waits on the decode.
+ */
+function stepPalette(d: number): void {
+  if (!palettes.step(d)) return;
+  const p = currentPattern();
+  if (p) prefetch(p, frame);
   render();
 }
 
@@ -370,6 +394,7 @@ function tick(now: number): void {
 function resetWorker(): Worker {
   worker?.terminate();
   cache.clear();
+  geometry.clear();
   inFlight.clear();
   misses.clear();
   workerGraphics = null;
@@ -403,6 +428,7 @@ function onWorkerMessage(m: FromWorker): void {
     character = m.character;
     patterns = withNames(character.patterns, sel ? names.byKey.get(sel.key.toLowerCase()) : undefined, sel?.moon ?? null);
     imageCount = m.imageCount;
+    palettes.setSlots(m.paletteCycle);
     const parseMs = m.timings.ha6Ms + m.timings.composeMs + m.timings.palMs + m.timings.cgIndexMs;
     const bw = m.warnings; // S4-G1: cell-table build warnings, logged once per open when non-zero
     if (bw.clipped || bw.typeMismatch || bw.skippedAligns) {
@@ -619,6 +645,10 @@ function run(a: Action): void {
       return list.step(1);
     case 'playPause':
       return togglePlay();
+    case 'nextPalette':
+      return stepPalette(1);
+    case 'prevPalette':
+      return stepPalette(-1);
     case 'moon0':
     case 'moon1':
     case 'moon2':

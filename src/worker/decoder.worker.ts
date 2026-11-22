@@ -4,7 +4,7 @@
 import { parseCg, type CgFile, type CgWarnings } from '../formats/cg';
 import { composeLayers } from '../formats/compose';
 import { parseHa6 } from '../formats/ha6';
-import { parsePal } from '../formats/pal';
+import { paletteCycle, parsePal } from '../formats/pal';
 import type { FromWorker, OpenGraphics, SpriteMeta, ToWorker } from './protocol';
 
 interface WorkerScope {
@@ -15,6 +15,8 @@ const scope = self as unknown as WorkerScope;
 
 let cg: CgFile | null = null;
 let palettes: Uint32Array[] = [];
+/** The slots Tab cycles through (dispatch 2026-11-22). */
+let cycle: number[] = [];
 /** The open character has no .cg (graphics 'none'): decode answers empty 'no-cg'. */
 let noCg = false;
 
@@ -45,16 +47,19 @@ function open(token: number, layers: { name: string; buffer: ArrayBuffer }[], gr
     if (graphics === 'none') {
       cg = null;
       palettes = [];
+      cycle = [];
       noCg = true;
     } else if (graphics !== 'keep') {
       t = performance.now();
       const pals = parsePal(graphics.pal);
+      const slots = paletteCycle(graphics.pal);
       palMs = performance.now() - t;
       t = performance.now();
       const file = parseCg(graphics.cg);
       cgIndexMs = performance.now() - t;
       cg = file;
       palettes = pals;
+      cycle = slots;
       noCg = false;
       warnings = file.buildWarnings;
     }
@@ -64,6 +69,7 @@ function open(token: number, layers: { name: string; buffer: ArrayBuffer }[], gr
       character,
       imageCount: cg?.imageCount ?? 0,
       paletteCount: palettes.length,
+      paletteCycle: cycle,
       timings: { ha6Ms, composeMs, palMs, cgIndexMs },
       warnings,
     });
@@ -71,6 +77,7 @@ function open(token: number, layers: { name: string; buffer: ArrayBuffer }[], gr
     if (graphics !== 'keep') {
       cg = null;
       palettes = [];
+      cycle = [];
       noCg = false;
     }
     post({ kind: 'error', message: (e as Error).message, token });
