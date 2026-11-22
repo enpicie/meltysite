@@ -1,57 +1,64 @@
 // Tab cycles the sprite's palettes (docs/dispatch/2026-11-22-tab-palettes.md). Requirement 2:
-// which palettes (pal.ts paletteCycle); requirements 1, 3, 4: the cycle position (view/palette.ts).
+// which palettes (pal.ts paletteCycle), compared as drawn since
+// docs/dispatch/2026-11-22-palette-dedupe-and-dead-code.md; requirements 1, 3, 4: the cycle
+// position (view/palette.ts).
 import { describe, expect, it } from 'vitest';
-import { CYCLE_SLOTS, paletteCycle } from '../../src/formats/pal';
+import { CYCLE_SLOTS, paletteCycle, parsePal } from '../../src/formats/pal';
 import { PaletteCycle } from '../../src/view/palette';
 import { buildPal } from '../helpers/builders';
 
-/** A .pal of `count` palettes where palette p is filled from colour id `ids[p]` (same id = same bytes). */
+/** A .pal of `count` palettes where palette p is filled from colour id `ids[p]` (same id = same colours). */
 function palOf(ids: number[]): ArrayBuffer {
   return buildPal(ids.length, (p, i) => [ids[p] & 0xff, (ids[p] >> 8) & 0xff, i & 0xff, 0x01]);
 }
+
+/** The cycle as the worker computes it: over parsePal's output. */
+const cycleOf = (buf: ArrayBuffer, slots?: number) => paletteCycle(parsePal(buf), slots);
 
 describe('paletteCycle: which slots Tab cycles through (requirement 2)', () => {
   it('cycles the first 36 slots only', () => {
     expect(CYCLE_SLOTS).toBe(36);
     const all = palOf(Array.from({ length: 64 }, (_, p) => p)); // 64 distinct palettes
-    expect(paletteCycle(all)).toEqual(Array.from({ length: 36 }, (_, p) => p));
+    expect(cycleOf(all)).toEqual(Array.from({ length: 36 }, (_, p) => p));
   });
 
   it('the measured layout: 0–36 distinct, 37–63 copies of 36 → slots 0–35', () => {
     const ids = Array.from({ length: 64 }, (_, p) => Math.min(p, 36));
-    expect(paletteCycle(palOf(ids))).toEqual(Array.from({ length: 36 }, (_, p) => p));
+    expect(cycleOf(palOf(ids))).toEqual(Array.from({ length: 36 }, (_, p) => p));
   });
 
-  it("the measured hermes layout: 0 and 1 differ, 2–63 copy 1 → slots 0 and 1", () => {
-    const ids = Array.from({ length: 64 }, (_, p) => Math.min(p, 1));
-    expect(paletteCycle(palOf(ids))).toEqual([0, 1]);
+  it('the measured hermes layout: 0 and 1 differ only at entry 0, 2–63 copy 1 → slot 0 only', () => {
+    const hermes = buildPal(64, (p, i) => (i === 0 ? [p === 0 ? 0x01 : 0, p === 0 ? 0x48 : 0, p === 0 ? 0x88 : 0, 0] : [9, i & 0xff, 9, 0x01]));
+    expect(cycleOf(hermes)).toEqual([0]);
   });
 
   it('skips a slot identical to any earlier slot, not only the one before it', () => {
-    expect(paletteCycle(palOf([5, 6, 5, 7, 6, 8]))).toEqual([0, 1, 3, 5]);
+    expect(cycleOf(palOf([5, 6, 5, 7, 6, 8]))).toEqual([0, 1, 3, 5]);
   });
 
   it('a file with fewer than 36 palettes cycles what it has', () => {
-    expect(paletteCycle(palOf([1, 2, 3]))).toEqual([0, 1, 2]);
+    expect(cycleOf(palOf([1, 2, 3]))).toEqual([0, 1, 2]);
   });
 
-  it('compares the stored bytes, so palettes differing only in entry 0 or in alpha both count', () => {
-    // Both differences vanish in parsePal (entry 0 forced transparent, alpha made binary).
+  it('compares palettes as drawn: a difference only in entry 0, or in a non-zero alpha, counts as one', () => {
+    // Both differences vanish in parsePal (entry 0 forced transparent, alpha made 0 or 255).
     const entry0 = buildPal(2, (p, i) => [i === 0 ? p : 9, 9, 9, 0x01]);
-    expect(paletteCycle(entry0)).toEqual([0, 1]);
+    expect(cycleOf(entry0)).toEqual([0]);
     const alpha = buildPal(2, (p) => [9, 9, 9, p === 0 ? 0x01 : 0x80]);
-    expect(paletteCycle(alpha)).toEqual([0, 1]);
+    expect(cycleOf(alpha)).toEqual([0]);
+  });
+
+  it('a difference that is drawn still counts: alpha 0 (transparent) against non-zero (opaque)', () => {
+    const alpha = buildPal(2, (p) => [9, 9, 9, p === 0 ? 0x00 : 0x01]);
+    expect(cycleOf(alpha)).toEqual([0, 1]);
   });
 
   it('a slots argument narrows the window', () => {
-    expect(paletteCycle(palOf([1, 2, 3, 4]), 2)).toEqual([0, 1]);
+    expect(cycleOf(palOf([1, 2, 3, 4]), 2)).toEqual([0, 1]);
   });
 
-  it('throws on a bad size, like parsePal', () => {
-    expect(() => paletteCycle(new ArrayBuffer(3))).toThrow(Error);
-    const bad = new ArrayBuffer(65540);
-    new DataView(bad).setUint32(0, 65, true);
-    expect(() => paletteCycle(bad)).toThrow(Error);
+  it('no palettes, no cycle', () => {
+    expect(paletteCycle([])).toEqual([]);
   });
 });
 
@@ -99,7 +106,19 @@ describe('PaletteCycle: Tab / Shift+Tab position (requirements 1, 3, 4)', () => 
     expect(c.palette).toBe(5);
   });
 
-  it('hermes: two palettes, Tab and Shift+Tab both toggle', () => {
+  it('hermes: one palette, Tab and Shift+Tab leave it on Palette 1 / 1', () => {
+    const c = new PaletteCycle();
+    c.setSlots([0]);
+    expect(c.text).toBe('Palette 1 / 1');
+    c.step(1);
+    expect(c.palette).toBe(0);
+    expect(c.text).toBe('Palette 1 / 1');
+    c.step(-1);
+    expect(c.palette).toBe(0);
+    expect(c.text).toBe('Palette 1 / 1');
+  });
+
+  it('two palettes: Tab and Shift+Tab both toggle', () => {
     const c = new PaletteCycle();
     c.setSlots([0, 1]);
     c.step(1);
@@ -133,12 +152,12 @@ describe('PaletteCycle: Tab / Shift+Tab position (requirements 1, 3, 4)', () => 
     const c = new PaletteCycle();
     c.setSlots(range(36));
     for (let k = 0; k < 7; k++) c.step(1);
-    c.setSlots([0, 1]);
-    expect(c.text).toBe('Palette 1 / 2');
+    c.setSlots([0]);
+    expect(c.text).toBe('Palette 1 / 1');
     expect(c.palette).toBe(0);
   });
 
-  it('the last number that fits is kept (hermes palette 2 → a 36-palette character)', () => {
+  it('the last number that fits is kept (palette 2 of 2 → a 36-palette character)', () => {
     const c = new PaletteCycle();
     c.setSlots([0, 1]);
     c.step(1);

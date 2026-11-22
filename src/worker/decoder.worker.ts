@@ -52,7 +52,7 @@ function open(token: number, layers: { name: string; buffer: ArrayBuffer }[], gr
     } else if (graphics !== 'keep') {
       t = performance.now();
       const pals = parsePal(graphics.pal);
-      const slots = paletteCycle(graphics.pal);
+      const slots = paletteCycle(pals);
       palMs = performance.now() - t;
       t = performance.now();
       const file = parseCg(graphics.cg);
