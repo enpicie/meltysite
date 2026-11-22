@@ -5,7 +5,7 @@
 import * as fs from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { allShown, toggleAll, toggleBoxes } from '../../src/view/controls';
-import { matches } from '../../src/view/patternList';
+import { countText, matches } from '../../src/view/patternList';
 import { queryAfter } from '../../src/view/patternList';
 import { actionFor, isTextField, KEYMAP } from '../../src/view/transport';
 
@@ -174,5 +174,27 @@ describe('transport buttons (acceptance review A2)', () => {
     expect(mirror(g['t-first'])).toBe(g['t-last']);
     // No step button shows the play glyph alone, so play can't be mistaken for a step.
     expect([g['t-prev'], g['t-next']]).not.toContain(g['t-play']);
+  });
+});
+
+describe('pattern count (2026-11-21 follow-up)', () => {
+  it('reads "<N> patterns", with no mention of the hidden empty ones', () => {
+    expect(countText(270, 270, '')).toBe('270 patterns');
+    expect(countText(270, 270, '   ')).toBe('270 patterns');
+  });
+  it('reads "<shown> of <N> patterns" while searching', () => {
+    expect(countText(12, 270, 'ex')).toBe('12 of 270 patterns');
+    expect(countText(0, 270, 'zz')).toBe('0 of 270 patterns');
+  });
+});
+
+describe('overlay toggles header (2026-11-21 follow-up)', () => {
+  const html = fs.readFileSync(new URL('../../index.html', import.meta.url), 'utf8');
+  it('a "Toggle Views" heading sits first in the overlays section, above the toggles', () => {
+    const section = html.match(/<section id="overlays"[^>]*>([\s\S]*?)<\/section>/);
+    expect(section).not.toBeNull();
+    const body = section![1];
+    expect(body.trim().startsWith('<h2 id="ov-title">Toggle Views</h2>')).toBe(true);
+    expect(body.indexOf('Toggle Views')).toBeLessThan(body.indexOf('id="ov-all"'));
   });
 });

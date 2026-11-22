@@ -409,12 +409,11 @@ function onWorkerMessage(m: FromWorker): void {
       console.warn(`${workerGraphics && workerGraphics !== 'none' ? workerGraphics.cg : '.cg'} cell table: clipped ${bw.clipped}, type mismatches ${bw.typeMismatch}, skipped ${bw.skippedAligns}`);
     }
     const parts = [ctx.label, `${character.layers.length} layer${character.layers.length === 1 ? '' : 's'}`, `read ${Math.round(ctx.readMs)}ms`, `parse ${Math.round(parseMs)}ms`];
-    if (character.hiddenEmpty) parts.push(`${character.hiddenEmpty} empty hidden`);
     if (workerGraphics === 'none') parts.push('no .cg');
     if (manifestWarnings.length) parts.push(`manifest: ${manifestWarnings.join('; ')}`);
     if (names.skipped.length) parts.push(`names skipped: ${names.skipped.join('; ')}`);
     status.set(`${source?.label ?? ''} · ${parts.join(' · ')}`);
-    list.setPatterns(patterns, character.layers, character.hiddenEmpty);
+    list.setPatterns(patterns, character.layers);
     let index: number;
     let f = 0;
     if (ctx.carry) {
@@ -447,7 +446,7 @@ function clearView(): void {
   patterns = [];
   patternIndex = -1;
   frame = 0;
-  list.setPatterns([], [], 0);
+  list.setPatterns([], []);
   render();
 }
 
