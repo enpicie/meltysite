@@ -1,5 +1,5 @@
 // LRU of decoded bitmaps keyed by (image, palette) (phase 1 §Worker; ruling 27). Moved out of
-// main.ts on 2026-11-21; unchanged apart from peek(), which the move extent reads.
+// main.ts on 2026-11-21.
 import type { SpriteMeta } from '../worker/protocol';
 
 export interface Decoded extends SpriteMeta {
@@ -22,10 +22,6 @@ export class BitmapLru {
   /** Present, without refreshing recency. */
   has(key: string): boolean {
     return this.map.has(key);
-  }
-  /** The entry, without refreshing recency. */
-  peek(key: string): Decoded | undefined {
-    return this.map.get(key);
   }
   get(key: string): Decoded | undefined {
     const v = this.map.get(key);
