@@ -23,13 +23,17 @@ export function queryAfter(change: 'character' | 'moon', query: string): string 
   return change === 'character' ? '' : query;
 }
 
+/** The list count: `<N> patterns`, or `<shown> of <N> patterns` while searching (2026-11-21 follow-up). */
+export function countText(shown: number, total: number, query: string): string {
+  return query.trim() ? `${shown} of ${total} patterns` : `${total} patterns`;
+}
+
 export class PatternList {
   private readonly search = el<HTMLInputElement>('search');
   private readonly list = el<HTMLOListElement>('plist');
   private readonly count = el<HTMLElement>('pcount');
   private patterns: ListedPattern[] = [];
   private layers: string[] = [];
-  private hidden = 0;
   private filtered: ListedPattern[] = [];
   private selectedId: number | null = null;
   private readonly onSelect: (id: number) => void;
@@ -68,10 +72,9 @@ export class PatternList {
     this.search.select();
   }
 
-  setPatterns(patterns: ListedPattern[], layers: string[], hiddenEmpty: number): void {
+  setPatterns(patterns: ListedPattern[], layers: string[]): void {
     this.patterns = patterns;
     this.layers = layers;
-    this.hidden = hiddenEmpty;
     this.refilter();
   }
 
@@ -98,9 +101,7 @@ export class PatternList {
     const q = this.search.value;
     this.filtered = this.patterns.filter((p) => matches(p, q));
     this.list.replaceChildren(...this.filtered.map((p) => this.row(p)));
-    const total = `${this.patterns.length} patterns`;
-    const hidden = this.hidden ? ` (${this.hidden} empty hidden)` : '';
-    this.count.textContent = q.trim() ? `${this.filtered.length} of ${total}${hidden}` : `${total}${hidden}`;
+    this.count.textContent = countText(this.filtered.length, this.patterns.length, q);
     this.showSelected(this.selectedId);
   }
 
