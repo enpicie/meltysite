@@ -22,13 +22,16 @@ describe('paletteCycle: which slots Tab cycles through (requirement 2)', () => {
     expect(cycleOf(all)).toEqual(Array.from({ length: 36 }, (_, p) => p));
   });
 
-  it('the measured layout: 0–36 distinct, 37–63 copies of 36 → slots 0–35', () => {
+  it('the stored-byte layout: 0–36 distinct in the file, 37–63 copies of 36 → slots 0–35', () => {
+    // Describes the bytes as stored. Drawn, the real files have 0–35 distinct (slot 36 differs
+    // from 35 only at entry 0); these synthetic slots differ at every entry, so this checks the cut at 36.
     const ids = Array.from({ length: 64 }, (_, p) => Math.min(p, 36));
     expect(cycleOf(palOf(ids))).toEqual(Array.from({ length: 36 }, (_, p) => p));
   });
 
   it('the measured hermes layout: 0 and 1 differ only at entry 0, 2–63 copy 1 → slot 0 only', () => {
-    const hermes = buildPal(64, (p, i) => (i === 0 ? [p === 0 ? 0x01 : 0, p === 0 ? 0x48 : 0, p === 0 ? 0x88 : 0, 0] : [9, i & 0xff, 9, 0x01]));
+    // Slot 0's entry 0 is stored as bytes 00 88 48 01 (u32 0x01488800), slot 1's as 0.
+    const hermes = buildPal(64, (p, i) => (i === 0 ? (p === 0 ? [0x00, 0x88, 0x48, 0x01] : [0, 0, 0, 0]) : [9, i & 0xff, 9, 0x01]));
     expect(cycleOf(hermes)).toEqual([0]);
   });
 
