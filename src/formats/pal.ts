@@ -36,19 +36,16 @@ export const CYCLE_SLOTS = 36;
 
 /**
  * The palette slots Tab cycles through, in order: slots 0 … min(count, `slots`) − 1, skipping any
- * slot whose 1024 stored bytes are identical to an earlier slot's. Compares the file's bytes, not
- * the parsed palettes (whose alpha and entry 0 are normalized). Throws on a bad size, like parsePal.
+ * slot that looks the same as an earlier slot when drawn. Takes parsePal's output, so entry 0
+ * (always transparent) and alpha (0 or 255) are compared as drawn, not as stored (dispatch
+ * 2026-11-22, palette dedupe; Noah: "if theyre identical, count them as 1").
  */
-export function paletteCycle(buffer: ArrayBuffer, slots = CYCLE_SLOTS): number[] {
-  if (buffer.byteLength < 4) throw new Error(`.pal too short: ${buffer.byteLength} bytes`);
-  const count = new DataView(buffer).getUint32(0, true);
-  if (buffer.byteLength !== 4 + count * 1024) throw new Error(`.pal size ${buffer.byteLength} ≠ 4 + ${count} × 1024`);
-  const n = Math.min(count, slots);
-  const words = (p: number) => new Uint32Array(buffer, 4 + p * 1024, 256);
+export function paletteCycle(palettes: Uint32Array[], slots = CYCLE_SLOTS): number[] {
+  const n = Math.min(palettes.length, slots);
   const kept: number[] = [];
   for (let p = 0; p < n; p++) {
-    const a = words(p);
-    if (!kept.some((q) => words(q).every((v, i) => v === a[i]))) kept.push(p);
+    const a = palettes[p];
+    if (!kept.some((q) => palettes[q].every((v, i) => v === a[i]))) kept.push(p);
   }
   return kept;
 }
