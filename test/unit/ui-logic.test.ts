@@ -2,6 +2,7 @@
 // D22): the pure parts of the UI — search matching, the keyboard map, overlay toggles.
 // 2026-11-21 (design note §Space, §Overlay toggles, §Removed): Space everywhere but text fields;
 // the speed steps (D14) went with the speed control, and the l [ ] f + - keys with their controls.
+// 2026-11-22 (dispatch, zoom): + = - come back as zoom keys, under the same rule as Space.
 import * as fs from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { allShown, toggleAll, toggleBoxes } from '../../src/view/controls';
@@ -48,8 +49,10 @@ describe('keyboard map (D22)', () => {
     for (const [k, a] of Object.entries(want)) expect(KEYMAP[k], k).toBe(a);
   });
 
-  it('no longer maps the removed loop, speed and zoom keys', () => {
-    for (const k of ['l', 'L', '[', ']', 'f', 'F', '+', '=', '-', '_']) expect(KEYMAP[k], k).toBeUndefined();
+  it('no longer maps the removed loop and speed keys', () => {
+    // Oracle corrected, not weakened: + = - left this list because the 2026-11-22 dispatch maps
+    // them to zoom again (tested below); _ stays unmapped.
+    for (const k of ['l', 'L', '[', ']', 'f', 'F', '_']) expect(KEYMAP[k], k).toBeUndefined();
   });
 
   it('is ignored in INPUT, SELECT and TEXTAREA except Esc (phase 1 ruling 50)', () => {
@@ -206,8 +209,8 @@ describe('Tab / Shift+Tab step the palette, under the same rule as Space (2026-1
     expect(actionFor({ key: 'Tab', shiftKey: true }, { tagName: 'BODY' })).toBe('prevPalette');
   });
 
-  it('on the body, a focused button, a select, a range slider and the folder input', () => {
-    for (const t of [null, { tagName: 'BODY' }, { tagName: 'BUTTON' }, { tagName: 'SELECT' }, { tagName: 'INPUT', type: 'range' }, { tagName: 'INPUT', type: 'file' }]) {
+  it('on the body, a focused button, a select and a range slider', () => {
+    for (const t of [null, { tagName: 'BODY' }, { tagName: 'BUTTON' }, { tagName: 'SELECT' }, { tagName: 'INPUT', type: 'range' }]) {
       expect(actionFor({ key: 'Tab' }, t), JSON.stringify(t)).toBe('nextPalette');
       expect(actionFor({ key: 'Tab', shiftKey: true }, t), JSON.stringify(t)).toBe('prevPalette');
     }

@@ -1,9 +1,35 @@
-// Character select and moon segmented control (phase-2-poc.md §UI; R3, R4, D6, D20).
+// Character select and moon segmented control (phase-2-poc.md §UI; R3, R4, D6, D20). 2026-11-22
+// (dispatch, requirement 5): the moon buttons show Noah's moon icons and C / F / H; the full name
+// stays the accessible name and tooltip.
 import { moonLabel, type Roster, type RosterEntry } from '../data/roster';
 import { el, keepFocus } from './dom';
 
 /** Value of the extra option for a `?char` base that isn't in the roster (D18). */
 export const FILE_PREFIX = 'file:';
+
+/** Icon file under public/moons/ and the one-letter label, for moons 0–2. */
+const MOON_FACES: Record<number, { file: string; letter: string }> = {
+  0: { file: 'crescent.png', letter: 'C' },
+  1: { file: 'full.png', letter: 'F' },
+  2: { file: 'half.png', letter: 'H' },
+};
+
+/**
+ * What a moon button shows: an icon URL (null for an extra moon), its visible text, the key hint
+ * (moons 0–2 only), and its accessible name and tooltip (the full moon name). Extra moons keep
+ * their number as before (D6).
+ */
+export function moonButton(index: number, base = import.meta.env.BASE_URL): { icon: string | null; text: string; key: string | null; label: string; title: string | null } {
+  const face = MOON_FACES[index];
+  const name = moonLabel(index);
+  return {
+    icon: face ? `${base}moons/${face.file}` : null,
+    text: face ? face.letter : name,
+    key: face ? String(index + 1) : null,
+    label: name,
+    title: face ? `${name} moon (${index + 1})` : null,
+  };
+}
 
 export class Picker {
   private readonly select = el<HTMLSelectElement>('char');
@@ -49,7 +75,7 @@ export class Picker {
     this.select.value = value;
   }
 
-  /** One segment per index (Crescent / Full / Half, extras by number); empty hides the control. */
+  /** One segment per index (C / F / H with icons, extras by number); empty hides the control. */
   setMoons(indices: number[], selected: number | null): void {
     this.moons.replaceChildren(
       ...indices.map((i) => {
@@ -57,15 +83,24 @@ export class Picker {
         b.type = 'button';
         b.setAttribute('role', 'radio');
         b.dataset.index = String(i);
-        b.textContent = moonLabel(i);
-        if (i <= 2) {
+        const m = moonButton(i);
+        if (m.icon) {
+          const img = document.createElement('img');
+          img.className = 'icon';
+          img.src = m.icon;
+          img.alt = '';
+          b.append(img);
+        }
+        b.append(m.text);
+        b.setAttribute('aria-label', m.label);
+        if (m.key) {
           const k = document.createElement('span');
           k.className = 'key';
-          k.textContent = String(i + 1);
+          k.textContent = m.key;
           k.setAttribute('aria-hidden', 'true');
           b.append(k);
-          b.title = `${moonLabel(i)} moon (${i + 1})`;
         }
+        if (m.title) b.title = m.title;
         keepFocus(b);
         return b;
       }),

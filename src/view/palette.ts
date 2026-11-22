@@ -29,8 +29,13 @@ export class PaletteCycle {
     return this.slots[this.pos] ?? 0;
   }
 
+  /** The number shown on screen (from 1); null with no cycle. */
+  get shown(): number | null {
+    return this.slots.length === 0 ? null : this.pos + 1;
+  }
+
   /** "Palette 3 / 36", numbered from 1; '' with no cycle. */
   get text(): string {
-    return this.slots.length === 0 ? '' : `Palette ${this.pos + 1} / ${this.slots.length}`;
+    return this.shown === null ? '' : `Palette ${this.shown} / ${this.slots.length}`;
   }
 }

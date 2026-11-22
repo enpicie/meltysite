@@ -113,7 +113,7 @@ function devData(dataDir: string): Plugin {
     name: 'framedisplay-dev-data',
     apply: 'serve',
     configureServer(server) {
-      if (!dataDir) return; // unset: the page offers only the folder picker
+      if (!dataDir) return; // unset: the page says to set it (no other data source)
       let ok = false;
       try {
         ok = fs.statSync(dataDir).isDirectory();

@@ -1,7 +1,8 @@
 // Canvas drawing: sprite, boxes, origin (phase-1.md §Rendering; rulings 38–43). The canvas
 // fills its container; the scale fits the whole move into it (design note 2026-11-21 §Fit,
-// replacing phase 2's integer zoom). Box categories, the origin `+` and the ground line can each
-// be hidden. Draw order, colors, crosshair and missing-sprite rules are phase 1's.
+// replacing phase 2's integer zoom), times the zoom multiplier (dispatch 2026-11-22). Box
+// categories, the origin `+` and the ground line can each be hidden. Draw order, colors, crosshair
+// and missing-sprite rules are phase 1's. paintScene is shared with the PNG export.
 import type { Box } from '../formats/ha6';
 
 const BACKGROUND = '#2b2b2b';
@@ -100,15 +101,22 @@ export function moveExtent(boxes: Iterable<Box>, sprites: Iterable<Rect>): Rect 
   return r;
 }
 
+/** Device px per game px, and where the origin lands (whole device pixels). */
+export interface Transform {
+  scale: number;
+  ox: number;
+  oy: number;
+}
+
 /**
- * Fractional fit of `extent` into a cssW×cssH view with FIT_PAD CSS px clear on each side:
- * `scale` is device px per game px; the extent is centred and the origin (ox, oy) is rounded to a
- * whole device pixel (ruling 39).
+ * Fractional fit of `extent` into a cssW×cssH view with FIT_PAD CSS px clear on each side, times
+ * `zoom`: `scale` is device px per game px; the extent is centred, so zoom is centred on the view's
+ * centre, and the origin (ox, oy) is rounded to a whole device pixel (ruling 39).
  */
-export function fitTransform(extent: Rect, cssW: number, cssH: number, dpr: number): { scale: number; ox: number; oy: number } {
+export function fitTransform(extent: Rect, cssW: number, cssH: number, dpr: number, zoom = 1): Transform {
   const availW = Math.max(1, cssW - 2 * FIT_PAD) * dpr;
   const availH = Math.max(1, cssH - 2 * FIT_PAD) * dpr;
-  const scale = Math.min(availW / (extent.x2 - extent.x1), availH / (extent.y2 - extent.y1));
+  const scale = zoom * Math.min(availW / (extent.x2 - extent.x1), availH / (extent.y2 - extent.y1));
   const ox = Math.round((cssW * dpr) / 2 - (scale * (extent.x1 + extent.x2)) / 2);
   const oy = Math.round((cssH * dpr) / 2 - (scale * (extent.y1 + extent.y2)) / 2);
   return { scale, ox, oy };
@@ -156,8 +164,8 @@ export class Stage {
     return { width: Math.max(1, this.canvas.clientWidth), height: Math.max(1, this.canvas.clientHeight) };
   }
 
-  /** Draws `scene` fitted to `extent`, or only the background when `scene` is null. */
-  draw(scene: Scene | null, extent: Rect, show: OverlayFlags): void {
+  /** Draws `scene` fitted to `extent` and zoomed by `zoom`, or only the background when `scene` is null. */
+  draw(scene: Scene | null, extent: Rect, show: OverlayFlags, zoom = 1): void {
     const dpr = this.dpr;
     const { width: cssW, height: cssH } = this.cssSize;
     const w = Math.round(cssW * dpr);
@@ -175,50 +183,65 @@ export class Stage {
     ctx.fillStyle = BACKGROUND;
     ctx.fillRect(0, 0, w, h);
     if (!scene) return;
+    paintScene(ctx, scene, fitTransform(extent, cssW, cssH, dpr, zoom), show, w, dpr);
+  }
+}
 
-    const { scale: s, ox, oy } = fitTransform(extent, cssW, cssH, dpr);
+/** The 2D context calls paintScene makes (a CanvasRenderingContext2D; a recorder in tests). */
+export type PaintContext = Pick<
+  CanvasRenderingContext2D,
+  'setTransform' | 'fillRect' | 'strokeRect' | 'drawImage' | 'fillStyle' | 'strokeStyle' | 'lineWidth' | 'imageSmoothingEnabled'
+>;
 
-    // 2. ground line: the device-pixel row whose top edge is origin y = 0 (ruling 43)
-    if (show.ground) {
-      ctx.fillStyle = GROUND;
-      ctx.fillRect(0, oy, w, 1);
+/**
+ * Steps 2–5 of the draw order onto `ctx` at transform `t`, over a canvas `w` device px wide: the
+ * ground line, the sprite, the shown boxes and the origin crosshair. The background is the
+ * caller's (the stage fills it; the PNG export leaves it transparent).
+ */
+export function paintScene(ctx: PaintContext, scene: Scene, t: Transform, show: OverlayFlags, w: number, dpr: number): void {
+  const { scale: s, ox, oy } = t;
+
+  // 2. ground line: the device-pixel row whose top edge is origin y = 0 (ruling 43)
+  if (show.ground) {
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.fillStyle = GROUND;
+    ctx.fillRect(0, oy, w, 1);
+  }
+
+  // 3. sprite at (−128 + offsetX + x1, −224 + offsetY + y1), nearest-neighbour (cg.md §Placing)
+  if (scene.sprite) {
+    ctx.setTransform(s, 0, 0, s, ox, oy);
+    ctx.imageSmoothingEnabled = false;
+    const { bitmap, x1, y1 } = scene.sprite;
+    ctx.drawImage(bitmap, -128 + scene.offsetX + x1, -224 + scene.offsetY + y1);
+  }
+
+  // 4. boxes, ascending slots so higher slots draw on top (doc §Rendering; rulings 40, 41)
+  for (const [slot, [x1, y1, x2, y2]] of scene.boxes) {
+    if (show.categories[categoryIndex(slot)] === false) continue;
+    const [r, g, b] = slotCategory(slot).rgb;
+    ctx.setTransform(s, 0, 0, s, ox, oy);
+    ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${FILL_ALPHA})`;
+    ctx.fillRect(x1, y1, x2 - x1, y2 - y1); // corner to corner, no +1
+    // 1-device-px outline inset by half a pixel inside the rectangle's device edge
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    const left = Math.round(ox + Math.min(x1, x2) * s);
+    const right = Math.round(ox + Math.max(x1, x2) * s);
+    const top = Math.round(oy + Math.min(y1, y2) * s);
+    const bottom = Math.round(oy + Math.max(y1, y2) * s);
+    if (right - left >= 1 && bottom - top >= 1) {
+      ctx.strokeStyle = `rgba(${r}, ${g}, ${b}, ${OUTLINE_ALPHA})`;
+      ctx.lineWidth = 1;
+      ctx.strokeRect(left + 0.5, top + 0.5, right - left - 1, bottom - top - 1);
     }
+  }
 
-    // 3. sprite at (−128 + offsetX + x1, −224 + offsetY + y1), nearest-neighbour (cg.md §Placing)
-    if (scene.sprite) {
-      ctx.setTransform(s, 0, 0, s, ox, oy);
-      ctx.imageSmoothingEnabled = false;
-      const { bitmap, x1, y1 } = scene.sprite;
-      ctx.drawImage(bitmap, -128 + scene.offsetX + x1, -224 + scene.offsetY + y1);
-    }
-
-    // 4. boxes, ascending slots so higher slots draw on top (doc §Rendering; rulings 40, 41)
-    for (const [slot, [x1, y1, x2, y2]] of scene.boxes) {
-      if (show.categories[categoryIndex(slot)] === false) continue;
-      const [r, g, b] = slotCategory(slot).rgb;
-      ctx.setTransform(s, 0, 0, s, ox, oy);
-      ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${FILL_ALPHA})`;
-      ctx.fillRect(x1, y1, x2 - x1, y2 - y1); // corner to corner, no +1
-      // 1-device-px outline inset by half a pixel inside the rectangle's device edge
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
-      const left = Math.round(ox + Math.min(x1, x2) * s);
-      const right = Math.round(ox + Math.max(x1, x2) * s);
-      const top = Math.round(oy + Math.min(y1, y2) * s);
-      const bottom = Math.round(oy + Math.max(y1, y2) * s);
-      if (right - left >= 1 && bottom - top >= 1) {
-        ctx.strokeStyle = `rgba(${r}, ${g}, ${b}, ${OUTLINE_ALPHA})`;
-        ctx.lineWidth = 1;
-        ctx.strokeRect(left + 0.5, top + 0.5, right - left - 1, bottom - top - 1);
-      }
-    }
-
-    // 5. origin crosshair, arms ±8 CSS px, 1 device px wide (ruling 42)
-    if (show.origin) {
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
-      const arm = Math.round(CROSSHAIR_ARM * dpr);
-      ctx.fillStyle = CROSSHAIR;
-      ctx.fillRect(ox - arm, oy, 2 * arm + 1, 1);
-      ctx.fillRect(ox, oy - arm, 1, 2 * arm + 1);
-    }
+  // 5. origin crosshair, arms ±8 CSS px, 1 device px wide (ruling 42)
+  if (show.origin) {
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    const arm = Math.round(CROSSHAIR_ARM * dpr);
+    ctx.fillStyle = CROSSHAIR;
+    ctx.fillRect(ox - arm, oy, 2 * arm + 1, 1);
+    ctx.fillRect(ox, oy - arm, 1, 2 * arm + 1);
   }
 }

@@ -4,10 +4,11 @@
 // 18–23, 27, 44, 45, 47, 49, 50, 52). 2026-11-21 (docs/design/2026-11-21-viewer-fixes-and-
 // editor.md): the stage fits the whole move, overlay toggles, Space everywhere but text fields,
 // no zoom/speed/loop controls, and display names from names/*.json. 2026-11-22 (dispatch, Tab
-// cycles palettes): Tab / Shift+Tab step through the character's palettes.
+// cycles palettes): Tab / Shift+Tab step through the character's palettes. 2026-11-22 (dispatch,
+// zoom, export, no data folder): zoom on top of the fit (−, +, Reset and the keys), Export PNG of
+// the current frame, and the 📁 Data folder picker removed: data comes from the dev server only.
 import './style.css';
 import type { DataSource } from './data/DataSource';
-import { directorySource } from './data/directorySource';
 import { httpSource } from './data/httpSource';
 import { buildRoster, defaultMoon, findEntry, moonLabel, resolveFiles, type Roster, type RosterEntry } from './data/roster';
 import { carrySelection, type ComposedCharacter } from './formats/compose';
@@ -17,27 +18,25 @@ import { loadNames } from './names/load';
 import { characterName, withNames } from './names/names';
 import type { FromWorker, OpenGraphics, SpriteMeta, ToWorker } from './worker/protocol';
 import { BitmapLru } from './view/bitmapLru';
-import { folderInput, Overlays, Readout, Status, durationText } from './view/controls';
+import { Overlays, Readout, Status, durationText } from './view/controls';
+import { downloadPng, exportBounds, exportCanvas, exportFileName, ExportControls } from './view/exportPng';
 import { PaletteCycle } from './view/palette';
 import { PatternList, queryAfter, type ListedPattern } from './view/patternList';
 import { FILE_PREFIX, Picker } from './view/picker';
 import { PlaybackClock } from './view/playback';
-import { moveExtent, spriteRect, Stage, type Rect } from './view/stage';
+import { moveExtent, spriteRect, Stage, type Rect, type Scene } from './view/stage';
 import { actionFor, Transport, type Action, type KeyTarget } from './view/transport';
-import { el } from './view/dom';
+import { el, keepFocus } from './view/dom';
+import { Zoom } from './view/zoom';
 
 const NAME_RE = /^[A-Za-z0-9_.\-]+$/;
 const LRU_SIZE = 256;
 const NO_CG_TEXT = 'no .cg for this character (.pat graphics not supported)';
-/** Footer line while no data source is loaded (phase 1 wording, kept). */
-const PICK_FOLDER_TEXT = 'Pick the extracted data folder (📁 Data folder) to load files.';
 /**
- * Stage overlay while no data source is loaded (acceptance review A1): what to do, in plain
- * words. The .env.local route exists only on the dev server, so the built page omits it.
+ * Stage overlay and footer while no data source is loaded (acceptance review A1; dispatch
+ * 2026-11-22: the folder picker is gone, so the dev server's MBAACC_DATA is the only route).
  */
-const SETUP_TEXT = import.meta.env.DEV
-  ? 'No game data loaded.\nClick 📁 Data folder (top right) and choose the extracted data folder,\nor put MBAACC_DATA=<that folder> in .env.local and restart npm run dev.'
-  : 'No game data loaded.\nClick 📁 Data folder (top right) and choose the extracted data folder.';
+const SETUP_TEXT = 'No game data loaded.\nPut MBAACC_DATA=<the extracted data folder> in .env.local and restart npm run dev.';
 
 // ---------------------------------------------------------------------------
 // State
@@ -83,6 +82,9 @@ const cache = new BitmapLru(LRU_SIZE);
 /** Which palette is on; its position carries across patterns, frames, moons (and characters, in range). */
 const palettes = new PaletteCycle();
 const paletteEl = el<HTMLElement>('palette');
+/** The zoom multiplier on the fit; only Reset clears it. */
+const zoom = new Zoom();
+const exporter = new ExportControls(() => void exportFrame(), () => render());
 /**
  * Decoded sprite rectangles by image (from the image record, so the same in every palette:
  * cg.ts decode). The move extent reads these, so a palette change doesn't make the stage jump
@@ -92,8 +94,8 @@ const geometry = new Map<number, { x1: number; y1: number; width: number; height
 const clock = new PlaybackClock();
 
 let source: DataSource | null = null;
-/** True once startup has found no dev data and is waiting for the folder picker (A1). */
-let awaitingSource = false;
+/** True once startup has found no data source (A1). */
+let noSource = false;
 let fileNames: string[] = [];
 let roster: Roster = { main: [], special: [] };
 let sel: Selection | null = null;
@@ -268,9 +270,50 @@ function extentOf(p: ListedPattern): Rect {
   );
 }
 
+/** The current frame as the stage draws it, or null with no frame; `sprite` is its placed rectangle. */
+function currentScene(): { scene: Scene; sprite: Rect | null } | null {
+  const f = currentPattern()?.frames[frame];
+  if (!f || !character) return null;
+  const boxes = [...f.boxes].sort((a, b) => a[0] - b[0]);
+  const { sprite } = spriteFor(f);
+  const rect = sprite ? spriteRect(f.offsetX, f.offsetY, { x1: sprite.x1, y1: sprite.y1, width: sprite.bitmap.width, height: sprite.bitmap.height }) : null;
+  return { scene: { offsetX: f.offsetX, offsetY: f.offsetY, sprite, boxes }, sprite: rect };
+}
+
+/** The export for the current frame and checkbox, or null when there is nothing to export. */
+function exportTarget(): { scene: Scene; bounds: Rect; categories: readonly boolean[] | null } | null {
+  const cur = currentScene();
+  if (!cur) return null;
+  const categories = exporter.includeBoxes ? overlays.flags.categories : null;
+  const bounds = exportBounds(cur.sprite, cur.scene.boxes, categories);
+  return bounds ? { scene: cur.scene, bounds, categories } : null;
+}
+
+async function exportFrame(): Promise<void> {
+  const t = exportTarget();
+  const p = currentPattern();
+  if (!t || !p || !sel) return;
+  const name = exportFileName({
+    character: sel.key,
+    moon: sel.moon === null ? null : moonLabel(sel.moon),
+    patternId: p.id,
+    frame,
+    palette: palettes.shown,
+    boxes: t.categories !== null,
+  });
+  try {
+    const canvas = exportCanvas(t.scene, t.bounds, t.categories);
+    if (!canvas) status.set(`export ${name}: nothing visible to export`, true);
+    else await downloadPng(canvas, name);
+  } catch (e) {
+    status.set(`export ${name}: ${(e as Error).message}`, true);
+  }
+}
+
 function render(): void {
   const p = currentPattern();
-  const msg = awaitingSource ? SETUP_TEXT : character && workerGraphics === 'none' ? NO_CG_TEXT : null;
+  exporter.enabled = exportTarget() !== null;
+  const msg = noSource ? SETUP_TEXT : character && workerGraphics === 'none' ? NO_CG_TEXT : null;
   stageMsg.hidden = msg === null;
   stageMsg.textContent = msg ?? '';
   paletteEl.textContent = character ? palettes.text : '';
@@ -285,18 +328,33 @@ function render(): void {
   const moon = sel?.moon !== null && sel?.moon !== undefined ? `${moonLabel(sel.moon)} (${sel.manifest})` : null;
   const base = { pattern: p, moon, layer: character.layers[p.layer], nameFrom: p.nameLayer !== undefined ? character.layers[p.nameLayer] : null, frameIndex: frame };
   if (!f) {
-    stage.draw({ offsetX: 0, offsetY: 0, sprite: null, boxes: [] }, extent, overlays.flags);
+    stage.draw({ offsetX: 0, offsetY: 0, sprite: null, boxes: [] }, extent, overlays.flags, zoom.factor);
     readout.set({ ...base, frame: null, sprite: '', spriteType: null });
   } else {
     const boxes = [...f.boxes].sort((a, b) => a[0] - b[0]);
     const { text, type, sprite } = spriteFor(f);
-    stage.draw({ offsetX: f.offsetX, offsetY: f.offsetY, sprite, boxes }, extent, overlays.flags);
+    stage.draw({ offsetX: f.offsetX, offsetY: f.offsetY, sprite, boxes }, extent, overlays.flags, zoom.factor);
     readout.set({ ...base, frame: f, sprite: text, spriteType: type });
   }
   transport.update({ frame, count: p.frames.length, durationText: durationText(f), playing: clock.playing });
 }
 
 new ResizeObserver(() => render()).observe(el('stage-wrap'));
+
+/** −, + and Reset (and the + / - keys): a change redraws; at a limit nothing happens. */
+function changeZoom(change: () => boolean): void {
+  if (change()) render();
+}
+
+for (const [id, change] of [
+  ['z-out', () => zoom.out()],
+  ['z-in', () => zoom.in()],
+  ['z-reset', () => zoom.reset()],
+] as const) {
+  const b = el<HTMLButtonElement>(id);
+  keepFocus(b);
+  b.addEventListener('click', () => changeZoom(change));
+}
 
 // ---------------------------------------------------------------------------
 // Pattern, frame and playback
@@ -649,6 +707,10 @@ function run(a: Action): void {
       return stepPalette(1);
     case 'prevPalette':
       return stepPalette(-1);
+    case 'zoomIn':
+      return changeZoom(() => zoom.in());
+    case 'zoomOut':
+      return changeZoom(() => zoom.out());
     case 'moon0':
     case 'moon1':
     case 'moon2':
@@ -681,7 +743,7 @@ window.addEventListener('keydown', (e) => {
 
 async function useSource(src: DataSource): Promise<void> {
   source = src;
-  awaitingSource = false;
+  noSource = false;
   render();
   try {
     fileNames = await src.listTopLevel();
@@ -693,7 +755,7 @@ async function useSource(src: DataSource): Promise<void> {
   const target = charParam ?? 'akiha';
   const entry = findEntry(roster, target);
   const first = roster.main[0] ?? roster.special[0];
-  // D18: an explicit ?char outside the roster, or a folder with no manifests at all, loads the
+  // D18: an explicit ?char outside the roster, or a source with no manifests at all, loads the
   // phase 1 way (<char>.HA6/.cg/.pal).
   const fileChar = !entry && (charParam !== null || !first) ? target : null;
   picker.setRoster(roster, fileChar, (e) => displayName(e.key, e.display));
@@ -701,11 +763,6 @@ async function useSource(src: DataSource): Promise<void> {
   else if (fileChar) await openFile(fileChar);
   else await openMoon(first, defaultMoon(first), true);
 }
-
-folderInput().addEventListener('change', () => {
-  const files = folderInput().files;
-  if (files && files.length) void useSource(directorySource(files));
-});
 
 async function start(): Promise<void> {
   render();
@@ -718,20 +775,20 @@ async function start(): Promise<void> {
     try {
       await dev.list(); // ok + JSON content type + array of strings
     } catch {
-      // no dev middleware: fall back to the folder picker without an error
-      waitForFolder();
+      // no dev middleware (MBAACC_DATA unset): say what to do, without an error
+      showNoSource();
       return;
     }
     await useSource(dev);
     return;
   }
-  waitForFolder();
+  showNoSource();
 }
 
-/** No source yet: say what to do in the footer (phase 1) and on the stage (A1). */
-function waitForFolder(): void {
-  awaitingSource = true;
-  status.set(PICK_FOLDER_TEXT);
+/** No source: say what to do on the stage and in the footer (A1). */
+function showNoSource(): void {
+  noSource = true;
+  status.set(SETUP_TEXT.replace('\n', ' '));
   render();
 }
 
