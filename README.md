@@ -5,8 +5,14 @@ boxes. Pick a character, then a moon (Crescent by default; Full and Half switcha
 search its patterns, step or play through frames, and see the boxes. It reads the game's
 extracted data files from your disk; nothing is uploaded and the data folder is only read.
 
+Display names (character and move names, for readability) are edited with a small local editor
+and kept in git as `names/*.json`; the viewer shows them in place of the game's own names (see
+[Display names](#display-names-the-editor)).
+
 Design: [`docs/design/phase-2-poc.md`](docs/design/phase-2-poc.md) (builds on
-[`phase-1.md`](docs/design/phase-1.md)). File formats: [`docs/formats/`](docs/formats/README.md).
+[`phase-1.md`](docs/design/phase-1.md)), changed by
+[`2026-11-21-viewer-fixes-and-editor.md`](docs/design/2026-11-21-viewer-fixes-and-editor.md).
+File formats: [`docs/formats/`](docs/formats/README.md).
 
 ## Run it
 
@@ -59,13 +65,18 @@ tried with this build yet.
   by id prefix or by part of the name. Patterns with no frames are hidden; the footer counts
   them. A name in *italics* was borrowed from an earlier file because the pattern that wins has
   none (hover for the file name).
-- **Stage**: the sprite, its boxes and the origin crosshair. Zoom is Fit by default.
-- **Legend**: under the stage. Click a box category to hide or show it.
-- **Transport**: first, previous, play/pause, next, last, a scrubber, the frame position and
-  duration, loop, speed and zoom. Playback runs at 60 game frames per second using each
-  frame's duration tag.
-- **Readout**: on the right (pattern, moon, source file, frame, duration, sprite, offset, every
-  box). Collapse it with the Readout button or `R`.
+- **Stage**: the sprite, its boxes, the origin `+` and the ground line. The whole move is
+  scaled to fill the stage (fractional scale, sharp pixels) and refits when the window
+  changes; the scale stays the same across the move's frames.
+- **Overlays**: under the pattern list. **All** turns everything on or off; **Boxes**, **+
+  Origin** and **Ground** toggle each one; the colored chips show or hide one box category
+  and are the color key.
+- **Transport**: first, previous, play/pause, next, last, a scrubber, and the frame position
+  and duration. Playback runs at 60 game frames per second using each frame's duration tag,
+  and loops.
+- **Readout**: hidden by default; the Readout button or `R` shows it on the right (pattern,
+  game name and note when a display name replaces it, moon, source file, frame, duration,
+  sprite, offset, every box).
 - `?char=<name>` in the URL opens that character directly, for example
   <http://localhost:5173/?char=arc>.
 
@@ -76,19 +87,45 @@ tried with this build yet.
 | ← / → | previous / next frame (pauses) |
 | Home / End | first / last frame (pauses) |
 | ↑ / ↓ | previous / next pattern in the (filtered) list |
-| Space | play / pause |
-| L | loop on / off |
-| [ / ] | slower / faster (0.25×, 0.5×, 1×, 2×) |
+| Space | play / pause (anywhere except while typing in a text field) |
 | 1 / 2 / 3 | Crescent / Full / Half |
-| B | all box categories on / off |
+| B | all boxes on / off |
 | R | readout show / hide |
-| F | zoom to Fit |
-| + / − | zoom in / out (1–6×) |
 | / | jump to the pattern search |
 | Esc | leave the search box (or any control) |
 
-Shortcuts don't fire while you're typing in the search box or using a drop-down; press `Esc`
-to get them back.
+Space works with a button, the slider or the character drop-down focused. The other shortcuts
+don't fire while you're typing in the search box or using a drop-down; press `Esc` to get them
+back.
+
+## Display names (the editor)
+
+`names/<character>.json` holds display names, one file per character (`<character>` is the
+lower-case file base, for example `akiha`). They are plain JSON in git: the truth for what the
+viewer shows. With no files, the viewer shows the game's own names.
+
+To edit them, start the editor (it needs the same `.env.local` as the viewer):
+
+```
+npm run editor
+```
+
+Open <http://127.0.0.1:5180/>. Pick a character and a moon; type the character's name, and for
+any move a name for **all moons**, a name for **this moon only** (overrides the all-moons name
+in that moon), and a **note** (shown in the viewer's readout and the pattern's tooltip). Leave a
+field empty to use the game's name. **Save** writes the changed files under `names/`; nothing
+else is written, and the game data is only read. Keep the terminal open while you use it; stop
+it with `Ctrl+C`. Then commit `names/` with git.
+
+The editor's server listens on 127.0.0.1 only and answers only local requests. A save is
+refused, and nothing is written, if the file changed on disk since the editor loaded it (reload
+and redo the edit) or if the text fails the check.
+
+**Format.** UTF-8 JSON, 2-space indent, an LF at the end; keys `name` then `moves`; moves by
+pattern id in ascending order, each with `name`, `moons` (by moon index: 0 Crescent, 1 Full,
+2 Half) and `note`, in that order, each optional; no empty strings. `npm run names:check` checks
+every file (it is also part of `npm test`). The viewer picks the files up when it is built, and
+the dev server reloads the page when one changes.
 
 ## Not supported yet
 
@@ -102,8 +139,11 @@ loop tags during playback (frames play in order), exports and `.p` archives.
 |---|---|
 | `npm test` | unit tests on synthetic inputs (no game data needed) |
 | `npm run test:data` | tests against the real data; set `MBAACC_DATA` (or `.env.local`), otherwise they are reported as skipped |
-| `npm run build` | type-check and production build into `dist/` (the dev data server isn't included) |
+| `npm run build` | type-check and production build into `dist/` (the dev data server isn't included; `names/` is bundled) |
+| `npm run editor` | the display-name editor on <http://127.0.0.1:5180/> |
+| `npm run names:check` | checks every `names/*.json` is valid and in the canonical format |
 | `npx vitest run test/diagnostics/phase2-measure.test.ts` | re-runs the phase 2 measurements behind the design doc (needs `MBAACC_DATA`) |
+| `npx vitest run test/diagnostics/moon-names.test.ts` | re-runs the per-moon name measurement behind the `moons` override (needs `MBAACC_DATA`) |
 
 Never commit game files: `.gitignore` excludes them, and the data folder stays outside the
 repo.
