@@ -29,9 +29,8 @@ export function httpSource(baseUrl: string, label = 'Dev server'): DataSource {
 
   return {
     label,
+    // The dev middleware's index.json lists the data folder's top-level files only (phase 2, D3).
     list,
-    // The dev middleware's index lists the top level only, so this is list() (phase 2, D3).
-    listTopLevel: list,
     async read(name: string) {
       const lower = name.toLowerCase();
       const exact = (await list()).find((n) => n.toLowerCase() === lower);

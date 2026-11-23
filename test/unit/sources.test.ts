@@ -1,7 +1,8 @@
 // S5 T7 (docs/checks/phase-1-test-spec.md, "Tests to write now"; ruling 57 as amended for S5):
 // the data source of doc §Data source. "Case-insensitive lookup is required" (F11), and non-2xx
 // and network failures reject (S1). No real network, no game data. The folder-picker source and
-// its tests (T7h–T7l, listTopLevel cases) went with the picker (dispatch 2026-11-22).
+// its tests (T7h–T7l, listTopLevel cases) went with the picker (dispatch 2026-11-22), and
+// listTopLevel() itself was merged into list() (dispatch 2026-11-23).
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { httpSource } from '../../src/data/httpSource';
 
@@ -116,19 +117,23 @@ describe("S5 T7 httpSource('/__data') (F11, S1; doc §Data source)", () => {
   });
 });
 
-// Phase 2 (docs/design/phase-2-poc.md §DataSource, D3; test plan 1): listTopLevel() — the roster
-// is built from top-level names only.
-describe('Phase 2 listTopLevel() (D3)', () => {
+// Phase 2 (docs/design/phase-2-poc.md §DataSource, D3; test plan 1): list() gives the top-level
+// names the roster is built from (it was also listTopLevel() until dispatch 2026-11-23 merged them).
+describe('Phase 2 list() (D3)', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
   });
 
-  it('httpSource: listTopLevel() equals list() and shares its single index.json fetch', async () => {
+  it("httpSource: list() resolves to index.json's names and caches them: one index.json fetch", async () => {
     const seen = stubFetch({ '/__data/index.json': INDEX_OK });
     const src = httpSource('/__data');
-    const top = await src.listTopLevel();
-    expect(top).toEqual(await src.list());
-    expect(top).toEqual(['akiha.HA6', 'akiha.cg']);
+    const names = await src.list();
+    expect(names).toEqual(['akiha.HA6', 'akiha.cg']);
+    expect(await src.list()).toEqual(names);
     expect(indexFetches(seen)).toBe(1);
+  });
+
+  it('the source has one listing method, list() (listTopLevel() merged into it)', () => {
+    expect(Object.keys(httpSource('/__data')).sort()).toEqual(['label', 'list', 'read']);
   });
 });
