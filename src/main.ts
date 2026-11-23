@@ -5,8 +5,9 @@
 // editor.md): the stage fits the whole move, overlay toggles, Space everywhere but text fields,
 // no zoom/speed/loop controls, and display names from names/*.json. 2026-11-22 (dispatch, Tab
 // cycles palettes): Tab / Shift+Tab step through the character's palettes. 2026-11-22 (dispatch,
-// zoom, export, no data folder): zoom on top of the fit (−, +, Reset and the keys), Export PNG of
-// the current frame, and the 📁 Data folder picker removed: data comes from the dev server only.
+// zoom, export, no data folder): zoom (−, +, Reset and the keys), Export PNG of the current frame,
+// and the 📁 Data folder picker removed: data comes from the dev server only. 2026-11-23 (dispatch,
+// default view): one default scale for every move, ground line low in the stage, in place of the fit.
 import './style.css';
 import type { DataSource } from './data/DataSource';
 import { httpSource } from './data/httpSource';
@@ -24,7 +25,7 @@ import { PaletteCycle } from './view/palette';
 import { PatternList, queryAfter, type ListedPattern } from './view/patternList';
 import { FILE_PREFIX, Picker } from './view/picker';
 import { PlaybackClock } from './view/playback';
-import { moveExtent, spriteRect, Stage, type Rect, type Scene } from './view/stage';
+import { spriteRect, Stage, type Rect, type Scene } from './view/stage';
 import { actionFor, Transport, type Action, type KeyTarget } from './view/transport';
 import { el, keepFocus } from './view/dom';
 import { Zoom } from './view/zoom';
@@ -82,15 +83,9 @@ const cache = new BitmapLru(LRU_SIZE);
 /** Which palette is on; its position carries across patterns, frames, moons (and characters, in range). */
 const palettes = new PaletteCycle();
 const paletteEl = el<HTMLElement>('palette');
-/** The zoom multiplier on the fit; only Reset clears it. */
+/** The zoom multiplier on the default scale; only Reset clears it. */
 const zoom = new Zoom();
 const exporter = new ExportControls(() => void exportFrame(), () => render());
-/**
- * Decoded sprite rectangles by image (from the image record, so the same in every palette:
- * cg.ts decode). The move extent reads these, so a palette change doesn't make the stage jump
- * while the new palette's bitmaps decode. Cleared with the cache when the .cg changes.
- */
-const geometry = new Map<number, { x1: number; y1: number; width: number; height: number }>();
 const clock = new PlaybackClock();
 
 let source: DataSource | null = null;
@@ -224,7 +219,6 @@ function onDecodeReply(m: Extract<FromWorker, { kind: 'decoded' | 'empty' | 'err
       console.warn(`image ${m.image}: clipped ${warnings.clipped}, type mismatches ${warnings.typeMismatch}, skipped ${warnings.skippedAligns}`);
     }
     cache.set(key, { bitmap: m.bitmap, x1: m.x1, y1: m.y1, width: m.width, height: m.height, name: m.name, type: m.type, bpp: m.bpp });
-    geometry.set(m.image, { x1: m.x1, y1: m.y1, width: m.width, height: m.height });
     misses.delete(key);
   } else if (inCurrentPattern(m.image)) {
     if (m.kind === 'empty') misses.set(key, { text: emptyText(m.image, m.reason), meta: m });
@@ -233,42 +227,13 @@ function onDecodeReply(m: Extract<FromWorker, { kind: 'decoded' | 'empty' | 'err
       misses.set(key, { text: `image ${m.image}: decode error (${m.message})`, meta: {} });
     }
   }
-  // Any sprite of the current move can widen its extent (§Fit), not only the one on screen.
-  if (m.palette === palettes.palette && inCurrentPattern(m.image)) scheduleRender();
-}
-
-let renderQueued = false;
-
-/** One render on the next animation frame, however many sprites arrive before it. */
-function scheduleRender(): void {
-  if (renderQueued) return;
-  renderQueued = true;
-  requestAnimationFrame(() => {
-    renderQueued = false;
-    render();
-  });
+  const f = currentPattern()?.frames[frame];
+  if (f && f.usePat === 0 && f.spriteId === m.image && m.palette === palettes.palette) render();
 }
 
 // ---------------------------------------------------------------------------
 // Rendering
 // ---------------------------------------------------------------------------
-
-/**
- * The move's extent (design note §Fit): every box and every decoded sprite of the pattern, so the
- * scale holds still across its frames once its sprites (prefetched on selection) have arrived.
- */
-function extentOf(p: ListedPattern): Rect {
-  const sprites: Rect[] = [];
-  for (const f of p.frames) {
-    if (!needsSprite(f)) continue;
-    const d = geometry.get(f.spriteId);
-    if (d) sprites.push(spriteRect(f.offsetX, f.offsetY, d));
-  }
-  return moveExtent(
-    p.frames.flatMap((f) => [...f.boxes.values()]),
-    sprites,
-  );
-}
 
 /** The current frame as the stage draws it, or null with no frame; `sprite` is its placed rectangle. */
 function currentScene(): { scene: Scene; sprite: Rect | null } | null {
@@ -318,22 +283,21 @@ function render(): void {
   stageMsg.textContent = msg ?? '';
   paletteEl.textContent = character ? palettes.text : '';
   if (!p || !character) {
-    stage.draw(null, moveExtent([], []), overlays.flags);
+    stage.draw(null, overlays.flags);
     readout.clear();
     transport.update({ frame: 0, count: 0, durationText: '', playing: false });
     return;
   }
-  const extent = extentOf(p);
   const f = p.frames[frame] ?? null;
   const moon = sel?.moon !== null && sel?.moon !== undefined ? `${moonLabel(sel.moon)} (${sel.manifest})` : null;
   const base = { pattern: p, moon, layer: character.layers[p.layer], nameFrom: p.nameLayer !== undefined ? character.layers[p.nameLayer] : null, frameIndex: frame };
   if (!f) {
-    stage.draw({ offsetX: 0, offsetY: 0, sprite: null, boxes: [] }, extent, overlays.flags, zoom.factor);
+    stage.draw({ offsetX: 0, offsetY: 0, sprite: null, boxes: [] }, overlays.flags, zoom.factor);
     readout.set({ ...base, frame: null, sprite: '', spriteType: null });
   } else {
     const boxes = [...f.boxes].sort((a, b) => a[0] - b[0]);
     const { text, type, sprite } = spriteFor(f);
-    stage.draw({ offsetX: f.offsetX, offsetY: f.offsetY, sprite, boxes }, extent, overlays.flags, zoom.factor);
+    stage.draw({ offsetX: f.offsetX, offsetY: f.offsetY, sprite, boxes }, overlays.flags, zoom.factor);
     readout.set({ ...base, frame: f, sprite: text, spriteType: type });
   }
   transport.update({ frame, count: p.frames.length, durationText: durationText(f), playing: clock.playing });
@@ -388,7 +352,7 @@ function setFrame(i: number): void {
 /**
  * Tab / Shift+Tab (dispatch 2026-11-22): the next or previous palette, wrapping. Frame and
  * playback stay as they are; the pattern's sprites are queued in the new palette, current frame
- * first, and the extent holds (geometry), so the stage only waits on the decode.
+ * first. The scale doesn't depend on the sprites, so the stage only waits on the decode.
  */
 function stepPalette(d: number): void {
   if (!palettes.step(d)) return;
@@ -452,7 +416,6 @@ function tick(now: number): void {
 function resetWorker(): Worker {
   worker?.terminate();
   cache.clear();
-  geometry.clear();
   inFlight.clear();
   misses.clear();
   workerGraphics = null;
@@ -743,10 +706,9 @@ window.addEventListener('keydown', (e) => {
 
 async function useSource(src: DataSource): Promise<void> {
   source = src;
-  noSource = false;
   render();
   try {
-    fileNames = await src.listTopLevel();
+    fileNames = await src.list();
   } catch (e) {
     status.set(`${src.label} · ${(e as Error).message}`, true);
     return;

@@ -1,4 +1,5 @@
-// docs/dispatch/2026-11-22-zoom-export-no-folder.md: zoom on top of the fit (requirement 1), the
+// docs/dispatch/2026-11-22-zoom-export-no-folder.md: zoom (requirement 1; on top of the default
+// scale and with its range chosen again since docs/dispatch/2026-11-23-default-view.md), the
 // PNG export's bounds, painting, filename and disabled state (requirement 2), the picker's removal
 // from the page (requirement 3) and the moon buttons' icons and letters (requirement 5).
 import * as fs from 'node:fs';
@@ -7,7 +8,7 @@ import type { Box } from '../../src/formats/ha6';
 import { exportBounds, exportFileName, opaqueBounds, paintExport } from '../../src/view/exportPng';
 import { PaletteCycle } from '../../src/view/palette';
 import { moonButton } from '../../src/view/picker';
-import { fitTransform, paintScene, spriteRect, type PaintContext, type Scene } from '../../src/view/stage';
+import { paintScene, spriteRect, viewTransform, type PaintContext, type Scene } from '../../src/view/stage';
 import { actionFor, KEYMAP } from '../../src/view/transport';
 import { MAX_ZOOM_STEPS, MIN_ZOOM_STEPS, Zoom, ZOOM_STEP } from '../../src/view/zoom';
 
@@ -17,8 +18,8 @@ const html = fs.readFileSync(new URL('../../index.html', import.meta.url), 'utf8
 // 1. Zoom
 // ---------------------------------------------------------------------------
 
-describe('Zoom: ×1.25 per press on top of the fit, clamped, Reset to 1', () => {
-  it('starts at the fit (1) and steps by 1.25', () => {
+describe('Zoom: ×1.25 per press on top of the default scale, clamped, Reset to 1', () => {
+  it('starts at the default (1) and steps by 1.25', () => {
     const z = new Zoom();
     expect(ZOOM_STEP).toBe(1.25);
     expect(z.factor).toBe(1);
@@ -41,7 +42,7 @@ describe('Zoom: ×1.25 per press on top of the fit, clamped, Reset to 1', () => 
     for (let i = 0; i < MAX_ZOOM_STEPS - MIN_ZOOM_STEPS; i++) expect(z.out()).toBe(true);
     expect(z.out()).toBe(false);
     expect(z.factor).toBe(1.25 ** MIN_ZOOM_STEPS);
-    expect(z.factor).toBeCloseTo(0.41, 2);
+    expect(z.factor).toBeCloseTo(0.26, 2); // the range chosen again for the default view (dispatch 2026-11-23)
   });
 
   it('Reset returns to exactly 1 from either side, and is a no-op at 1', () => {
@@ -65,28 +66,29 @@ describe('Zoom: ×1.25 per press on top of the fit, clamped, Reset to 1', () => 
   });
 });
 
-describe('fitTransform with zoom: the fit times the multiplier, centred on the stage centre', () => {
-  const extent = { x1: -50, y1: -200, x2: 50, y2: 0 };
-
-  it('zoom 1 (the default) is the plain fit', () => {
-    expect(fitTransform(extent, 800, 450, 1, 1)).toEqual(fitTransform(extent, 800, 450, 1));
+describe('viewTransform with zoom: the default scale times the multiplier, about the stage centre', () => {
+  it('zoom 1 (the default) is the plain default view', () => {
+    expect(viewTransform(800, 450, 1, 1)).toEqual(viewTransform(800, 450, 1));
   });
 
-  it('multiplies the scale and keeps the extent centre at the view centre', () => {
-    const fit = fitTransform(extent, 800, 450, 1);
-    for (const zoom of [1.25 ** -4, 0.8, 1.25, 2, 1.25 ** 10]) {
-      const t = fitTransform(extent, 800, 450, 1, zoom);
-      expect(t.scale).toBeCloseTo(fit.scale * zoom, 9);
-      // the extent's centre (0, −100) sits at the view centre (400, 225), to the rounding of the origin
-      expect(Math.abs(t.ox + t.scale * 0 - 400)).toBeLessThanOrEqual(0.5);
-      expect(Math.abs(t.oy + t.scale * -100 - 225)).toBeLessThanOrEqual(0.5);
-      expect(Number.isInteger(t.ox) && Number.isInteger(t.oy)).toBe(true);
+  it('multiplies the scale and keeps the game point under the stage centre fixed', () => {
+    const base = viewTransform(800, 450, 1);
+    // the game y under the stage centre (400, 225) at zoom 1: above the origin by (0.84 − 0.5) × 320
+    const gy = (225 - base.oy) / base.scale;
+    expect(gy).toBeCloseTo(-108.8, 1);
+    for (const zoom of [1.25 ** MIN_ZOOM_STEPS, 0.8, 1.25, 2, 1.25 ** MAX_ZOOM_STEPS]) {
+      const t = viewTransform(800, 450, 1, zoom);
+      expect(t.scale).toBeCloseTo(base.scale * zoom, 9);
+      expect(t.ox).toBe(400);
+      // to the rounding of the origin
+      expect(Math.abs(t.oy + t.scale * gy - 225)).toBeLessThanOrEqual(0.5);
+      expect(Number.isInteger(t.oy)).toBe(true);
     }
   });
 
-  it('applies on top of a refit: a resized view refits, then the multiplier scales it', () => {
-    const small = fitTransform(extent, 400, 300, 1, 2);
-    expect(small.scale).toBeCloseTo(2 * fitTransform(extent, 400, 300, 1).scale, 9);
+  it('applies on top of a resize: a resized stage gets its new default, then the multiplier', () => {
+    const small = viewTransform(400, 300, 1, 2);
+    expect(small.scale).toBeCloseTo(2 * viewTransform(400, 300, 1).scale, 9);
   });
 });
 

@@ -1,8 +1,10 @@
 // Canvas drawing: sprite, boxes, origin (phase-1.md §Rendering; rulings 38–43). The canvas
-// fills its container; the scale fits the whole move into it (design note 2026-11-21 §Fit,
-// replacing phase 2's integer zoom), times the zoom multiplier (dispatch 2026-11-22). Box
-// categories, the origin `+` and the ground line can each be hidden. Draw order, colors, crosshair
-// and missing-sprite rules are phase 1's. paintScene is shared with the PNG export.
+// fills its container. One default scale for every move (dispatch 2026-11-23, replacing the
+// per-move fit of 2026-11-21): the stage shows VISIBLE_GAME_HEIGHT game px of height, the origin
+// is centred horizontally and its ground line sits GROUND_Y_FRACTION of the way down, times the
+// zoom multiplier (dispatch 2026-11-22) about the stage centre. Box categories, the origin `+` and
+// the ground line can each be hidden. Draw order, colors, crosshair and missing-sprite rules are
+// phase 1's. paintScene is shared with the PNG export.
 import type { Box } from '../formats/ha6';
 
 const BACKGROUND = '#2b2b2b';
@@ -12,10 +14,13 @@ const CROSSHAIR_ARM = 8; // CSS px
 const FILL_ALPHA = 0.3;
 const OUTLINE_ALPHA = 0.6;
 
-/** CSS px kept clear around the move. */
-const FIT_PAD = 16;
-/** An extent narrower than this (game px) on an axis is widened to it, so the scale stays finite. */
-export const MIN_EXTENT = 64;
+/**
+ * Game px of height the stage shows at zoom ×1: the default scale is the stage height / this.
+ * Measured from Noah's chosen zoom (standing Crescent Akiha's 94 px hurt box ≈ 29% of the stage).
+ */
+export const VISIBLE_GAME_HEIGHT = 320;
+/** Where the ground line (origin y = 0) sits at zoom ×1, as a fraction of the stage height from the top. */
+export const GROUND_Y_FRACTION = 0.84;
 
 export interface SlotCategory {
   /** Short name for the readout (ruling 46). */
@@ -76,31 +81,6 @@ export function spriteRect(offsetX: number, offsetY: number, s: { x1: number; y1
   return { x1: x, y1: y, x2: x + s.width, y2: y + s.height };
 }
 
-/**
- * The extent of a move: the origin, every box (shown or hidden) and every placed sprite rectangle
- * given, widened to MIN_EXTENT on a narrow axis.
- */
-export function moveExtent(boxes: Iterable<Box>, sprites: Iterable<Rect>): Rect {
-  const r = { x1: 0, y1: 0, x2: 0, y2: 0 };
-  const add = (x1: number, y1: number, x2: number, y2: number) => {
-    r.x1 = Math.min(r.x1, x1, x2);
-    r.x2 = Math.max(r.x2, x1, x2);
-    r.y1 = Math.min(r.y1, y1, y2);
-    r.y2 = Math.max(r.y2, y1, y2);
-  };
-  for (const [x1, y1, x2, y2] of boxes) add(x1, y1, x2, y2);
-  for (const s of sprites) add(s.x1, s.y1, s.x2, s.y2);
-  for (const [lo, hi] of [['x1', 'x2'], ['y1', 'y2']] as const) {
-    const size = r[hi] - r[lo];
-    if (size < MIN_EXTENT) {
-      const mid = (r[lo] + r[hi]) / 2;
-      r[lo] = mid - MIN_EXTENT / 2;
-      r[hi] = mid + MIN_EXTENT / 2;
-    }
-  }
-  return r;
-}
-
 /** Device px per game px, and where the origin lands (whole device pixels). */
 export interface Transform {
   scale: number;
@@ -109,16 +89,17 @@ export interface Transform {
 }
 
 /**
- * Fractional fit of `extent` into a cssW×cssH view with FIT_PAD CSS px clear on each side, times
- * `zoom`: `scale` is device px per game px; the extent is centred, so zoom is centred on the view's
- * centre, and the origin (ox, oy) is rounded to a whole device pixel (ruling 39).
+ * The stage transform for a cssW×cssH view: `scale` (device px per game px) is the stage height
+ * over VISIBLE_GAME_HEIGHT, times `zoom`, so it is the same for every move and changes only with
+ * the stage height. At zoom 1 the origin sits at the horizontal centre and GROUND_Y_FRACTION down;
+ * zoom keeps the point at the stage centre fixed. The origin (ox, oy) is rounded to a whole device
+ * pixel (ruling 39).
  */
-export function fitTransform(extent: Rect, cssW: number, cssH: number, dpr: number, zoom = 1): Transform {
-  const availW = Math.max(1, cssW - 2 * FIT_PAD) * dpr;
-  const availH = Math.max(1, cssH - 2 * FIT_PAD) * dpr;
-  const scale = zoom * Math.min(availW / (extent.x2 - extent.x1), availH / (extent.y2 - extent.y1));
-  const ox = Math.round((cssW * dpr) / 2 - (scale * (extent.x1 + extent.x2)) / 2);
-  const oy = Math.round((cssH * dpr) / 2 - (scale * (extent.y1 + extent.y2)) / 2);
+export function viewTransform(cssW: number, cssH: number, dpr: number, zoom = 1): Transform {
+  const h = cssH * dpr;
+  const scale = (zoom * h) / VISIBLE_GAME_HEIGHT;
+  const ox = Math.round((cssW * dpr) / 2);
+  const oy = Math.round(h / 2 + zoom * (GROUND_Y_FRACTION - 0.5) * h);
   return { scale, ox, oy };
 }
 
@@ -164,8 +145,8 @@ export class Stage {
     return { width: Math.max(1, this.canvas.clientWidth), height: Math.max(1, this.canvas.clientHeight) };
   }
 
-  /** Draws `scene` fitted to `extent` and zoomed by `zoom`, or only the background when `scene` is null. */
-  draw(scene: Scene | null, extent: Rect, show: OverlayFlags, zoom = 1): void {
+  /** Draws `scene` at the default scale times `zoom`, or only the background when `scene` is null. */
+  draw(scene: Scene | null, show: OverlayFlags, zoom = 1): void {
     const dpr = this.dpr;
     const { width: cssW, height: cssH } = this.cssSize;
     const w = Math.round(cssW * dpr);
@@ -183,7 +164,7 @@ export class Stage {
     ctx.fillStyle = BACKGROUND;
     ctx.fillRect(0, 0, w, h);
     if (!scene) return;
-    paintScene(ctx, scene, fitTransform(extent, cssW, cssH, dpr, zoom), show, w, dpr);
+    paintScene(ctx, scene, viewTransform(cssW, cssH, dpr, zoom), show, w, dpr);
   }
 }
 

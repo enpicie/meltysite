@@ -1,11 +1,12 @@
-// Zoom on top of the auto-fit (dispatch 2026-11-22, requirement 1). Pure state, no DOM: main.ts
-// wires the −, + and Reset buttons and the keys, and passes `factor` to the stage.
+// Zoom on top of the default scale (dispatch 2026-11-22, requirement 1; dispatch 2026-11-23: the
+// default scale replaced the per-move fit, and the range was chosen again). Pure state, no DOM:
+// main.ts wires the −, + and Reset buttons and the keys, and passes `factor` to the stage.
 
 /** Each press multiplies (or divides) the scale by this. */
 export const ZOOM_STEP = 1.25;
-/** Steps below the fit: 1.25^−4 ≈ ×0.41. */
-export const MIN_ZOOM_STEPS = -4;
-/** Steps above the fit: 1.25^10 ≈ ×9.31. */
+/** Steps below the default: 1.25^−6 ≈ ×0.26 (about 1220 game px of height on the stage). */
+export const MIN_ZOOM_STEPS = -6;
+/** Steps above the default: 1.25^10 ≈ ×9.31 (about 34 game px of height on the stage). */
 export const MAX_ZOOM_STEPS = 10;
 
 /**
@@ -26,12 +27,12 @@ export class Zoom {
     return this.set(this.steps - 1);
   }
 
-  /** Back to the auto-fit (multiplier 1). False when already there. */
+  /** Back to the default scale (multiplier 1). False when already there. */
   reset(): boolean {
     return this.set(0);
   }
 
-  /** The multiplier on the auto-fit scale: ZOOM_STEP ** steps. */
+  /** The multiplier on the default scale: ZOOM_STEP ** steps. */
   get factor(): number {
     return ZOOM_STEP ** this.steps;
   }

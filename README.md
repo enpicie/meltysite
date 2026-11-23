@@ -58,12 +58,14 @@ folder picker, and the production build (`npm run build`) has no data source yet
   by id prefix or by part of the name. Patterns with no frames are hidden; the footer counts
   them. A name in *italics* was borrowed from an earlier file because the pattern that wins has
   none (hover for the file name).
-- **Stage**: the sprite, its boxes, the origin `+` and the ground line. The whole move is
-  scaled to fill the stage (fractional scale, sharp pixels) and refits when the window
-  changes; the scale stays the same across the move's frames.
+- **Stage**: the sprite, its boxes, the origin `+` and the ground line. Every move is drawn at
+  the same scale, so sizes compare across moves: the stage shows about 320 game pixels of
+  height, with the origin centred across and the ground line low, 84% of the way down. The
+  scale follows the stage height when the window changes (fractional scale, sharp pixels).
 - **Zoom**: **−**, **+** and **Reset** at the right of the transport bar, or the `+` / `-`
-  keys. Each step is ×1.25 on top of the fitted scale, from about ×0.41 to ×9.3, centred on the
-  stage. The zoom stays until Reset, across frames, patterns, moons, characters and palettes.
+  keys. Each step is ×1.25 on top of the default scale, from about ×0.26 to ×9.3, centred on
+  the stage; Reset goes back to the default. The zoom stays until Reset, across frames,
+  patterns, moons, characters and palettes.
 - **Export PNG** (top right): saves the current frame at its real pixel size (1 sprite pixel =
   1 image pixel, whatever the zoom), in the current palette, on a transparent background,
   cropped to the content. Tick **Include boxes** to add the boxes the stage shows. The origin
@@ -89,6 +91,7 @@ folder picker, and the production build (`npm run build`) has no data source yet
 | Home / End | first / last frame (pauses) |
 | ↑ / ↓ | previous / next pattern in the (filtered) list |
 | Space | play / pause (anywhere except while typing in a text field) |
+| Tab / Shift+Tab | next / previous colour palette, wrapping (not while typing in a text field) |
 | + / - | zoom in / out (also `=` and the numpad + / −; not while typing in a text field) |
 | 1 / 2 / 3 | Crescent / Full / Half |
 | B | all boxes on / off |
@@ -96,7 +99,8 @@ folder picker, and the production build (`npm run build`) has no data source yet
 | / | jump to the pattern search |
 | Esc | leave the search box (or any control) |
 
-Space works with a button, the slider or the character drop-down focused. The other shortcuts
+Space, Tab / Shift+Tab and + / - work with a button, the slider or the character drop-down
+focused (in the search box, Tab moves focus as usual). The other shortcuts
 don't fire while you're typing in the search box or using a drop-down; press `Esc` to get them
 back.
 

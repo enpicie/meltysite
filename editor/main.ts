@@ -295,7 +295,7 @@ async function start(): Promise<void> {
     return;
   }
   try {
-    fileNames = await source.listTopLevel();
+    fileNames = await source.list();
   } catch {
     status('No game data. Put MBAACC_DATA=<the extracted data folder> in .env.local and restart npm run editor.', true);
     return;

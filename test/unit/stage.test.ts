@@ -1,8 +1,20 @@
-// The pure parts of the stage. Fit: docs/design/2026-11-21-viewer-fixes-and-editor.md §Fit (it
-// replaced phase 2's integer fitZoom, whose formula test went with it). Colors and categories:
+// The pure parts of the stage. Default view: docs/dispatch/2026-11-23-default-view.md
+// requirement 1 (one scale for every move, ground line low; it replaced the 2026-11-21 per-move
+// fit, whose moveExtent and fitTransform tests went with it). Colors and categories:
 // phase-2-poc.md §UI Boxes, D21, ha6.md §Slot categories.
-import { describe, expect, it } from 'vitest';
-import { CATEGORIES, categoryIndex, fitTransform, MIN_EXTENT, moveExtent, slotCategory, spriteRect } from '../../src/view/stage';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { Box } from '../../src/formats/ha6';
+import {
+  CATEGORIES,
+  categoryIndex,
+  GROUND_Y_FRACTION,
+  slotCategory,
+  spriteRect,
+  Stage,
+  viewTransform,
+  VISIBLE_GAME_HEIGHT,
+  type Scene,
+} from '../../src/view/stage';
 
 describe('spriteRect: placed at (−128 + offsetX + x1, −224 + offsetY + y1), native size (cg.md §Placing)', () => {
   it('places a decoded sprite', () => {
@@ -11,64 +23,152 @@ describe('spriteRect: placed at (−128 + offsetX + x1, −224 + offsetY + y1), 
   });
 });
 
-describe('moveExtent: origin + every box + every sprite', () => {
-  it('always contains the origin', () => {
-    const r = moveExtent([[10, -200, 90, -100]], []);
-    expect(r).toEqual({ x1: 0, y1: -200, x2: 90, y2: 0 });
+// ---------------------------------------------------------------------------
+// Default view (dispatch 2026-11-23, requirement 1)
+// ---------------------------------------------------------------------------
+
+/** Standing Crescent Akiha, pattern 0 frame 0: the hurt box measured in the dispatch. */
+const AKIHA_HURT: Box = [-14, -94, 16, 0];
+
+describe('default view: the scale is the stage height / VISIBLE_GAME_HEIGHT', () => {
+  it('the constants are the dispatch values: 320 game px visible, ground 84% down', () => {
+    expect(VISIBLE_GAME_HEIGHT).toBe(320);
+    expect(GROUND_Y_FRACTION).toBe(0.84);
   });
 
-  it('takes the union of boxes and sprites, whichever corner order a box has', () => {
-    const r = moveExtent(
-      [
-        [40, -10, -30, -150], // corners given right-to-left and bottom-to-top
-        [100, -20, 140, -5],
-      ],
-      [{ x1: -60, y1: -230, x2: 20, y2: -2 }],
-    );
-    expect(r).toEqual({ x1: -60, y1: -230, x2: 140, y2: 0 });
+  it('scale = stage height × dpr / 320 device px per game px, fractional', () => {
+    expect(viewTransform(800, 450, 1).scale).toBeCloseTo(450 / 320, 12);
+    expect(viewTransform(1126, 1070, 1).scale).toBeCloseTo(1070 / 320, 12);
+    expect(viewTransform(800, 450, 2).scale).toBeCloseTo(900 / 320, 12);
   });
 
-  it(`widens an axis narrower than ${MIN_EXTENT} around its centre, so the scale stays finite`, () => {
-    expect(moveExtent([], [])).toEqual({ x1: -MIN_EXTENT / 2, y1: -MIN_EXTENT / 2, x2: MIN_EXTENT / 2, y2: MIN_EXTENT / 2 });
-    // x is 200 wide (kept); y is 10 tall (widened around −5)
-    const r = moveExtent([[-100, -10, 100, 0]], []);
-    expect(r).toEqual({ x1: -100, y1: -5 - MIN_EXTENT / 2, x2: 100, y2: -5 + MIN_EXTENT / 2 });
+  it("standing Crescent Akiha's 94 px hurt box is 29–30% of the stage height, at any size", () => {
+    const tall = AKIHA_HURT[3] - AKIHA_HURT[1];
+    expect(tall).toBe(94);
+    for (const [w, h, dpr] of [
+      [580, 340, 1],
+      [800, 450, 1],
+      [1126, 1070, 1],
+      [1600, 900, 1.5],
+    ]) {
+      const share = (tall * viewTransform(w, h, dpr).scale) / (h * dpr);
+      expect(share, `${w}×${h} @${dpr}`).toBeGreaterThanOrEqual(0.29);
+      expect(share, `${w}×${h} @${dpr}`).toBeLessThanOrEqual(0.3);
+    }
   });
 });
 
-describe('fitTransform: fractional fit with 16 CSS px clear on each side, centred', () => {
-  const extent = { x1: -50, y1: -200, x2: 50, y2: 0 }; // 100 × 200
-
-  it('is limited by the tighter axis and is fractional', () => {
-    const { scale, ox, oy } = fitTransform(extent, 800, 450, 1);
-    expect(scale).toBeCloseTo((450 - 32) / 200, 9); // 2.09, height-limited
-    expect(ox).toBe(400);
-    expect(oy).toBe(Math.round(225 + scale * 100));
-    // the extent's top and bottom sit 16 px from the edges
-    expect(oy + scale * extent.y1).toBeCloseTo(16, 0);
-    expect(oy + scale * extent.y2).toBeCloseTo(450 - 16, 0);
+describe('default view: the origin is centred across and the ground line is 84% down', () => {
+  it('places the origin at (width / 2, 0.84 × height) in device px', () => {
+    expect(viewTransform(800, 450, 1)).toMatchObject({ ox: 400, oy: 378 });
+    expect(viewTransform(1126, 1070, 1)).toMatchObject({ ox: 563, oy: 899 }); // 898.8 rounded
+    expect(viewTransform(800, 450, 2)).toMatchObject({ ox: 800, oy: 756 });
   });
 
-  it('is limited by width in a narrow view', () => {
-    const { scale } = fitTransform(extent, 232, 2000, 1);
-    expect(scale).toBeCloseTo(2, 9);
+  it('rounds the origin to a whole device pixel (ruling 39), within half a pixel of the target', () => {
+    const { ox, oy } = viewTransform(777, 431, 1.25);
+    expect(Number.isInteger(ox) && Number.isInteger(oy)).toBe(true);
+    expect(Math.abs(ox - (777 * 1.25) / 2)).toBeLessThanOrEqual(0.5);
+    expect(Math.abs(oy - 0.84 * 431 * 1.25)).toBeLessThanOrEqual(0.5);
   });
 
-  it('works in device pixels: dpr 2 doubles the scale and the origin', () => {
-    const a = fitTransform(extent, 800, 450, 1);
-    const b = fitTransform(extent, 800, 450, 2);
-    expect(b.scale).toBeCloseTo(2 * a.scale, 9);
-    expect(b.ox).toBe(800);
+  it('leaves 16% of the stage below the ground: 51.2 game px', () => {
+    const t = viewTransform(800, 450, 1);
+    expect((450 - t.oy) / t.scale).toBeCloseTo(51.2, 0);
+  });
+});
+
+/** A fake canvas whose 2D context records every draw with the transform it was made under. */
+function fakeCanvas(width: number, height: number) {
+  const draws: { op: string; transform: number[] }[] = [];
+  let transform = [1, 0, 0, 1, 0, 0];
+  const ctx = {
+    fillStyle: '',
+    strokeStyle: '',
+    lineWidth: 1,
+    globalAlpha: 1,
+    imageSmoothingEnabled: true,
+    setTransform: (...m: number[]) => {
+      transform = m;
+    },
+    fillRect: () => draws.push({ op: 'fillRect', transform }),
+    strokeRect: () => draws.push({ op: 'strokeRect', transform }),
+    drawImage: () => draws.push({ op: 'drawImage', transform }),
+  };
+  const canvas = { width: 0, height: 0, clientWidth: width, clientHeight: height, getContext: () => ctx };
+  return { canvas, draws };
+}
+
+/** The game-px transforms a draw used (the sprite and the box fills): every one whose scale isn't 1. */
+const gameTransforms = (draws: { op: string; transform: number[] }[]) =>
+  draws.filter((d) => d.op === 'drawImage' || (d.op === 'fillRect' && d.transform[0] !== 1)).map((d) => d.transform);
+
+const ON = { categories: [true, true, true, true, true, true, true], origin: true, ground: true };
+const bitmap = (width: number, height: number) => ({ width, height }) as ImageBitmap;
+/** Standing Akiha's first frame, as drawn (a 64×128 sprite and the hurt box). */
+const STANDING: Scene = { offsetX: 0, offsetY: 0, sprite: { bitmap: bitmap(64, 128), x1: 96, y1: 96 }, boxes: [[1, AKIHA_HURT]] };
+/** A move far bigger than standing: a sprite high above the origin and a long attack box. */
+const BIG_MOVE: Scene = {
+  offsetX: 40,
+  offsetY: -180,
+  sprite: { bitmap: bitmap(200, 240), x1: 0, y1: 0 },
+  boxes: [
+    [1, [-40, -300, 60, -180]],
+    [25, [20, -250, 420, -200]],
+  ],
+};
+
+describe('default view: Stage.draw uses one scale for every move; only a resize changes it', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
   });
 
-  it('rounds the origin to a whole device pixel (ruling 39)', () => {
-    const { ox, oy } = fitTransform({ x1: -33, y1: -201, x2: 71, y2: 0 }, 777, 431, 1.25);
-    expect(Number.isInteger(ox)).toBe(true);
-    expect(Number.isInteger(oy)).toBe(true);
+  it('two different patterns draw with the identical scale and origin', () => {
+    vi.stubGlobal('window', { devicePixelRatio: 1 });
+    const { canvas, draws } = fakeCanvas(800, 450);
+    const stage = new Stage(canvas as unknown as HTMLCanvasElement);
+    stage.draw(STANDING, ON);
+    const a = gameTransforms(draws.splice(0));
+    stage.draw(BIG_MOVE, ON);
+    const b = gameTransforms(draws.splice(0));
+    const s = 450 / 320;
+    expect(a).toHaveLength(2); // sprite + hurt fill
+    expect(b).toHaveLength(3); // sprite + two box fills
+    for (const t of [...a, ...b]) expect(t).toEqual([s, 0, 0, s, 400, 378]);
   });
 
-  it('grows with the view (refit on resize)', () => {
-    expect(fitTransform(extent, 1920, 1080, 1).scale).toBeGreaterThan(fitTransform(extent, 800, 450, 1).scale);
+  it('a frame draws at the same scale before and after its sprite arrives', () => {
+    vi.stubGlobal('window', { devicePixelRatio: 1 });
+    const { canvas, draws } = fakeCanvas(800, 450);
+    const stage = new Stage(canvas as unknown as HTMLCanvasElement);
+    stage.draw({ ...BIG_MOVE, sprite: null }, ON);
+    const before = gameTransforms(draws.splice(0));
+    stage.draw(BIG_MOVE, ON);
+    const after = gameTransforms(draws.splice(0));
+    expect(before[0]).toEqual(after[0]);
+  });
+
+  it('resizing the stage scales in proportion to its height; a width change keeps the scale', () => {
+    vi.stubGlobal('window', { devicePixelRatio: 1 });
+    const { canvas, draws } = fakeCanvas(800, 450);
+    const stage = new Stage(canvas as unknown as HTMLCanvasElement);
+    stage.draw(STANDING, ON);
+    const small = gameTransforms(draws.splice(0))[0];
+    canvas.clientHeight = 675; // ×1.5
+    stage.draw(STANDING, ON);
+    const tall = gameTransforms(draws.splice(0))[0];
+    expect(tall[0] / small[0]).toBeCloseTo(1.5, 12);
+    expect(tall[5]).toBe(Math.round(0.84 * 675));
+    canvas.clientWidth = 1600; // width only
+    stage.draw(STANDING, ON);
+    const wide = gameTransforms(draws.splice(0))[0];
+    expect(wide[0]).toBe(tall[0]);
+    expect([wide[4], wide[5]]).toEqual([800, tall[5]]);
+  });
+
+  it('pure form: scale ∝ stage height, independent of width', () => {
+    expect(viewTransform(800, 900, 1).scale).toBeCloseTo(2 * viewTransform(800, 450, 1).scale, 12);
+    expect(viewTransform(1600, 450, 1)).toEqual({ ...viewTransform(800, 450, 1), ox: 800 });
   });
 });
 
