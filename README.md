@@ -63,8 +63,8 @@ folder picker, and the production build (`npm run build`) has no data source yet
   height, with the origin centred across and the ground line low, 84% of the way down. The
   scale follows the stage height when the window changes (fractional scale, sharp pixels).
 - **Zoom**: **−**, **+** and **Reset** at the right of the transport bar, or the `+` / `-`
-  keys. Each step is ×1.25 on top of the default scale, from about ×0.26 to ×9.3, centred on
-  the stage; Reset goes back to the default. The zoom stays until Reset, across frames,
+  keys. Each step is ×1.25 on top of the default scale, from about ×0.26 to ×9.3, about the
+  origin, so the ground line stays where it is; Reset goes back to the default. The zoom stays until Reset, across frames,
   patterns, moons, characters and palettes.
 - **Export PNG** (top right): saves the current frame at its real pixel size (1 sprite pixel =
   1 image pixel, whatever the zoom), in the current palette, on a transparent background,
@@ -136,8 +136,8 @@ the dev server reloads the page when one changes.
 ## Not supported yet
 
 `.pat` effect graphics (a `.pat`-only character such as g_akiha shows its patterns and boxes
-with a "no .cg" message), palettes other than palette 0, blend/tint/rotation/scale, jump and
-loop tags during playback (frames play in order), exports and `.p` archives.
+with a "no .cg" message), blend/tint/rotation/scale, jump and loop tags during playback (frames
+play in order) and `.p` archives.
 
 ## Development
 

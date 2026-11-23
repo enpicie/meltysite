@@ -66,24 +66,45 @@ describe('Zoom: ×1.25 per press on top of the default scale, clamped, Reset to 
   });
 });
 
-describe('viewTransform with zoom: the default scale times the multiplier, about the stage centre', () => {
+describe('viewTransform with zoom: the default scale times the multiplier, about the origin (§3)', () => {
   it('zoom 1 (the default) is the plain default view', () => {
     expect(viewTransform(800, 450, 1, 1)).toEqual(viewTransform(800, 450, 1));
   });
 
-  it('multiplies the scale and keeps the game point under the stage centre fixed', () => {
+  it('multiplies the scale and keeps the origin (the ground point) fixed on screen', () => {
     const base = viewTransform(800, 450, 1);
-    // the game y under the stage centre (400, 225) at zoom 1: above the origin by (0.84 − 0.5) × 320
-    const gy = (225 - base.oy) / base.scale;
-    expect(gy).toBeCloseTo(-108.8, 1);
     for (const zoom of [1.25 ** MIN_ZOOM_STEPS, 0.8, 1.25, 2, 1.25 ** MAX_ZOOM_STEPS]) {
       const t = viewTransform(800, 450, 1, zoom);
       expect(t.scale).toBeCloseTo(base.scale * zoom, 9);
-      expect(t.ox).toBe(400);
-      // to the rounding of the origin
-      expect(Math.abs(t.oy + t.scale * gy - 225)).toBeLessThanOrEqual(0.5);
-      expect(Number.isInteger(t.oy)).toBe(true);
+      expect([t.ox, t.oy]).toEqual([400, 378]); // centred across, 84% down, whatever the zoom
     }
+  });
+
+  it("the ground line's screen row doesn't change across every zoom step, out to both limits", () => {
+    for (const [w, h, dpr] of [
+      [800, 450, 1],
+      [1123, 1069, 1],
+      [777, 431, 1.25],
+    ]) {
+      const z = new Zoom();
+      const ground = viewTransform(w, h, dpr, z.factor).oy;
+      expect(ground).toBe(Math.round(0.84 * h * dpr));
+      const rows = new Set<number>();
+      while (z.in()) rows.add(viewTransform(w, h, dpr, z.factor).oy);
+      while (z.out()) rows.add(viewTransform(w, h, dpr, z.factor).oy);
+      z.reset();
+      rows.add(viewTransform(w, h, dpr, z.factor).oy);
+      expect([...rows], `${w}×${h} @${dpr}`).toEqual([ground]);
+    }
+  });
+
+  it("a standing character's feet stay on the ground line when zoomed in: the hurt box bottom (y 0) is the ground row", () => {
+    const z = new Zoom();
+    for (let i = 0; i < 3; i++) z.in();
+    const t = viewTransform(800, 450, 1, z.factor);
+    expect(t.oy + 0 * t.scale).toBe(viewTransform(800, 450, 1).oy);
+    // and the box top (y −94) is higher by 94 × scale: the character grows upward from the ground
+    expect(t.oy + -94 * t.scale).toBeCloseTo(378 - 94 * (450 / 320) * 1.25 ** 3, 9);
   });
 
   it('applies on top of a resize: a resized stage gets its new default, then the multiplier', () => {

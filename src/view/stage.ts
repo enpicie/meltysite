@@ -2,7 +2,8 @@
 // fills its container. One default scale for every move (dispatch 2026-11-23, replacing the
 // per-move fit of 2026-11-21): the stage shows VISIBLE_GAME_HEIGHT game px of height, the origin
 // is centred horizontally and its ground line sits GROUND_Y_FRACTION of the way down, times the
-// zoom multiplier (dispatch 2026-11-22) about the stage centre. Box categories, the origin `+` and
+// zoom multiplier (dispatch 2026-11-22) about the origin (dispatch 2026-11-23 §3: the ground stays
+// put at every zoom). Box categories, the origin `+` and
 // the ground line can each be hidden. Draw order, colors, crosshair and missing-sprite rules are
 // phase 1's. paintScene is shared with the PNG export.
 import type { Box } from '../formats/ha6';
@@ -91,15 +92,15 @@ export interface Transform {
 /**
  * The stage transform for a cssW×cssH view: `scale` (device px per game px) is the stage height
  * over VISIBLE_GAME_HEIGHT, times `zoom`, so it is the same for every move and changes only with
- * the stage height. At zoom 1 the origin sits at the horizontal centre and GROUND_Y_FRACTION down;
- * zoom keeps the point at the stage centre fixed. The origin (ox, oy) is rounded to a whole device
- * pixel (ruling 39).
+ * the stage height. The origin sits at the horizontal centre and GROUND_Y_FRACTION down at every
+ * zoom: zoom scales about the origin, so the ground line never moves (dispatch 2026-11-23 §3). The
+ * origin (ox, oy) is rounded to a whole device pixel (ruling 39).
  */
 export function viewTransform(cssW: number, cssH: number, dpr: number, zoom = 1): Transform {
   const h = cssH * dpr;
   const scale = (zoom * h) / VISIBLE_GAME_HEIGHT;
   const ox = Math.round((cssW * dpr) / 2);
-  const oy = Math.round(h / 2 + zoom * (GROUND_Y_FRACTION - 0.5) * h);
+  const oy = Math.round(GROUND_Y_FRACTION * h);
   return { scale, ox, oy };
 }
 
