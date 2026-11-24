@@ -195,13 +195,14 @@ the first release, which creates the bucket. The bucket is `<APP_NAME>-site`, i.
 `meltysite-site` with the current `.github/deployment.env`; the release log prints it as
 `bucket_name`.
 
-1. Copy what the viewer reads (the top-level `.txt`, `.HA6`, `.cg` and `.pal` files of
-   `MBAACC_DATA`, as set in `.env.local`) to a new folder **outside the repo**, with its
-   `index.json`. Nothing is compressed. On 2026-11-24 this was 661 files plus `index.json`,
-   860,295,300 bytes (820 MiB).
+1. Copy what the viewer reads (the top-level moon manifests `<base>_<N>.txt`, and the `.HA6`,
+   `.cg` and `.pal` files of `MBAACC_DATA`, as set in `.env.local`; other `.txt` files stay out)
+   to a new folder **outside the repo** and outside the game install, with its `index.json`.
+   Nothing is compressed. On 2026-11-24 this was 469 files plus `index.json`, 859,495,484 bytes
+   (820 MiB).
 
    ```
-   npm run data:copy -- C:\Users\iknow\Documents\MBAACC\site-upload
+   npm run data:copy -- C:\Users\iknow\Documents\meltysite-sprite-data
    ```
 
    It needs Node 22.18 or later (it runs a TypeScript file directly). It refuses a folder
@@ -212,8 +213,8 @@ the first release, which creates the bucket. The bucket is `<APP_NAME>-site`, i.
    never lists a file that isn't there yet. Use AWS credentials that can write to the bucket.
 
    ```
-   aws s3 sync C:\Users\iknow\Documents\MBAACC\site-upload s3://meltysite-site/sprite-viewer/data/ --exclude index.json --cache-control "public, max-age=31536000, immutable"
-   aws s3 cp C:\Users\iknow\Documents\MBAACC\site-upload\index.json s3://meltysite-site/sprite-viewer/data/index.json --content-type application/json --cache-control "public, max-age=31536000, immutable"
+   aws s3 sync C:\Users\iknow\Documents\meltysite-sprite-data s3://meltysite-site/sprite-viewer/data/ --exclude index.json --cache-control "public, max-age=31536000, immutable"
+   aws s3 cp C:\Users\iknow\Documents\meltysite-sprite-data\index.json s3://meltysite-site/sprite-viewer/data/index.json --content-type application/json --cache-control "public, max-age=31536000, immutable"
    ```
 
    `index.json` gets its content type explicitly because the page checks it is JSON.
