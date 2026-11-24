@@ -149,6 +149,9 @@ CI runs the same three on every pull request and push to `main`
 
 ## Deploy
 
+**Not deployed yet.** This page is one part of the site, and it ships with the rest of
+it. The pipeline below is ready for that.
+
 Deploys go through GitHub Actions, the same shape as find-my-fgc and adomi-san-bot.
 Push a tag starting with `v` (e.g. `v0.1.0`) or run **Release Pipeline** by hand from the
 Actions tab. `.github/workflows/release.yml` then:
@@ -170,23 +173,26 @@ Actions tab. `.github/workflows/release.yml` then:
      `frame-data-web-dist` artifact for 7 days. Nothing hosts the page yet; see
      "Plugging it into the site".
 
-**Repository secrets** (Settings → Secrets and variables → Actions), the same names as
-adomi-san-bot uses:
+**AWS roles** come from `aws-tf-iam-roles`. It owns the roles and publishes each role's
+ARN as an `enpicie` **organization secret**, so this repo adds no secrets of its own. Its
+trust policy accepts any repo in the `enpicie` org, so the repo has to live there.
 
-| Secret | Used for |
-|---|---|
-| `AWS_ROLE_ARN_S3` | Uploading the Lambda zip to the artifact bucket |
-| `AWS_ROLE_ARN_LAMBDA_APIGW_DDB_SQS` | Running Terraform: Lambda, API Gateway, IAM role and policy, CloudWatch log group, and reading/writing the state bucket and lock table |
+| Org secret | Role | Used for |
+|---|---|---|
+| `AWS_ROLE_ARN_S3` | `tf-s3` | Uploading the Lambda zip to the artifact bucket |
+| `AWS_ROLE_ARN_LAMBDA_APIGW_DDB_SQS` | `tf-apigw-ddb-lambda-sqs` | Running Terraform: Lambda, API Gateway, the execution role and its policy, the CloudWatch log group, and the state bucket and lock table |
 
-Each role's OIDC trust policy has to allow this repository
-(`repo:<owner>/meltysite:*`), or the workflow can't assume it.
+The Terraform role is the one adomi-san-bot uses. The narrower `AWS_ROLE_ARN_LAMBDA_APIGW`
+lacks the CloudWatch policy, and Terraform needs that policy to tag and read the log group
+it creates. The execution role must be named `LambdaExecutionRole-*`, because the Lambda
+policy in aws-tf-iam-roles only lets these roles create and pass roles with that prefix.
 
 **What Terraform creates** (`terraform/frame-data-api/`):
 
 | Resource | Name | Notes |
 |---|---|---|
 | Lambda function | `<FRAME_DATA_API_NAME>-<env>` | `nodejs22.x`, arm64, 256 MB, 15 s; handler `index.handler`; code from the S3 zip |
-| IAM role and inline policy | `<function>-exec` | `dynamodb:Scan` on the one table; write to its own log group |
+| IAM role and inline policy | `LambdaExecutionRole-<function>` | `dynamodb:Scan` on the one table; write to its own log group |
 | CloudWatch log group | `/aws/lambda/<function>` | 30-day retention |
 | HTTP API (API Gateway v2) | `<function>-api` | Routes `GET`, `HEAD`, `OPTIONS` on `/frame-data`; anything else is API Gateway's 404 |
 | Stage | `<env>`, auto-deploy | Throttled: 10 requests/s steady, burst 20 |

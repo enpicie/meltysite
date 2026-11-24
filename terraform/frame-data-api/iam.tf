@@ -1,8 +1,10 @@
 data "aws_caller_identity" "current" {}
 data "aws_partition" "current" {}
 
+# The LambdaExecutionRole-* prefix is required: the deploy roles in aws-tf-iam-roles
+# (policy-lambda.tf) may only create, change and pass roles with that prefix.
 resource "aws_iam_role" "lambda_exec_role" {
-  name = "${local.function_name}-exec"
+  name = "LambdaExecutionRole-${local.function_name}"
 
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
