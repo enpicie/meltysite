@@ -54,7 +54,7 @@ const server = createServer(async (req, res) => {
     res.writeHead(404, { "content-type": "application/json" }).end(JSON.stringify({ error: "Not found" }));
     return;
   }
-  // The fields the handler reads, shaped like a Function URL event.
+  // The fields the handler reads, shaped like an API Gateway HTTP API (payload 2.0) event.
   const event = {
     version: "2.0",
     rawPath: url.pathname,

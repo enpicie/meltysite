@@ -1,0 +1,140 @@
+name: 'Deploy Frame Data API via Terraform'
+
+on:
+  workflow_call:
+    inputs:
+      aws_region:
+        description: AWS Region to deploy to
+        required: true
+        type: string
+      frame_data_api_name:
+        description: Name of the frame data API (Lambda name prefix and artifact folder)
+        required: true
+        type: string
+      app_name:
+        description: Name of the site (state key prefix)
+        required: true
+        type: string
+      deployment_env:
+        description: Environment to deploy to (e.g., dev, prod)
+        required: true
+        type: string
+      artifact_s3_bucket:
+        description: S3 bucket name for storing build artifacts
+        required: true
+        type: string
+      node_version:
+        description: Node.js major version (Lambda runtime and page build)
+        required: true
+        type: string
+      lambda_architecture:
+        description: Lambda architecture (x86_64 or arm64)
+        required: true
+        type: string
+      table_name:
+        description: DynamoDB table the API reads
+        required: true
+        type: string
+      allowed_origins:
+        description: Comma-separated CORS origins ("*" for any)
+        required: true
+        type: string
+      app_version:
+        description: Version of the application
+        required: false
+        type: string
+    secrets:
+      AWS_ROLE_ARN_S3:
+        required: true
+      AWS_ROLE_ARN_LAMBDA_APIGW_DDB_SQS:
+        required: true
+
+jobs:
+  deploy-via-terraform:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      # Downloaded outside the workspace on purpose: the upload action runs its own
+      # actions/checkout, which cleans untracked files from the workspace.
+      - name: Download Lambda bundle artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: frame-data-api-dist
+          path: ${{ runner.temp }}/frame-data-api-dist
+
+      - name: Upload Latest Lambda Zip to S3 - Frame Data API
+        uses: enpicie/gh-action-workflow-upload-lambda-zip@v0.3.0
+        with:
+          source_directory: ${{ runner.temp }}/frame-data-api-dist
+          app_name: ${{ inputs.frame_data_api_name }}
+          artifact_name: ${{ inputs.frame_data_api_name }}-latest
+          s3_bucket_name: ${{ inputs.artifact_s3_bucket }}
+          aws_region: ${{ inputs.aws_region }}
+          aws_role_arn: ${{ secrets.AWS_ROLE_ARN_S3 }}
+
+      - name: Upload Version Lambda Zip to S3 - Frame Data API
+        if: ${{ inputs.app_version != '' }}
+        uses: enpicie/gh-action-workflow-upload-lambda-zip@v0.3.0
+        with:
+          source_directory: ${{ runner.temp }}/frame-data-api-dist
+          app_name: ${{ inputs.frame_data_api_name }}
+          artifact_name: ${{ inputs.frame_data_api_name }}-${{ inputs.app_version }}
+          s3_bucket_name: ${{ inputs.artifact_s3_bucket }}
+          aws_region: ${{ inputs.aws_region }}
+          aws_role_arn: ${{ secrets.AWS_ROLE_ARN_S3 }}
+
+      - name: Deploy Frame Data API via Terraform
+        uses: enpicie/gh-action-workflow-terraform-run@v1.0.0
+        with:
+          aws_role_arn: ${{ secrets.AWS_ROLE_ARN_LAMBDA_APIGW_DDB_SQS }}
+          state_key: projects/${{ inputs.app_name }}/${{ inputs.deployment_env }}/frame-data-api.tfstate
+          aws_region: us-east-2 # Terraform state backend region — fixed independently of the deploy region
+          tf_directory: ./terraform/frame-data-api
+          tf_vars: |
+            TF_VAR_app_name=${{ inputs.frame_data_api_name }}
+            TF_VAR_deployment_env=${{ inputs.deployment_env }}
+            TF_VAR_aws_region=${{ inputs.aws_region }}
+            TF_VAR_bucket_name=${{ inputs.artifact_s3_bucket }}
+            TF_VAR_node_runtime=${{ inputs.node_version }}
+            TF_VAR_architecture=${{ inputs.lambda_architecture }}
+            TF_VAR_table_name=${{ inputs.table_name }}
+            TF_VAR_allowed_origins=${{ inputs.allowed_origins }}
+
+      - name: Get API URL
+        id: get-api-url
+        run: |
+          API_URL=$(tofu -chdir=./terraform/frame-data-api output -raw api_url)
+          echo "api_url=$API_URL" >> $GITHUB_OUTPUT
+          echo "[debug] api_url=$API_URL"
+
+      - name: Smoke test API
+        run: |
+          STATUS=$(curl -s -o /dev/null -w '%{http_code}' "${{ steps.get-api-url.outputs.api_url }}")
+          echo "GET ${{ steps.get-api-url.outputs.api_url }} -> $STATUS"
+          test "$STATUS" = "200"
+
+      # The page needs the API URL at build time, which only exists after the apply.
+      # Hosting the page belongs to the site (not set up yet), so the build is kept as
+      # an artifact for now.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ inputs.node_version }}
+          cache: 'npm'
+          cache-dependency-path: frame-data/package-lock.json
+
+      - name: Build page against the deployed API
+        working-directory: ./frame-data
+        run: |
+          npm ci
+          npm run build:web
+        env:
+          VITE_API_URL: ${{ steps.get-api-url.outputs.api_url }}
+
+      - name: Upload page artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: frame-data-web-dist
+          path: frame-data/web/dist/
+          retention-days: 7

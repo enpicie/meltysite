@@ -2,9 +2,9 @@ import type { FrameDataResponse } from "../../shared/types.ts";
 
 /**
  * Where the data comes from. Set VITE_API_URL at build time to the deployed
- * endpoint (the Function URL). Unset, it is the same-origin path the dev
- * server proxies, which also works in production if the site routes
- * /api/frame-data to the function.
+ * endpoint (Terraform output api_url; the release pipeline does this). Unset,
+ * it is the same-origin path the dev server proxies, which also works in
+ * production if the site routes /api/frame-data to the API.
  */
 export const API_URL: string = import.meta.env.VITE_API_URL || "/api/frame-data";
 
