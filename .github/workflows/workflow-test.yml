@@ -1,0 +1,37 @@
+name: 'Test Frame Data'
+
+on:
+  workflow_call:
+    inputs:
+      node_version:
+        description: Node.js major version (matches the Lambda runtime)
+        required: true
+        type: string
+
+jobs:
+  test-frame-data:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ./frame-data
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ inputs.node_version }}
+          cache: 'npm'
+          cache-dependency-path: frame-data/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      # The CHAR_MAPPINGS parity test skips itself here: the scraper repo isn't checked out.
+      - name: Run tests
+        run: npm test
+
+      - name: Build API bundle and page
+        run: npm run build

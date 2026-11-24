@@ -1,0 +1,28 @@
+name: 'Test'
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  config:
+    runs-on: ubuntu-latest
+    outputs:
+      node_runtime: ${{ steps.vars.outputs.node_runtime }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Load deployment config
+        id: vars
+        run: |
+          source .github/deployment.env
+          echo "node_runtime=$NODE_RUNTIME" >> $GITHUB_OUTPUT
+
+  test:
+    needs: config
+    uses: ./.github/workflows/workflow-test.yml
+    with:
+      node_version: ${{ needs.config.outputs.node_runtime }}

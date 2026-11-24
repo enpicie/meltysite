@@ -151,7 +151,7 @@ export function createHandler(options: HandlerOptions): Handler {
       },
       "Accept-Encoding",
     );
-    // ~864 KB of JSON gzips to ~68 KB (measured on the 93-item table); Function URLs don't compress for us.
+    // ~864 KB of JSON gzips to ~68 KB (measured on the 93-item table); API Gateway HTTP APIs don't compress for us.
     if (/\bgzip\b/i.test(header(event.headers, "accept-encoding") ?? "")) {
       const gzipHeaders = { ...headers, "content-encoding": "gzip" };
       if (head) return { statusCode: 200, headers: gzipHeaders, body: "" };

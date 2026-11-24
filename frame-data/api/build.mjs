@@ -1,4 +1,4 @@
-// Bundles the Lambda into api/dist/index.mjs (SAM's CodeUri). The AWS SDK is
+// Bundles the Lambda into api/dist/index.mjs (zipped and deployed by CI). The AWS SDK is
 // bundled rather than taken from the runtime, so the deployed version is the
 // one pinned in package.json and tested here.
 import { build } from "esbuild";

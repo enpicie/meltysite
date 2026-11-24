@@ -14,7 +14,6 @@ frame-data/
   api/src/        one Lambda handler: Scan the table, return JSON
   api/dev/        local server that runs the same handler on your machine
   api/build.mjs   bundles the Lambda to api/dist/index.mjs
-  infra/          AWS SAM template: the Lambda, its public Function URL, a Scan-only role
   shared/         the response type, used by both sides
   tests/          vitest: handler and display helpers
 ```
@@ -109,10 +108,10 @@ rebuild. Nothing else refers to the icons. Any image type works; they are drawn 
   *browser* skip re-fetching for 5 minutes; it does nothing across visitors unless a shared
   cache sits in front. A warm Lambda instance also reuses its own last read for 60 s, but
   that only helps requests that land on that instance: a burst that spins up several
-  instances costs one Scan per instance. With the Function URL called directly, every
-  request still runs (and bills) the Lambda. **What actually caches for everyone is
-  CloudFront (or another CDN) in front of the function**; see "Plugging it into the site".
-  Until then, the reserved-concurrency cap (below) is the hard limit on cost.
+  instances costs one Scan per instance. With API Gateway called directly, every request
+  under the throttle limit still runs (and bills) the Lambda. **What actually caches for
+  everyone is CloudFront (or another CDN) in front of the API**; see "Plugging it into the
+  site". Until then, the API Gateway throttle (below) is the hard limit on cost.
 - Errors are `{"error": "..."}` with a fixed message and `Cache-Control: no-store`. The
   real error goes to the function's log, never to the client.
 - Reads are eventually consistent (half the cost of `ConsistentRead`). A push shows up
@@ -134,7 +133,8 @@ rebuild. Nothing else refers to the icons. Any image type works; they are drawn 
 | `AWS_PROFILE` | dev API | SDK default | Credentials for `start:dynamodb` |
 | `VITE_API_URL` | `npm run build:web` | `/api/frame-data` | The API URL the built page calls (baked in at build time) |
 
-In the Lambda these come from the SAM template's parameters.
+In the Lambda these are set by Terraform (`terraform/frame-data-api/` at the repo root)
+from `.github/deployment.env` and the variables' defaults.
 
 ## Check it
 
@@ -144,43 +144,65 @@ npm test
 npm run build          # api/dist/index.mjs and web/dist/
 ```
 
+CI runs the same three on every pull request and push to `main`
+(`.github/workflows/test.yml`).
+
 ## Deploy
 
-Nothing here deploys on its own. These are the steps to run yourself.
+Deploys go through GitHub Actions, the same shape as find-my-fgc and adomi-san-bot.
+Push a tag starting with `v` (e.g. `v0.1.0`) or run **Release Pipeline** by hand from the
+Actions tab. `.github/workflows/release.yml` then:
 
-**Prerequisites:** the AWS SAM CLI, and credentials that can create a CloudFormation stack,
-a Lambda function, an IAM role, a function URL and a log group, and upload to SAM's
-artifact bucket (`sam deploy --guided` creates that bucket the first time).
+1. **config**: reads `.github/deployment.env` (app name, region, environment, artifact
+   bucket, Node runtime, Lambda architecture, table, allowed origins).
+2. **test**: `workflow-test.yml`, i.e. typecheck, tests and build in `frame-data/`.
+3. **build**: `workflow-build.yml`, i.e. `npm run build:api`; uploads `api/dist/` as an
+   artifact.
+4. **deploy**: `workflow-deploy.yml`:
+   - zips the bundle and uploads it with `enpicie/gh-action-workflow-upload-lambda-zip`
+     to `s3://<ARTIFACT_S3_BUCKET>/<FRAME_DATA_API_NAME>/<FRAME_DATA_API_NAME>-latest.zip`
+     (and `-<tag>.zip` for a tag);
+   - applies `terraform/frame-data-api/` with `enpicie/gh-action-workflow-terraform-run`
+     (OpenTofu, state at `projects/meltysite/<env>/frame-data-api.tfstate` in
+     `<account-id>-terraform-state`);
+   - reads the `api_url` output and checks that a `GET` returns `200`;
+   - builds the page with `VITE_API_URL` set to that URL and keeps `web/dist/` as the
+     `frame-data-web-dist` artifact for 7 days. Nothing hosts the page yet; see
+     "Plugging it into the site".
 
-```sh
-cd frame-data
-npm ci && npm test && npm run build:api
-sam validate --lint -t infra/template.yaml
-sam deploy --guided -t infra/template.yaml --region us-east-2 --capabilities CAPABILITY_IAM
-```
+**Repository secrets** (Settings → Secrets and variables → Actions), the same names as
+adomi-san-bot uses:
 
-There is no `sam build` step: `npm run build:api` already bundles the Lambda (with the
-pinned AWS SDK) into `api/dist/`, which the template's `CodeUri` points at. Rebuild it
-before every deploy. `--guided` asks for the parameters below and can save them to
-`samconfig.toml` (git-ignored here), so later deploys are `npm run build:api && sam deploy`.
+| Secret | Used for |
+|---|---|
+| `AWS_ROLE_ARN_S3` | Uploading the Lambda zip to the artifact bucket |
+| `AWS_ROLE_ARN_LAMBDA_APIGW_DDB_SQS` | Running Terraform: Lambda, API Gateway, IAM role and policy, CloudWatch log group, and reading/writing the state bucket and lock table |
 
-| Parameter | Default | Notes |
+Each role's OIDC trust policy has to allow this repository
+(`repo:<owner>/meltysite:*`), or the workflow can't assume it.
+
+**What Terraform creates** (`terraform/frame-data-api/`):
+
+| Resource | Name | Notes |
 |---|---|---|
-| `AllowedOrigins` | `*` | Set to the site's origin(s) once you know them, e.g. `https://melty.example` |
-| `TableName` / `TableRegion` | `MBAACC-Frame-Data` / `us-east-2` | Deploy the stack in `us-east-2` too |
-| `CacheMaxAgeSeconds` | `300` | |
-| `MemoryCacheSeconds` | `60` | |
-| `ReservedConcurrency` | `10` | Hard cap on concurrent runs; see below. `-1` removes it |
-| `LogRetentionDays` | `30` | |
+| Lambda function | `<FRAME_DATA_API_NAME>-<env>` | `nodejs22.x`, arm64, 256 MB, 15 s; handler `index.handler`; code from the S3 zip |
+| IAM role and inline policy | `<function>-exec` | `dynamodb:Scan` on the one table; write to its own log group |
+| CloudWatch log group | `/aws/lambda/<function>` | 30-day retention |
+| HTTP API (API Gateway v2) | `<function>-api` | Routes `GET`, `HEAD`, `OPTIONS` on `/frame-data`; anything else is API Gateway's 404 |
+| Stage | `<env>`, auto-deploy | Throttled: 10 requests/s steady, burst 20 |
 
-The stack output **`ApiUrl`** is the endpoint. Check it with
-`curl -s --compressed <ApiUrl> | head -c 300`, then build the page against it:
+Output **`api_url`** is the endpoint:
+`https://<id>.execute-api.us-east-2.amazonaws.com/<env>/frame-data`.
 
-```sh
-VITE_API_URL=<ApiUrl> npm run build:web     # PowerShell: $env:VITE_API_URL="<ApiUrl>"; npm run build:web
-```
-
-and upload `web/dist/` wherever the site is hosted.
+| Variable | Default | Notes |
+|---|---|---|
+| `allowed_origins` | `*` | From `ALLOWED_ORIGINS` in `deployment.env`. Set to the site's origin(s) once you know them, e.g. `https://melty.example` |
+| `table_name` / `table_region` | `MBAACC-Frame-Data` / `us-east-2` | |
+| `cache_max_age_seconds` | `300` | |
+| `memory_cache_seconds` | `60` | |
+| `throttle_rate_limit` / `throttle_burst_limit` | `10` / `20` | The cost cap; see below |
+| `reserved_concurrency` | `-1` (off) | Optional extra cap on concurrent Lambda runs |
+| `log_retention_days` | `30` | |
 
 ### What the deployed function may do
 
@@ -191,33 +213,25 @@ The execution role allows exactly one data action:
   "Resource": "arn:aws:dynamodb:us-east-2:<account>:table/MBAACC-Frame-Data" }
 ```
 
-plus SAM's standard `AWSLambdaBasicExecutionRole` (write its own CloudWatch logs).
-The function URL is public (`AuthType: NONE`); SAM adds the resource policy that allows
-`lambda:InvokeFunctionUrl` and `lambda:InvokeFunction` only through the URL.
+plus `logs:CreateLogStream` and `logs:PutLogEvents` on its own log group. API Gateway may
+invoke the function only for this API's stage and the `/frame-data` path.
 
 ### What anonymous traffic can cost
 
-The URL is public, and with nothing in front of it **every request runs the Lambda**:
-the caches described under "The API" don't stop that (browser caching is per visitor;
-the 60 s memory cache is per warm instance). Two things bound it:
+The API is public, and with nothing in front of it **every request under the throttle
+runs the Lambda**: the caches described under "The API" don't stop that (browser caching
+is per visitor; the 60 s memory cache is per warm instance). Two things bound it:
 
-- **`ReservedConcurrency`, default `10`.** At most 10 copies of the function run at once,
-  so at most 10 Scans are in flight. Requests beyond that get `429 Too Many Requests` (the
-  page shows its "couldn't load" state with a retry) instead of new instances. AWS also
-  limits requests per second to 10 times a function's concurrency, so about 100 per second
-  here ([Lambda concurrency quotas](https://docs.aws.amazon.com/lambda/latest/dg/lambda-concurrency.html)).
+- **The stage throttle, 10 requests/s with bursts of 20.** Past that, API Gateway answers
+  `429 Too Many Requests` itself, without invoking the Lambda or reading the table (the
+  page shows its "couldn't load" state with a retry). Raise `throttle_rate_limit` if real
+  traffic ever needs it.
 - **CloudFront in front** (see below). This is the only thing that caches one response for
   everyone, so a busy page costs one Lambda run per cache period instead of one per visitor.
 
-**Reserving concurrency can fail the deploy.** Lambda always keeps 100 units of the
-account's concurrency unreserved, so a reservation fails if it would leave less than that
+Reserved concurrency is off by default: the throttle already bounds traffic, and
+reserving fails on accounts whose unreserved pool would drop below AWS's minimum of 100
 ([AWS docs](https://docs.aws.amazon.com/lambda/latest/dg/configuration-concurrency.html)).
-A standard account (limit 1,000) has room. A new account whose total limit is still 10
-can't reserve anything. Check with `aws lambda get-account-settings`: you need
-`UnreservedConcurrentExecutions` of at least 110. If you don't have that, either ask AWS for
-a quota increase, or deploy without a cap by passing
-`--parameter-overrides ReservedConcurrency=-1` (or answering `-1` in `sam deploy --guided`)
-and accept that the function can then scale with whatever traffic arrives.
 
 ## Plugging it into the site
 
@@ -225,8 +239,11 @@ and accept that the function can then scale with whatever traffic arrives.
   (`/frame-data/` or `/`). Fonts come from Google Fonts, the same as the wireframe.
 - The navbar copies `design/wireframe.html`. "Sprite viewer" and "Discord" have no URLs yet;
   set them in `web/src/components/SiteNav.tsx`, along with the logo's home link (`/`).
-- If the site ends up behind CloudFront, you can route `/api/frame-data` to the function URL
-  as a second origin. The page's default `VITE_API_URL` (`/api/frame-data`) then works with
-  no CORS at all, and CloudFront caches the response for `CacheMaxAgeSeconds`.
+- The release pipeline builds the page against the deployed API and keeps it as the
+  `frame-data-web-dist` artifact. When the site has hosting (S3 + CloudFront, e.g. with
+  `enpicie/tf-module-s3-cloudfront-website` as find-my-fgc does), upload that build there.
+- If the site ends up behind CloudFront, you can route `/api/frame-data` to the API Gateway
+  stage as a second origin. The page's default `VITE_API_URL` (`/api/frame-data`) then works
+  with no CORS at all, and CloudFront caches the response for `cache_max_age_seconds`.
 - When the site gets a shared shell (navbar, fonts, tokens), lift `SiteNav` and the `:root`
   tokens out of this package rather than keeping two copies.
