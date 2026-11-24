@@ -1,0 +1,92 @@
+/**
+ * Render smoke test with react-dom/server (already a dependency): the toolbar,
+ * list and a move card render to the markup the page depends on. It runs no
+ * effects and no fetch; the browser check covers those.
+ */
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it, vi } from "vitest";
+import type { FrameDataItem } from "../shared/types.ts";
+import { CharacterList } from "../web/src/components/CharacterList.tsx";
+import { MoveCard } from "../web/src/components/MoveCard.tsx";
+import { ToolBar } from "../web/src/components/ToolBar.tsx";
+import { groupCharacters } from "../web/src/model.ts";
+
+const items: FrameDataItem[] = ["Crescent_Moon", "Half_Moon", "Full_Moon"].map((moon) => ({
+  character_name: "Akiha_Tohno",
+  moon,
+  moves: [{ input: "5A" }],
+}));
+items.push({ character_name: "Len", moon: "Full_Moon", moves: [] });
+const characters = groupCharacters(items);
+const akiha = characters[0]!;
+const noop = vi.fn();
+
+describe("ToolBar", () => {
+  const html = renderToStaticMarkup(
+    <ToolBar characters={characters} character={akiha} moon="Half_Moon" query="5a" onCharacter={noop} onMoon={noop} onQuery={noop} />,
+  );
+
+  it("has title, character select, moon radios and search, in that order", () => {
+    const order = ["tool-title", "char-select", "moons", "search"].map((cls) => html.indexOf(`class="${cls}`));
+    expect(order.every((at) => at >= 0)).toBe(true);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+    expect(html).toContain('<option value="Len">Len</option>');
+    expect(html).toMatch(/<label[^>]*>Character<\/label>/);
+    expect(html).toContain('value="5a"');
+  });
+
+  it("shows each moon as icon + letter, with the full name as its accessible name and tooltip", () => {
+    for (const [name, letter] of [["Crescent Moon", "C"], ["Half Moon", "H"], ["Full Moon", "F"]] as const) {
+      expect(html).toContain(`title="${name}"`);
+      expect(html).toContain(`aria-label="${name}"`);
+      expect(html).toContain(`<span class="moon-letter">${letter}</span>`);
+    }
+    expect(html.match(/<img class="moon-icon"[^>]*alt=""/g)).toHaveLength(3);
+    expect(html).not.toContain(">Crescent<");
+    const checked = html.match(/<input[^>]*checked=""[^>]*>/g) ?? [];
+    expect(checked).toHaveLength(1);
+    expect(checked[0]).toContain('value="Half_Moon"');
+  });
+});
+
+describe("CharacterList", () => {
+  it("renders links with the current one marked", () => {
+    const html = renderToStaticMarkup(
+      <CharacterList characters={characters} selected="Len" hrefFor={(c) => `?char=${c.slug}`} onSelect={noop} />,
+    );
+    expect(html).toContain('href="?char=akiha"');
+    expect(html).toMatch(/aria-current="true" href="\?char=len"|href="\?char=len" aria-current="true"/);
+  });
+});
+
+describe("MoveCard", () => {
+  const card = (image: unknown) =>
+    renderToStaticMarkup(<MoveCard id="m" label="5A" move={{ input: "5A", first_active: "5", alts: ["5AA"], ...(image === undefined ? {} : { image: image as string }) }} />);
+
+  it("renders an http(s) image as an img with no referrer", () => {
+    const html = card("https://example.com/5a.png");
+    expect(html).toContain('src="https://example.com/5a.png"');
+    expect(html).toContain('referrerPolicy="no-referrer"');
+  });
+
+  it("shows a non-URL image value as text, never as an img or link", () => {
+    const html = card("C-Akiha5A.png");
+    expect(html).toContain("C-Akiha5A.png");
+    expect(html).toContain("not a web address");
+    expect(html).not.toContain("<img");
+    expect(html).not.toContain("<a ");
+    expect(card("javascript:alert(1)")).not.toMatch(/<img|<a /);
+  });
+
+  it("says there is no image when the field is missing or empty", () => {
+    expect(card(undefined)).toContain("No hitbox image");
+    expect(card("")).toContain("No hitbox image");
+  });
+
+  it("renders fields, empty ones as a muted dash with a spoken 'none'", () => {
+    const html = card(undefined);
+    expect(html).toContain("<dt>First active</dt><dd>5</dd>");
+    expect(html).toContain('<li class="chip">5AA</li>');
+    expect(html).toMatch(/<dt>Recovery<\/dt><dd class="empty"><span aria-hidden="true">—<\/span><span class="sr-only">none<\/span><\/dd>/);
+  });
+});

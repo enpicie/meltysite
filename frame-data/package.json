@@ -1,0 +1,42 @@
+{
+  "name": "meltysite-frame-data",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Read-only MBAACC frame data page for the Melty Blood community site: a static React page plus one Lambda that reads the MBAACC-Frame-Data DynamoDB table.",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "concurrently --kill-others --names api,web --prefix-colors blue,magenta \"npm:dev:api\" \"npm:dev:web\"",
+    "start:dynamodb": "concurrently --kill-others --names api,web --prefix-colors blue,magenta \"npm:dev:api:dynamodb\" \"npm:dev:web\"",
+    "dev:api": "tsx api/dev/server.ts",
+    "dev:api:dynamodb": "tsx api/dev/server.ts --source=dynamodb",
+    "dev:web": "vite",
+    "build": "npm run build:api && npm run build:web",
+    "build:api": "node api/build.mjs",
+    "build:web": "vite build",
+    "preview:web": "vite preview",
+    "typecheck": "tsc --noEmit -p .",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@aws-sdk/client-dynamodb": "3.1165.0",
+    "@aws-sdk/lib-dynamodb": "3.1165.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/aws-lambda": "8.10.164",
+    "@types/node": "22.20.5",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.2.1",
+    "concurrently": "10.0.6",
+    "esbuild": "0.28.2",
+    "tsx": "4.23.15",
+    "typescript": "7.0.2",
+    "vite": "8.3.5",
+    "vitest": "5.1.0"
+  }
+}
