@@ -10,17 +10,19 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadEnv } from 'vite';
+import { MANIFEST_RE } from '../src/data/manifestName.ts';
 import { listing } from '../vite.config.ts';
 
 /**
- * What the viewer reads (src/data/roster.ts): the moon manifests (`<base>_<N>.txt`, which name
- * the .HA6 files), the .cg sprite sheets and the .pal palettes. Matched ignoring case.
+ * What the viewer reads (src/data/roster.ts): the moon manifests (`<base>_<N>.txt`, MANIFEST_RE;
+ * they name the .HA6 files), the .HA6 files, the .cg sprite sheets and the .pal palettes.
+ * Extensions match ignoring case. Other .txt files (`*_SeList.txt`, `*_0_c.txt`, ...) stay out.
  */
-const UPLOAD_EXTS = new Set(['.txt', '.ha6', '.cg', '.pal']);
+const BINARY_EXTS = new Set(['.ha6', '.cg', '.pal']);
 
-/** The upload list: the dev index (vite.config.ts listing) narrowed to UPLOAD_EXTS. */
+/** The upload list: the dev index (vite.config.ts listing) narrowed to what the viewer reads. */
 export async function uploadNames(dataDir: string): Promise<string[]> {
-  return (await listing(dataDir)).filter((n) => UPLOAD_EXTS.has(path.extname(n).toLowerCase()));
+  return (await listing(dataDir)).filter((n) => MANIFEST_RE.test(n) || BINARY_EXTS.has(path.extname(n).toLowerCase()));
 }
 
 function within(parent: string, child: string): boolean {

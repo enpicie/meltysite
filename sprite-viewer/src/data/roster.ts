@@ -2,9 +2,7 @@
 // (docs/design/phase-2-poc.md §Model: Roster, Moons, Graphics for a manifest; R3, R4, D3–D8).
 // Pure: no DOM, no I/O. Manifests are read only when a character or moon is selected.
 import { isBasename, type Manifest } from '../formats/manifest';
-
-/** A moon project file: `<base>_<N>.txt`, case-insensitive (§Evidence a). */
-export const MANIFEST_RE = /^(.+)_(\d+)\.txt$/i;
+import { MANIFEST_RE } from './manifestName';
 
 export interface RosterEntry {
   /** Lower-cased base. */
