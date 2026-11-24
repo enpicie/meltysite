@@ -1,0 +1,58 @@
+/* Editor additions on top of the viewer's src/style.css (same bar, status line and theme). */
+#char-name {
+  width: 14em;
+}
+input[type='text'] {
+  background: #1e1e1e;
+  border: 1px solid #45454a;
+  border-radius: 4px;
+  padding: 0.2rem 0.45rem;
+}
+#save:not(:disabled) {
+  background: var(--sel);
+  border-color: var(--accent);
+}
+#sheet {
+  overflow: auto;
+  min-height: 0;
+}
+#sheet table {
+  width: 100%;
+  border-collapse: collapse;
+}
+#sheet th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  text-align: left;
+  font-weight: 600;
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+  padding: 0.35rem 0.5rem;
+}
+#sheet td {
+  padding: 0.12rem 0.5rem;
+  border-bottom: 1px solid #2a2a2a;
+}
+#sheet .id {
+  width: 4em;
+  text-align: right;
+  font-family: ui-monospace, Consolas, monospace;
+  color: var(--muted);
+}
+#sheet td.game {
+  white-space: nowrap;
+  max-width: 16em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#sheet td input {
+  width: 100%;
+}
+#sheet tr.edited td.id {
+  color: var(--accent);
+}
+#sheet .empty {
+  padding: 1rem;
+  color: var(--muted);
+}

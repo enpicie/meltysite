@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>framedisplay-poc</title>
+  </head>
+  <body>
+    <header id="bar">
+      <label class="field">Character <select id="char" disabled></select></label>
+      <div id="moons" role="radiogroup" aria-label="Moon"></div>
+      <span id="palette" class="mono muted" title="Colour palette: Tab next, Shift+Tab previous"></span>
+      <span class="spacer"></span>
+      <button id="export" type="button" title="Save the current frame as a PNG, actual pixel size" disabled>Export PNG</button>
+      <label class="field" id="export-boxes-label"><input id="export-boxes" type="checkbox" /> Include boxes</label>
+      <button id="readout-toggle" type="button" title="Show / hide the readout (R)" aria-pressed="false">Readout</button>
+    </header>
+    <main id="app" class="readout-hidden">
+      <aside id="patterns" aria-label="Patterns">
+        <input id="search" type="search" placeholder="Search patterns  ( / )" autocomplete="off" spellcheck="false" />
+        <ol id="plist" aria-label="Pattern list"></ol>
+        <div id="pcount" class="muted"></div>
+        <section id="overlays" aria-labelledby="ov-title">
+          <h2 id="ov-title">Toggle Views</h2>
+          <div id="ov-main">
+            <button id="ov-all" type="button" title="Everything on / off" aria-pressed="true">All</button>
+            <button id="ov-boxes" type="button" title="All boxes on / off (B)" aria-pressed="true">Boxes</button>
+            <button id="ov-origin" type="button" title="Origin + on / off" aria-pressed="true">+ Origin</button>
+            <button id="ov-ground" type="button" title="Ground line on / off" aria-pressed="true">Ground</button>
+          </div>
+          <div id="legend" aria-label="Box categories"></div>
+        </section>
+      </aside>
+      <section id="center">
+        <div id="stage-wrap">
+          <canvas id="stage"></canvas>
+          <div id="stage-msg" hidden></div>
+        </div>
+        <div id="transport">
+          <button id="t-first" type="button" title="First frame (Home)" aria-label="First frame">⏮&#xFE0E;</button>
+          <button id="t-prev" type="button" title="Previous frame (←)" aria-label="Previous frame">|◀&#xFE0E;</button>
+          <button id="t-play" type="button" title="Play / pause (Space)" aria-label="Play">▶&#xFE0E;</button>
+          <button id="t-next" type="button" title="Next frame (→)" aria-label="Next frame">▶&#xFE0E;|</button>
+          <button id="t-last" type="button" title="Last frame (End)" aria-label="Last frame">⏭&#xFE0E;</button>
+          <input id="t-scrub" type="range" min="0" max="0" value="0" step="1" aria-label="Frame" />
+          <span id="t-pos" class="mono"></span>
+          <span id="zoom" role="group" aria-label="Zoom">
+            <button id="z-out" type="button" title="Zoom out (−)" aria-label="Zoom out">−</button>
+            <button id="z-in" type="button" title="Zoom in (+)" aria-label="Zoom in">+</button>
+            <button id="z-reset" type="button" title="Back to the default size" aria-label="Reset zoom">Reset</button>
+          </span>
+        </div>
+      </section>
+      <aside id="side">
+        <pre id="readout" aria-label="Frame readout"></pre>
+      </aside>
+    </main>
+    <footer id="status" role="status"></footer>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
