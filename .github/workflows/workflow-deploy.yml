@@ -197,9 +197,9 @@ jobs:
         run: |
           aws s3 sync frame-data/web/dist/ "s3://$BUCKET/frame-data/" --delete
           aws s3 sync "$SPRITE_VIEWER_DIST/" "s3://$BUCKET/sprite-viewer/" --delete --exclude "data/*"
-          aws s3api put-object --bucket "$BUCKET" --key frame-data/             --body frame-data/web/dist/index.html --content-type "text/html; charset=utf-8"
-          aws s3api put-object --bucket "$BUCKET" --key sprite-viewer/             --body "$SPRITE_VIEWER_DIST/index.html" --content-type "text/html; charset=utf-8"
+          aws s3api put-object --bucket "$BUCKET" --key frame-data/ --body frame-data/web/dist/index.html --content-type "text/html; charset=utf-8"
+          aws s3api put-object --bucket "$BUCKET" --key sprite-viewer/ --body "$SPRITE_VIEWER_DIST/index.html" --content-type "text/html; charset=utf-8"
 
       - name: Invalidate CloudFront cache
         run: |
-          aws cloudfront create-invalidation             --distribution-id "${{ steps.get-site.outputs.distribution_id }}"             --paths "/*"
+          aws cloudfront create-invalidation --distribution-id "${{ steps.get-site.outputs.distribution_id }}" --paths "/*"
