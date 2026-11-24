@@ -32,8 +32,11 @@ function inside(root: string, target: string): boolean {
   return rel !== '' && !rel.startsWith('..') && !path.isAbsolute(rel);
 }
 
-/** Top-level regular files whose names pass the name rule (ruling 14). */
-async function listing(root: string): Promise<string[]> {
+/**
+ * Top-level regular files whose names pass the name rule (ruling 14): the dev index.json. The
+ * site's index.json is this list narrowed to the files the viewer reads (scripts/copy-data.ts).
+ */
+export async function listing(root: string): Promise<string[]> {
   const entries = await fs.promises.readdir(root, { withFileTypes: true });
   return entries
     .filter((e) => e.isFile() && validName(e.name) && e.name !== 'index.json')
@@ -129,11 +132,18 @@ function devData(dataDir: string): Plugin {
   };
 }
 
-export default defineConfig(({ mode }) => {
+/**
+ * Where the built page lives on the site (meltysite serves it at /sprite-viewer/). Only the
+ * build uses it: the dev server and the tests stay at /.
+ */
+const SITE_BASE = '/sprite-viewer/';
+
+export default defineConfig(({ command, mode }) => {
   // Read with loadEnv so it can live in a git-ignored .env.local; never exposed to the client.
   const env = loadEnv(mode, process.cwd(), '');
   const dataDir = (env.MBAACC_DATA ?? '').trim();
   return {
+    base: command === 'build' ? SITE_BASE : '/',
     plugins: [devData(dataDir)],
     worker: { format: 'es' },
   };

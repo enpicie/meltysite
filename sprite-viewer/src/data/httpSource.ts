@@ -2,6 +2,15 @@
 import type { DataSource } from './DataSource';
 
 /**
+ * The built page's data URL (dispatch 2026-11-24 §B2): VITE_DATA_URL when it was set at build
+ * time, else `data` under the page's base, i.e. /sprite-viewer/data on the site. The dev server
+ * uses /__data instead.
+ */
+export function siteDataUrl(env: { VITE_DATA_URL?: string; BASE_URL: string }): string {
+  return env.VITE_DATA_URL?.trim() || `${env.BASE_URL.replace(/\/*$/, '/')}data`;
+}
+
+/**
  * list() fetches `${baseUrl}/index.json` once and caches it; it rejects unless the response is
  * ok, has a JSON content type and parses to an array of strings. read() resolves the name
  * case-insensitively against that list (rejecting without fetching when absent), fetches the
