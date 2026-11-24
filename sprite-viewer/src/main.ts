@@ -10,7 +10,7 @@
 // default view): one default scale for every move, ground line low in the stage, in place of the fit.
 import './style.css';
 import type { DataSource } from './data/DataSource';
-import { httpSource } from './data/httpSource';
+import { httpSource, siteDataUrl } from './data/httpSource';
 import { buildRoster, defaultMoon, findEntry, moonLabel, resolveFiles, type Roster, type RosterEntry } from './data/roster';
 import { carrySelection, type ComposedCharacter } from './formats/compose';
 import type { Frame } from './formats/ha6';
@@ -744,7 +744,16 @@ async function start(): Promise<void> {
     await useSource(dev);
     return;
   }
-  showNoSource();
+  // The built page reads the data the site serves (dispatch 2026-11-24 §B2).
+  const url = siteDataUrl(import.meta.env);
+  const site = httpSource(url, 'Site');
+  try {
+    await site.list();
+  } catch (e) {
+    status.set(`Couldn't load the game data from ${url}: ${(e as Error).message}`, true);
+    return;
+  }
+  await useSource(site);
 }
 
 /** No source: say what to do on the stage and in the footer (A1). */
