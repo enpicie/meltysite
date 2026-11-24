@@ -1,9 +1,15 @@
-# framedisplay-poc
+# Sprite viewer
 
 A browser viewer for Melty Blood: Actress Again Current Code character sprites, frames and
 boxes. Pick a character, then a moon (Crescent by default; Full and Half switchable), browse and
-search its patterns, step or play through frames, and see the boxes. It reads the game's
-extracted data files from your disk; nothing is uploaded and the data folder is only read.
+search its patterns, step or play through frames, and see the boxes. In development it reads the
+game's extracted data files from your disk, and the data folder is only read. On the site it is
+the page at `/sprite-viewer/` and reads a one-time copy of the data from `/sprite-viewer/data/`
+(see [On the site](#on-the-site)).
+
+This folder was the `framedisplay-poc` repo until 2026-11-24. It came into meltysite with its
+history (`git subtree add`, no squash): `git log -- sprite-viewer` shows it. The records under
+`docs/` keep that repo's paths.
 
 Display names (character and move names, for readability) are edited with a small local editor
 and kept in git as `names/*.json`; the viewer shows them in place of the game's own names (see
@@ -20,13 +26,15 @@ You need Node.js 22.12 or later (Vite needs ^20.19 or ≥22.12, and the test run
 needs ^22.12, ^24 or ≥26; this was built on 24.14) and the extracted data folder (the one holding `akiha.HA6`,
 `akiha.cg`, `akiha.pal`, `akiha_0.txt` and so on).
 
+Every command below runs in this folder, `sprite-viewer/`.
+
 1. Install the dependencies once:
 
    ```
    npm install
    ```
 
-2. Tell the dev server where the data is. Create a file named `.env.local` in the repo root
+2. Tell the dev server where the data is. Create a file named `.env.local` in `sprite-viewer/`
    (it is git-ignored) with this one line:
 
    ```
@@ -44,8 +52,9 @@ needs ^22.12, ^24 or ≥26; this was built on 24.14) and the extracted data fold
 Stop the server with `Ctrl+C` in its terminal.
 
 If `MBAACC_DATA` isn't set, the page says "No game data loaded" and tells you to set it in
-`.env.local` and restart `npm run dev`. The dev server is the only data source: there is no
-folder picker, and the production build (`npm run build`) has no data source yet.
+`.env.local` and restart `npm run dev`. In development the dev server is the only data source
+(there is no folder picker). The production build reads the site's copy instead; see
+[On the site](#on-the-site).
 
 ## Using it
 
@@ -145,11 +154,71 @@ play in order) and `.p` archives.
 |---|---|
 | `npm test` | unit tests on synthetic inputs (no game data needed) |
 | `npm run test:data` | tests against the real data; set `MBAACC_DATA` (or `.env.local`), otherwise they are reported as skipped |
-| `npm run build` | type-check and production build into `dist/` (the dev data server isn't included; `names/` is bundled) |
-| `npm run editor` | the display-name editor on <http://127.0.0.1:5180/> |
+| `npm run build` | type-check and production build into `dist/`, for `/sprite-viewer/` on the site (the dev data server isn't included; `names/` is bundled) |
+| `npm run editor` | the display-name editor on <http://127.0.0.1:5180/> (`npm run editor -- --port <n>` for another port) |
 | `npm run names:check` | checks every `names/*.json` is valid and in the canonical format |
+| `npm run data:copy -- <folder>` | the one-time copy of the game data for the site (see [The game data on the site](#the-game-data-on-the-site-once)) |
 | `npx vitest run test/diagnostics/phase2-measure.test.ts` | re-runs the phase 2 measurements behind the design doc (needs `MBAACC_DATA`) |
 | `npx vitest run test/diagnostics/moon-names.test.ts` | re-runs the per-moon name measurement behind the `moons` override (needs `MBAACC_DATA`) |
 
 Never commit game files: `.gitignore` excludes them, and the data folder stays outside the
 repo.
+
+## On the site
+
+The site is one S3 bucket behind one CloudFront distribution (`terraform/site/` at the repo
+root). This page is the `sprite-viewer/` folder in it, next to `frame-data/`:
+
+| URL | What | Put there by |
+|---|---|---|
+| `/sprite-viewer/` | this page (`dist/`) | every release (`.github/workflows/release.yml`) |
+| `/sprite-viewer/data/` | the game data and its `index.json` | you, once, by hand (below) |
+
+- `npm run build` builds for `/sprite-viewer/` (Vite `base`). The dev server and the tests
+  stay at `/`.
+- The built page reads its data through the same HTTP source as the dev server: `index.json`
+  (a JSON array of file names) and then each file, from `/sprite-viewer/data`. To read it from
+  somewhere else, set `VITE_DATA_URL` when building (for example
+  `VITE_DATA_URL=https://example.com/data npm run build`). The dev server always uses `/__data`.
+- If the data can't be loaded, the page says so in the footer, with the URL it tried.
+
+**Releases.** Push a tag starting with `v` (or run **Release Pipeline** from the Actions tab).
+CI tests and builds this folder (`npm test`, `npm run build`), applies `terraform/site/`, syncs
+`dist/` to `s3://<bucket>/sprite-viewer/` and invalidates CloudFront. That sync deletes old
+files but excludes `data/`, so the game data is never deleted or overwritten. The release
+stops with an error until `SITE_DOMAIN_NAME` in `.github/deployment.env` is filled in.
+
+## The game data on the site (once)
+
+The game will never be updated, so the data is copied and uploaded once, by hand. Do it after
+the first release, which creates the bucket. The bucket is `<APP_NAME>-site`, i.e.
+`meltysite-site` with the current `.github/deployment.env`; the release log prints it as
+`bucket_name`.
+
+1. Copy what the viewer reads (the top-level `.txt`, `.HA6`, `.cg` and `.pal` files of
+   `MBAACC_DATA`, as set in `.env.local`) to a new folder **outside the repo**, with its
+   `index.json`. Nothing is compressed. On 2026-11-24 this was 661 files plus `index.json`,
+   860,295,300 bytes (820 MiB).
+
+   ```
+   npm run data:copy -- C:\Users\iknow\Documents\MBAACC\site-upload
+   ```
+
+   It needs Node 22.18 or later (it runs a TypeScript file directly). It refuses a folder
+   inside the repo or the data folder, or one that isn't empty, and it only reads the data
+   folder.
+
+2. Upload it with long-lived cache headers, files first and `index.json` last, so the page
+   never lists a file that isn't there yet. Use AWS credentials that can write to the bucket.
+
+   ```
+   aws s3 sync C:\Users\iknow\Documents\MBAACC\site-upload s3://meltysite-site/sprite-viewer/data/ --exclude index.json --cache-control "public, max-age=31536000, immutable"
+   aws s3 cp C:\Users\iknow\Documents\MBAACC\site-upload\index.json s3://meltysite-site/sprite-viewer/data/index.json --content-type application/json --cache-control "public, max-age=31536000, immutable"
+   ```
+
+   `index.json` gets its content type explicitly because the page checks it is JSON.
+   Browsers keep these files for a year, which is fine for data that never changes; if it ever
+   does, upload under a new folder and point `VITE_DATA_URL` at it rather than overwriting.
+
+3. Open `https://<SITE_DOMAIN_NAME>/sprite-viewer/`; akiha opens in Crescent, and the footer
+   starts with `Site`.
