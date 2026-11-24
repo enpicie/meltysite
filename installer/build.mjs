@@ -1,0 +1,326 @@
+#!/usr/bin/env node
+// Builds the installer from components.json.
+//
+//   node installer/build.mjs                 validate, generate build/MeltyBlood.iss, compile with ISCC
+//   node installer/build.mjs --no-compile    validate and generate only
+//   node installer/build.mjs --check         HEAD every URL and compare against the recorded size
+//   node installer/build.mjs --hash <id|all> download, record sha256 + size into components.json
+//
+// Requires Node 18+ (global fetch) and Inno Setup 6.7.2+ for compiling.
+
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
+
+const here = dirname(fileURLToPath(import.meta.url));
+const manifestPath = join(here, "components.json");
+const buildDir = join(here, "build");
+const issPath = join(buildDir, "MeltyBlood.iss");
+
+const args = process.argv.slice(2);
+const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
+
+// ---------- validation ----------
+
+function validate(m) {
+  const errors = [];
+  const warnings = [];
+  const a = m.app ?? {};
+  for (const k of ["id", "name", "version", "publisher", "defaultDir", "outputName"]) {
+    if (!a[k]) errors.push(`app.${k} is required`);
+  }
+  if (a.id && !/^[0-9A-F]{8}(-[0-9A-F]{4}){3}-[0-9A-F]{12}$/i.test(a.id)) errors.push("app.id must be a GUID");
+  if (!m.components?.length) errors.push("components must not be empty");
+
+  const ids = new Set();
+  for (const [i, c] of (m.components ?? []).entries()) {
+    const at = `components[${i}]${c.id ? ` (${c.id})` : ""}`;
+    if (!/^[a-z][a-z0-9_]*$/.test(c.id ?? "")) errors.push(`${at}: id must match [a-z][a-z0-9_]*`);
+    if (ids.has(c.id)) errors.push(`${at}: duplicate id`);
+    ids.add(c.id);
+    if (!c.name) errors.push(`${at}: name is required`);
+    if (!/^https:\/\//.test(c.url ?? "")) errors.push(`${at}: url must be https`);
+    if (!["zip", "file"].includes(c.kind)) errors.push(`${at}: kind must be "zip" or "file"`);
+    if (c.kind === "file" && !c.filename) errors.push(`${at}: kind "file" needs filename`);
+    if (c.kind === "zip" && !Number.isInteger(c.installedSize)) errors.push(`${at}: kind "zip" needs installedSize (unpacked bytes)`);
+    if (c.size != null && !Number.isInteger(c.size)) errors.push(`${at}: size must be an integer or null`);
+    if (c.kind === "file" && !Number.isInteger(c.size)) errors.push(`${at}: kind "file" needs size`);
+    if (!isRelative(c.dest ?? "")) errors.push(`${at}: dest must be relative to the game folder`);
+    if (c.track && c.track !== "latest") errors.push(`${at}: track must be "latest" or omitted`);
+    if (c.track === "latest" && c.sha256) errors.push(`${at}: a "latest" URL changes over time, so it cannot carry a sha256`);
+    if (c.sha256 != null && !/^[0-9a-f]{64}$/.test(c.sha256)) errors.push(`${at}: sha256 must be 64 lowercase hex chars or null`);
+    if (!c.track && !c.sha256) warnings.push(`${c.id}: no sha256 yet (run --hash ${c.id})`);
+    if (c.optional != null && typeof c.optional !== "boolean") errors.push(`${at}: optional must be true or false`);
+    if (c.kind === "zip" && !c.detect) errors.push(`${at}: kind "zip" needs detect (a file the zip installs, relative to dest)`);
+    if (c.detect != null && (typeof c.detect !== "string" || !isRelative(c.detect))) errors.push(`${at}: detect must be a relative path`);
+    if (c.launch && (!c.launch.label || !c.launch.target)) errors.push(`${at}: launch needs label and target`);
+    for (const e of c.ini ?? []) {
+      if (!e.file || !e.section || !e.key || e.value == null) errors.push(`${at}: each ini entry needs file, section, key, value`);
+    }
+  }
+  if (m.components?.length && m.components.every((c) => c.optional)) errors.push("at least one component must not be optional");
+  return { errors, warnings };
+}
+
+function isRelative(p) {
+  return !p.split(/[\\/]/).includes("..") && !/^[\\/]|:/.test(p);
+}
+
+// ---------- .iss generation ----------
+
+// Inno string: double the quotes. Constants use {..}, so literal braces in text are escaped as {{.
+const q = (s) => `"${String(s).replace(/"/g, '""')}"`;
+const text = (s) => q(String(s).replace(/{/g, "{{"));
+const destDir = (c) => (c.dest ? `{app}\\${c.dest}` : "{app}");
+// Pascal string literal.
+const pas = (s) => `'${String(s).replace(/'/g, "''")}'`;
+// File whose presence means the component is already in the folder.
+const detectPath = (c) => [c.dest, c.detect ?? c.filename].filter(Boolean).join("\\");
+
+// The output is a portable folder download, not a system install: nothing is registered
+// with Windows, and removing it means deleting the folder. It is safe to re-run on the same
+// folder: components already there are skipped (no re-download, saves and keybinds untouched)
+// and anything missing is added.
+function generate(m) {
+  const a = m.app;
+  const L = [];
+  L.push("; GENERATED by installer/build.mjs from components.json. Do not edit by hand.");
+  L.push("#if Ver < EncodeVer(6, 7, 2)");
+  L.push('  #error "Inno Setup 6.7.2 or newer is required"');
+  L.push("#endif");
+  L.push("");
+  L.push("[Setup]");
+  L.push(`AppId={{${a.id}}`);
+  L.push(`AppName=${a.name}`);
+  L.push(`AppVersion=${a.version}`);
+  L.push(`AppPublisher=${a.publisher}`);
+  if (a.url) L.push(`AppPublisherURL=${a.url}`);
+  L.push(`DefaultDirName=${a.defaultDir}`);
+  // No uninstaller, no Add/Remove Programs entry, no registry writes, no admin prompt.
+  // The game writes replays and config next to MBAA.exe, so it must not live under Program Files.
+  L.push("Uninstallable=no");
+  L.push("PrivilegesRequired=lowest");
+  // Pages left: choose folder -> choose components -> download/extract -> finish.
+  L.push("DisableWelcomePage=yes");
+  L.push("DisableProgramGroupPage=yes");
+  L.push("DisableReadyPage=yes");
+  // Picking an existing folder is the normal way to add skipped components.
+  L.push("DirExistsWarning=no");
+  L.push("ArchiveExtraction=full");
+  L.push("WizardStyle=modern");
+  L.push("Compression=lzma2");
+  L.push("SolidCompression=yes");
+  L.push("OutputDir=..\\dist");
+  L.push(`OutputBaseFilename=${a.outputName}`);
+  // Zips are all downloaded to a temp folder at the Preparing step, before extraction.
+  const zipTemp = m.components.filter((c) => c.kind === "zip").reduce((n, c) => n + (c.size ?? 0), 0);
+  if (zipTemp) L.push(`ExtraDiskSpaceRequired=${zipTemp}`);
+  L.push("");
+
+  L.push("[Messages]");
+  L.push("ButtonInstall=&Download");
+  L.push("SelectDirLabel3=[name] will be downloaded into this folder. Already have it? Pick the same folder to add anything you skipped.");
+  L.push("");
+
+  L.push("[Types]");
+  L.push('Name: "full"; Description: "Everything"');
+  L.push('Name: "light"; Description: "Light: just what you need to play online"');
+  L.push('Name: "custom"; Description: "Pick and choose"; Flags: iscustom');
+  L.push("");
+
+  // Flat list, so ComponentsList item i in [Code] is components[i].
+  L.push("[Components]");
+  for (const c of m.components) {
+    const types = c.optional ? "full" : "full light custom";
+    L.push(`Name: ${q(c.id)}; Description: ${text(c.name)}; Types: ${types}${c.optional ? "" : "; Flags: fixed"}`);
+  }
+  L.push("");
+
+  // Order matters: later entries overwrite earlier ones, so the base game must come first.
+  L.push("[Files]");
+  for (const [i, c] of m.components.entries()) {
+    const parts = [`Source: ${q(c.url)}`];
+    if (c.kind === "zip") {
+      parts.push(`DestName: ${q(`${c.id}.zip`)}`);
+      parts.push(`DestDir: ${q(destDir(c))}`);
+      parts.push(`ExternalSize: ${c.installedSize}`);
+    } else {
+      parts.push(`DestName: ${q(c.filename)}`);
+      parts.push(`DestDir: ${q(destDir(c))}`);
+      parts.push(`ExternalSize: ${c.size}`);
+    }
+    if (c.sha256) parts.push(`Hash: ${q(c.sha256)}`);
+    parts.push(`Components: ${c.id}`);
+    parts.push(`Check: NeedsDownload(${i})`);
+    const flags = ["external", "download", "ignoreversion"];
+    if (c.kind === "zip") flags.push("extractarchive", "recursesubdirs", "createallsubdirs");
+    parts.push(`Flags: ${flags.join(" ")}`);
+    L.push(parts.join("; "));
+  }
+  L.push("");
+
+  const ini = m.components.flatMap((c) => (c.ini ?? []).map((e) => ({ c, e })));
+  if (ini.length) {
+    L.push("[INI]");
+    for (const { c, e } of ini) {
+      // Only fill in missing keys; never clobber a player's existing settings.
+      L.push(`Filename: ${q(`{app}\\${e.file}`)}; Section: ${q(e.section)}; Key: ${q(e.key)}; String: ${q(e.value)}; Components: ${c.id}; Flags: createkeyifdoesntexist`);
+    }
+    L.push("");
+  }
+
+  // Finish-page checkboxes.
+  L.push("[Run]");
+  for (const c of m.components.filter((c) => c.launch)) {
+    const { label, target, checked = true } = c.launch;
+    const flags = ["postinstall", "nowait", "skipifsilent", ...(checked ? [] : ["unchecked"])];
+    L.push(`Filename: ${q(`${destDir(c)}\\${target}`)}; WorkingDir: ${q(destDir(c))}; Description: ${text(label)}; Components: ${c.id}; Flags: ${flags.join(" ")}`);
+  }
+  L.push(`Filename: "{app}"; Description: "Open the game folder"; Flags: postinstall shellexec nowait skipifsilent unchecked`);
+  L.push("");
+
+  // Detection runs once per visit to the components page, before any file is written, so a
+  // component installed earlier in this same run is never mistaken for "already installed".
+  const n = m.components.length;
+  L.push("[Code]");
+  L.push("var");
+  L.push("  DetectPaths, Names: array of String;");
+  L.push("  Installed: array of Boolean;");
+  L.push("  Detected: Boolean;");
+  L.push("");
+  L.push("function InitializeSetup(): Boolean;");
+  L.push("begin");
+  L.push(`  SetArrayLength(DetectPaths, ${n});`);
+  L.push(`  SetArrayLength(Names, ${n});`);
+  L.push(`  SetArrayLength(Installed, ${n});`);
+  for (const [i, c] of m.components.entries()) {
+    L.push(`  DetectPaths[${i}] := ${pas(detectPath(c))};`);
+    L.push(`  Names[${i}] := ${pas(c.name)};`);
+  }
+  L.push("  Result := True;");
+  L.push("end;");
+  L.push("");
+  L.push("procedure DetectInstalled;");
+  L.push("var I: Integer;");
+  L.push("begin");
+  L.push("  for I := 0 to GetArrayLength(DetectPaths) - 1 do");
+  L.push("    Installed[I] := FileExists(AddBackslash(WizardDirValue) + DetectPaths[I]);");
+  L.push("  Detected := True;");
+  L.push("end;");
+  L.push("");
+  L.push("function NeedsDownload(Index: Integer): Boolean;");
+  L.push("begin");
+  L.push("  if not Detected then DetectInstalled;");
+  L.push("  Result := not Installed[Index];");
+  L.push("end;");
+  L.push("");
+  L.push("procedure CurPageChanged(CurPageID: Integer);");
+  L.push("var I: Integer;");
+  L.push("begin");
+  L.push("  if CurPageID <> wpSelectComponents then Exit;");
+  L.push("  DetectInstalled;");
+  L.push("  for I := 0 to GetArrayLength(Installed) - 1 do");
+  L.push("    if Installed[I] then begin");
+  L.push("      WizardForm.ComponentsList.ItemCaption[I] := Names[I] + ' (installed)';");
+  L.push("      WizardForm.ComponentsList.Checked[I] := True;");
+  L.push("    end else");
+  L.push("      WizardForm.ComponentsList.ItemCaption[I] := Names[I];");
+  L.push("end;");
+  L.push("");
+  return L.join("\r\n");
+}
+
+// ---------- network helpers ----------
+
+async function head(url) {
+  const r = await fetch(url, { method: "HEAD", redirect: "follow" });
+  return { status: r.status, finalUrl: r.url, length: r.headers.get("content-length") };
+}
+
+async function hashUrl(url) {
+  const r = await fetch(url, { redirect: "follow" });
+  if (!r.ok) throw new Error(`${r.status} for ${url}`);
+  const h = createHash("sha256");
+  let size = 0;
+  for await (const chunk of r.body) {
+    h.update(chunk);
+    size += chunk.length;
+  }
+  return { sha256: h.digest("hex"), size };
+}
+
+function findIscc() {
+  const candidates = [
+    process.env.ISCC,
+    join(process.env["ProgramFiles(x86)"] ?? "", "Inno Setup 6", "ISCC.exe"),
+    join(process.env.ProgramFiles ?? "", "Inno Setup 6", "ISCC.exe"),
+    join(process.env.LOCALAPPDATA ?? "", "Programs", "Inno Setup 6", "ISCC.exe"),
+  ];
+  return candidates.find((p) => p && existsSync(p));
+}
+
+// ---------- commands ----------
+
+const { errors, warnings } = validate(manifest);
+if (errors.length) {
+  console.error("components.json is invalid:\n  " + errors.join("\n  "));
+  process.exit(1);
+}
+
+if (args[0] === "--check") {
+  let bad = 0;
+  for (const c of manifest.components) {
+    try {
+      const h = await head(c.url);
+      const len = h.length == null ? null : Number(h.length);
+      const sizeNote = c.size == null ? "size unrecorded" : len === c.size ? "size ok" : `SIZE CHANGED ${c.size} -> ${len}`;
+      const ok = h.status === 200 && (c.size == null || len === c.size || c.track === "latest");
+      if (!ok) bad++;
+      console.log(`${ok ? "ok  " : "FAIL"} ${c.id.padEnd(10)} ${h.status} ${sizeNote}${c.track ? " (tracks latest)" : ""}`);
+    } catch (e) {
+      bad++;
+      console.log(`FAIL ${c.id.padEnd(10)} ${e.message}`);
+    }
+  }
+  process.exit(bad ? 1 : 0);
+}
+
+if (args[0] === "--hash") {
+  const which = args[1];
+  if (!which) {
+    console.error("usage: --hash <id|all>");
+    process.exit(1);
+  }
+  const targets = manifest.components.filter((c) => !c.track && (which === "all" || c.id === which));
+  if (!targets.length) {
+    console.error(`no hashable component matches "${which}" ("latest" components are never hashed)`);
+    process.exit(1);
+  }
+  for (const c of targets) {
+    process.stdout.write(`hashing ${c.id} ... `);
+    const { sha256, size } = await hashUrl(c.url);
+    if (c.size != null && c.size !== size) console.log(`\n  warning: size was ${c.size}, download is ${size}`);
+    c.sha256 = sha256;
+    c.size = size;
+    console.log(sha256);
+  }
+  writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + "\n");
+  console.log("components.json updated");
+  process.exit(0);
+}
+
+for (const w of warnings) console.warn(`warning: ${w}`);
+mkdirSync(buildDir, { recursive: true });
+writeFileSync(issPath, generate(manifest));
+console.log(`wrote ${issPath}`);
+
+if (args.includes("--no-compile")) process.exit(0);
+const iscc = findIscc();
+if (!iscc) {
+  console.error("ISCC.exe not found. Install Inno Setup 6.7.2+ or set ISCC=<path>. Use --no-compile to skip.");
+  process.exit(1);
+}
+const r = spawnSync(iscc, [issPath], { stdio: "inherit" });
+process.exit(r.status ?? 1);

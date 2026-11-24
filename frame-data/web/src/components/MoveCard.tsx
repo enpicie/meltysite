@@ -1,0 +1,80 @@
+import { memo, useState } from "react";
+import type { Move } from "../../../shared/types.ts";
+import { cardFields, displayValue, fieldLabel, imageUrl, isEmptyValue } from "../model.ts";
+
+/** One move: its hitbox image and every field, known fields in canonical order. */
+export const MoveCard = memo(function MoveCard({ move, label, id }: { move: Move; label: string; id: string }) {
+  const src = imageUrl(move);
+  return (
+    <article className="move" aria-labelledby={id}>
+      <h3 id={id} className="move-title">{label}</h3>
+      {src ? (
+        <Hitbox key={src} src={src} label={label} />
+      ) : isEmptyValue(move.image) ? (
+        <div className="hitbox"><span className="hitbox-note">No hitbox image</span></div>
+      ) : (
+        // Not an http(s) URL: show what the data holds rather than hiding it (never as a link or <img>).
+        <div className="hitbox">
+          <span className="hitbox-note">
+            Image (not a web address):
+            <code className="image-raw">{displayValue(move.image)}</code>
+          </span>
+        </div>
+      )}
+      <dl className="fields">
+        {cardFields(move).map((field) => {
+          const value = move[field];
+          return (
+            <div key={field} className="field">
+              <dt>{fieldLabel(field)}</dt>
+              {isEmptyValue(value) ? (
+                <dd className="empty">
+                  <span aria-hidden="true">—</span>
+                  <span className="sr-only">none</span>
+                </dd>
+              ) : Array.isArray(value) && value.every((v) => typeof v === "string") ? (
+                <dd>
+                  <ul className="chips">
+                    {value.map((alt, i) => <li key={i} className="chip">{alt}</li>)}
+                  </ul>
+                </dd>
+              ) : (
+                <dd>{displayValue(value)}</dd>
+              )}
+            </div>
+          );
+        })}
+      </dl>
+    </article>
+  );
+});
+
+/**
+ * The image stays in the layout while it loads (a hidden lazy image would never
+ * load), with a note behind it until it arrives or fails. The images are the
+ * wiki's; no referrer is sent to it.
+ */
+function Hitbox({ src, label }: { src: string; label: string }) {
+  const [state, setState] = useState<"loading" | "loaded" | "failed">("loading");
+  return (
+    <div className={`hitbox ${state}`}>
+      {state !== "failed" && (
+        <img
+          src={src}
+          alt={`Hitbox for ${label}`}
+          loading="lazy"
+          decoding="async"
+          referrerPolicy="no-referrer"
+          onLoad={() => setState("loaded")}
+          onError={() => setState("failed")}
+        />
+      )}
+      {state === "loading" && <span className="hitbox-note" aria-hidden="true">Loading image…</span>}
+      {state === "failed" && (
+        <span className="hitbox-note">
+          Image didn't load. <a href={src} target="_blank" rel="noopener noreferrer">Open it</a>
+        </span>
+      )}
+    </div>
+  );
+}

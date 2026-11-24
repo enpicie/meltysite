@@ -1,0 +1,162 @@
+/**
+ * The HTTP layer: one read-only endpoint that returns the whole table.
+ *
+ * Takes the Lambda payload format 2.0 event, which both a Function URL and an
+ * API Gateway HTTP API send, so either can sit in front of it.
+ *   GET      the data
+ *   HEAD     the same status and headers, no body
+ *   OPTIONS  a CORS preflight answer (the page's own GET doesn't need one, but a
+ *            future custom request header would)
+ *   anything else: 405
+ */
+import { gzipSync } from "node:zlib";
+import type { APIGatewayProxyEventV2, APIGatewayProxyStructuredResultV2 } from "aws-lambda";
+import type { FrameDataResponse } from "../../shared/types.ts";
+import { normalizeItems, scanAll, type ScanFn } from "./items.ts";
+
+export type Handler = (event: APIGatewayProxyEventV2) => Promise<APIGatewayProxyStructuredResultV2>;
+
+export interface HandlerOptions {
+  scan: ScanFn;
+  /** Origins allowed to read the response from a browser. "*" allows any. */
+  allowedOrigins: readonly string[];
+  /** Cache-Control max-age for successful responses, in seconds. 0 sends no-cache. */
+  maxAgeSeconds: number;
+  /** How long a warm instance reuses its last table read, in ms. 0 reads on every request. */
+  memoryCacheMs: number;
+  now?: () => number;
+  log?: Pick<Console, "error" | "warn">;
+}
+
+export const ALLOW = "GET, HEAD, OPTIONS";
+/** Methods a preflight may ask for. */
+const READ_METHODS = ["GET", "HEAD"];
+/** How long a browser may reuse a preflight answer (Chromium caps this at 7200). */
+export const PREFLIGHT_MAX_AGE = "7200";
+
+/** Error bodies are fixed strings: no stack traces, no AWS error text. */
+export const ERROR_MESSAGES = {
+  405: "Method not allowed. This endpoint answers GET and HEAD.",
+  500: "Could not load frame data. Try again shortly.",
+} as const;
+
+interface Payload {
+  json: string;
+  gzip: Buffer;
+}
+
+function header(headers: APIGatewayProxyEventV2["headers"] | undefined, name: string): string | undefined {
+  if (!headers) return undefined;
+  for (const [key, value] of Object.entries(headers)) if (key.toLowerCase() === name) return value;
+  return undefined;
+}
+
+export function corsHeaders(origin: string | undefined, allowed: readonly string[]): Record<string, string> {
+  if (allowed.includes("*")) return { "access-control-allow-origin": "*" };
+  // The answer depends on Origin, so caches must key on it.
+  const headers: Record<string, string> = { vary: "Origin" };
+  if (origin && allowed.includes(origin)) headers["access-control-allow-origin"] = origin;
+  return headers;
+}
+
+function mergeVary(headers: Record<string, string>, value: string): Record<string, string> {
+  return { ...headers, vary: headers.vary ? `${headers.vary}, ${value}` : value };
+}
+
+function errorResponse(
+  status: 405 | 500,
+  cors: Record<string, string>,
+  head: boolean,
+  extra: Record<string, string> = {},
+): APIGatewayProxyStructuredResultV2 {
+  return {
+    statusCode: status,
+    headers: { ...cors, "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...extra },
+    body: head ? "" : JSON.stringify({ error: ERROR_MESSAGES[status] }),
+  };
+}
+
+/**
+ * A preflight succeeds only for an allowed origin asking for GET or HEAD. The
+ * requested headers are echoed back (the data is public and no credentials are
+ * involved), as long as they are plain header names.
+ */
+function preflight(event: APIGatewayProxyEventV2, cors: Record<string, string>): APIGatewayProxyStructuredResultV2 {
+  const base = { allow: ALLOW, "cache-control": "no-store" };
+  const method = header(event.headers, "access-control-request-method")?.trim().toUpperCase();
+  if (!method || !cors["access-control-allow-origin"] || !READ_METHODS.includes(method)) {
+    // Not a preflight, or one we refuse: no CORS grant, so the browser blocks the real request.
+    return { statusCode: 204, headers: { ...cors, ...base } };
+  }
+  const headers: Record<string, string> = {
+    ...cors,
+    ...base,
+    "access-control-allow-methods": READ_METHODS.join(", "),
+    "access-control-max-age": PREFLIGHT_MAX_AGE,
+  };
+  const requested = header(event.headers, "access-control-request-headers")?.trim();
+  if (requested && /^[A-Za-z0-9!#$%&'*+.^_`|~-]+(\s*,\s*[A-Za-z0-9!#$%&'*+.^_`|~-]+)*$/.test(requested)) {
+    headers["access-control-allow-headers"] = requested;
+  }
+  return { statusCode: 204, headers: mergeVary(headers, "Access-Control-Request-Method, Access-Control-Request-Headers") };
+}
+
+export function createHandler(options: HandlerOptions): Handler {
+  const now = options.now ?? Date.now;
+  const log = options.log ?? console;
+  let cached: { expires: number; payload: Promise<Payload> } | null = null;
+
+  async function read(): Promise<Payload> {
+    const { items, skipped } = normalizeItems(await scanAll(options.scan));
+    if (skipped > 0) log.warn(`frame-data: skipped ${skipped} item(s) with no string character_name and moon`);
+    const body: FrameDataResponse = { items, generatedAt: new Date(now()).toISOString() };
+    const json = JSON.stringify(body);
+    return { json, gzip: gzipSync(json) };
+  }
+
+  function load(): Promise<Payload> {
+    const at = now();
+    if (cached && at < cached.expires) return cached.payload;
+    const payload = read();
+    // Concurrent requests to this instance share one read; a failed read is never reused.
+    const entry = { expires: at + options.memoryCacheMs, payload };
+    cached = entry;
+    payload.catch(() => {
+      if (cached === entry) cached = null;
+    });
+    return payload;
+  }
+
+  return async (event) => {
+    const method = event.requestContext?.http?.method?.toUpperCase() ?? "GET";
+    const cors = corsHeaders(header(event.headers, "origin"), options.allowedOrigins);
+    if (method === "OPTIONS") return preflight(event, cors);
+    const head = method === "HEAD";
+    if (method !== "GET" && !head) return errorResponse(405, cors, false, { allow: ALLOW });
+
+    let payload: Payload;
+    try {
+      payload = await load();
+    } catch (error) {
+      // Full detail goes to the logs (CloudWatch), never to the client.
+      log.error("frame-data: table read failed", error);
+      return errorResponse(500, cors, head);
+    }
+
+    const headers = mergeVary(
+      {
+        ...cors,
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": options.maxAgeSeconds > 0 ? `public, max-age=${options.maxAgeSeconds}` : "no-cache",
+      },
+      "Accept-Encoding",
+    );
+    // ~864 KB of JSON gzips to ~68 KB (measured on the 93-item table); Function URLs don't compress for us.
+    if (/\bgzip\b/i.test(header(event.headers, "accept-encoding") ?? "")) {
+      const gzipHeaders = { ...headers, "content-encoding": "gzip" };
+      if (head) return { statusCode: 200, headers: gzipHeaders, body: "" };
+      return { statusCode: 200, headers: gzipHeaders, body: payload.gzip.toString("base64"), isBase64Encoded: true };
+    }
+    return { statusCode: 200, headers, body: head ? "" : payload.json };
+  };
+}

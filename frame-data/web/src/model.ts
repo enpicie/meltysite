@@ -1,0 +1,204 @@
+/**
+ * Pure display helpers: no DOM, no fetch. Adapted (copied, not imported) from
+ * the scraper repo's viewer/shared/workspace.ts and dataset.ts, minus editing,
+ * diffs and saving.
+ */
+import { moonRank, type FrameDataItem, type Json, type Move } from "../../shared/types.ts";
+import { aliasesFor, shortName } from "./characters.ts";
+
+/** Canonical move key order (dataset._MOVE_ORDER). Other keys follow, sorted. */
+export const MOVE_ORDER = [
+  "input", "image", "first_active", "active", "recovery", "frame_adv",
+  "proration", "guard", "invuln", "alts",
+] as const;
+
+const FIELD_LABELS: Record<string, string> = {
+  first_active: "First active",
+  active: "Active",
+  recovery: "Recovery",
+  frame_adv: "Frame adv.",
+  proration: "Proration",
+  guard: "Guard",
+  invuln: "Invuln",
+  alts: "Alt inputs",
+};
+
+/** A field's heading: a friendly label for known fields, else the key with spaces. */
+export function fieldLabel(field: string): string {
+  const label = FIELD_LABELS[field];
+  if (label) return label;
+  const spaced = field.replace(/_/g, " ");
+  return spaced.charAt(0).toUpperCase() + spaced.slice(1);
+}
+
+/** "Hisui_%26_Kohaku" -> "Hisui & Kohaku". */
+export function displayName(characterName: string): string {
+  return characterName.replace(/%26/g, "&").replace(/_/g, " ");
+}
+
+/** "Crescent_Moon" -> "Crescent Moon". */
+export function moonLabel(moon: string): string {
+  return moon.replace(/_/g, " ");
+}
+
+/** The moon's URL form: "Crescent_Moon" -> "crescent". Unknown moons keep their full name. */
+export function moonSlug(moon: string): string {
+  return /^(Crescent|Half|Full)_Moon$/.test(moon) ? moon.slice(0, moon.indexOf("_")).toLowerCase() : moon;
+}
+
+export interface Character {
+  /** character_name as in the table. */
+  name: string;
+  short: string | null;
+  /** What ?char= holds: the short name, or the full name when there is none. */
+  slug: string;
+  /** Every CHAR_MAPPINGS alias for this character, first (the short name) first. */
+  aliases: string[];
+  label: string;
+  /** This character's moons, Crescent, Half, Full. */
+  items: FrameDataItem[];
+}
+
+export function groupCharacters(items: readonly FrameDataItem[]): Character[] {
+  const groups = new Map<string, Character>();
+  for (const item of items) {
+    const name = item.character_name;
+    let group = groups.get(name);
+    if (!group) {
+      const short = shortName(name);
+      group = { name, short, slug: short ?? name, aliases: aliasesFor(name), label: displayName(name), items: [] };
+      groups.set(name, group);
+    }
+    group.items.push(item);
+  }
+  for (const group of groups.values()) {
+    group.items.sort((a, b) => moonRank(a.moon) - moonRank(b.moon) || (a.moon < b.moon ? -1 : a.moon > b.moon ? 1 : 0));
+  }
+  return [...groups.values()].sort((a, b) => a.label.localeCompare(b.label, "en"));
+}
+
+/** A move's title: "5A", or "2C (#2)" for the second 2C in the list. */
+export function moveLabels(moves: readonly Move[]): string[] {
+  const seen = new Map<string, number>();
+  return moves.map((move) => {
+    const input = move.input;
+    const text = typeof input === "string" && input !== "" ? input : input === undefined ? "(no input)" : JSON.stringify(input);
+    const occurrence = seen.get(text) ?? 0;
+    seen.set(text, occurrence + 1);
+    return occurrence === 0 ? text : `${text} (#${occurrence + 1})`;
+  });
+}
+
+/**
+ * The rows a move card shows, in order: the canonical fields (minus input, the
+ * title, and image, shown as the picture) always, so every card lines up even
+ * when one is missing; then any other fields the move has, sorted.
+ */
+export function cardFields(move: Move): string[] {
+  const known = MOVE_ORDER.filter((field) => field !== "input" && field !== "image") as string[];
+  const extra = Object.keys(move)
+    .filter((field) => !(MOVE_ORDER as readonly string[]).includes(field))
+    .sort();
+  return [...known, ...extra];
+}
+
+/** Absent, null, "" or an empty list: shown muted. */
+export function isEmptyValue(value: Json | undefined): boolean {
+  return value === undefined || value === null || value === "" || (Array.isArray(value) && value.length === 0);
+}
+
+/** How a value reads on the page. */
+export function displayValue(value: Json | undefined): string {
+  if (value === undefined || value === null) return "";
+  if (typeof value === "string") return value;
+  if (typeof value === "number" || typeof value === "boolean") return String(value);
+  if (Array.isArray(value) && value.every((v) => typeof v === "string")) return value.join(", ");
+  return JSON.stringify(value);
+}
+
+/** The hitbox image URL, when the move has a usable one. */
+export function imageUrl(move: Move): string | null {
+  const image = move.image;
+  return typeof image === "string" && /^https?:\/\//i.test(image.trim()) ? image.trim() : null;
+}
+
+/**
+ * The wiki page the data was scraped from (the scraper's BASE_URL plus
+ * /w/Melty_Blood/MBAACC/<character_name>/<moon>). character_name already holds
+ * the wiki's %26 for "&", which is kept as is.
+ */
+export function wikiPage(characterName: string, moon: string): string {
+  const path = (segment: string) => encodeURI(segment).replace(/%25([0-9A-F]{2})/gi, "%$1");
+  return `https://mizuumi.wiki/w/Melty_Blood/MBAACC/${path(characterName)}/${path(moon)}`;
+}
+
+function normalize(text: string): string {
+  return text.toLowerCase().replace(/\s+/g, "");
+}
+
+/** Does the move's input or one of its alts contain the query? Case and spaces ignored. */
+export function moveMatches(move: Move, query: string): boolean {
+  const q = normalize(query);
+  if (!q) return true;
+  const names = [move.input, ...(Array.isArray(move.alts) ? move.alts : [])];
+  return names.some((name) => typeof name === "string" && normalize(name).includes(q));
+}
+
+// --- URL state ------------------------------------------------------------------------
+
+export interface ViewState {
+  char: string | null;
+  moon: string | null;
+  q: string;
+}
+
+export function parseViewState(search: string): ViewState {
+  const params = new URLSearchParams(search);
+  return { char: params.get("char"), moon: params.get("moon"), q: params.get("q") ?? "" };
+}
+
+/** "?char=akiha&moon=crescent", plus &q= when searching. */
+export function viewStateSearch(state: ViewState): string {
+  const params = new URLSearchParams();
+  if (state.char) params.set("char", state.char);
+  if (state.moon) params.set("moon", state.moon);
+  if (state.q) params.set("q", state.q);
+  const text = params.toString();
+  return text ? `?${text}` : "";
+}
+
+export interface Selection {
+  character: Character;
+  item: FrameDataItem;
+}
+
+function lookupKey(text: string): string {
+  return text.trim().toLowerCase();
+}
+
+/**
+ * Everything ?char= may hold for this character: any CHAR_MAPPINGS alias, the
+ * full wiki name as stored ("Hisui_%26_Kohaku") or decoded ("Hisui_&_Kohaku",
+ * which is what the browser hands back for a typed %26), and the display name.
+ */
+export function characterKeys(character: Character): Set<string> {
+  const keys = [character.slug, ...character.aliases, character.name, character.name.replace(/%26/g, "&"), character.label];
+  return new Set(keys.map(lookupKey));
+}
+
+/**
+ * The character and moon the URL asks for, falling back to the first character
+ * and to the first moon that character has. Any case. The page then rewrites
+ * the URL to the canonical short name (Character.slug).
+ */
+export function resolveSelection(characters: readonly Character[], state: ViewState): Selection | null {
+  const first = characters[0];
+  if (!first) return null;
+  const want = state.char ? lookupKey(state.char) : "";
+  const character = (want && characters.find((c) => characterKeys(c).has(want))) || first;
+  const moon = state.moon?.toLowerCase();
+  const item =
+    (moon && character.items.find((it) => moonSlug(it.moon).toLowerCase() === moon || it.moon.toLowerCase() === moon)) ||
+    character.items[0]!;
+  return { character, item };
+}

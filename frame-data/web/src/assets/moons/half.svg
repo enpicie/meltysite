@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <!-- Stand-in for the user's Half Moon icon: black disc; the lower-right half, split along the
+       upper-right to lower-left diagonal with a slight bulge, is solid white, with a blue glow
+       along the dividing edge and the white part's rim. -->
+  <defs>
+    <radialGradient id="rim" cx="64" cy="64" r="64" gradientUnits="userSpaceOnUse">
+      <stop offset="0.78" stop-color="#05060b"/>
+      <stop offset="0.82" stop-color="#05060b"/>
+      <stop offset="0.9" stop-color="#1a5fd6"/>
+      <stop offset="1" stop-color="#1a5fd6" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="4"/>
+    </filter>
+  </defs>
+  <circle cx="64" cy="64" r="64" fill="url(#rim)"/>
+  <!-- glow under the white half: its rim and the dividing edge -->
+  <path d="M100.8 27.2 A52 52 0 0 1 27.2 100.8 Q52 52 100.8 27.2 Z" fill="none" stroke="#1a5fd6" stroke-width="9" filter="url(#glow)"/>
+  <path d="M100.8 27.2 A52 52 0 0 1 27.2 100.8 Q52 52 100.8 27.2 Z" fill="none" stroke="#7fa8f2" stroke-width="3"/>
+  <path d="M99.4 28.6 A50 50 0 0 1 28.6 99.4 Q54 54 99.4 28.6 Z" fill="#ffffff"/>
+</svg>

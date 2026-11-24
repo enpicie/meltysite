@@ -1,0 +1,101 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: >
+  Read-only API for the meltysite frame data page: one Lambda behind a public
+  Function URL that Scans the MBAACC-Frame-Data table and returns every item.
+  Build the code first (npm run build:api), then deploy this template.
+
+Parameters:
+  AllowedOrigins:
+    Type: String
+    Default: "*"
+    Description: >
+      Comma-separated browser origins allowed to read the API, e.g.
+      "https://melty.example,https://www.melty.example". "*" allows any (the data is public).
+  TableName:
+    Type: String
+    Default: MBAACC-Frame-Data
+  TableRegion:
+    Type: String
+    Default: us-east-2
+    Description: Region of the table. Deploy the stack there too unless you have a reason not to.
+  CacheMaxAgeSeconds:
+    Type: Number
+    Default: 300
+    MinValue: 0
+    Description: Cache-Control max-age on successful responses (browsers and CloudFront).
+  MemoryCacheSeconds:
+    Type: Number
+    Default: 60
+    MinValue: 0
+    Description: How long a warm Lambda instance reuses its last table read.
+  ReservedConcurrency:
+    Type: Number
+    Default: 10
+    MinValue: -1
+    Description: >
+      Hard cap on concurrent executions. The Function URL is public and runs the
+      function on every request, so this is what bounds the cost of a flood:
+      past the cap, requests get 429 instead of new instances (each of which
+      would Scan the table). It also reserves that much of the account's
+      concurrency, which AWS refuses if the unreserved pool would fall below its
+      minimum (100 on a standard 1000 limit; new accounts with a total limit of
+      10 cannot reserve any). Set -1 to deploy without a cap.
+  LogRetentionDays:
+    Type: Number
+    Default: 30
+    AllowedValues: [1, 3, 5, 7, 14, 30, 60, 90, 180, 365]
+
+Conditions:
+  HasReservedConcurrency: !Not [!Equals [!Ref ReservedConcurrency, -1]]
+
+Resources:
+  FrameDataFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Description: GET-only, read-only frame data for the meltysite frame data page.
+      # Prebuilt by `npm run build:api` (esbuild bundle with the pinned AWS SDK).
+      CodeUri: ../api/dist/
+      Handler: index.handler
+      Runtime: nodejs22.x
+      Architectures: [arm64]
+      MemorySize: 256
+      Timeout: 15
+      ReservedConcurrentExecutions: !If [HasReservedConcurrency, !Ref ReservedConcurrency, !Ref AWS::NoValue]
+      Environment:
+        Variables:
+          TABLE_NAME: !Ref TableName
+          TABLE_REGION: !Ref TableRegion
+          ALLOWED_ORIGINS: !Ref AllowedOrigins
+          CACHE_MAX_AGE: !Ref CacheMaxAgeSeconds
+          MEMORY_CACHE_SECONDS: !Ref MemoryCacheSeconds
+      LoggingConfig:
+        LogGroup: !Ref FrameDataLogGroup
+      # Public, unauthenticated URL. SAM adds the resource policy (both
+      # lambda:InvokeFunctionUrl and lambda:InvokeFunction, the latter limited to
+      # calls via the URL). CORS is answered by the handler (ALLOWED_ORIGINS), so it
+      # is deliberately not configured here: two places would mean two answers.
+      FunctionUrlConfig:
+        AuthType: NONE
+      # The only data access: Scan on this one table. SAM also attaches
+      # AWSLambdaBasicExecutionRole (writing its own CloudWatch logs).
+      Policies:
+        - Version: "2012-10-17"
+          Statement:
+            - Sid: ScanFrameDataTable
+              Effect: Allow
+              Action: dynamodb:Scan
+              Resource: !Sub arn:${AWS::Partition}:dynamodb:${TableRegion}:${AWS::AccountId}:table/${TableName}
+
+  FrameDataLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/lambda/${AWS::StackName}-frame-data
+      RetentionInDays: !Ref LogRetentionDays
+
+Outputs:
+  ApiUrl:
+    Description: The endpoint. Build the page with VITE_API_URL set to this.
+    Value: !GetAtt FrameDataFunctionUrl.FunctionUrl
+  FunctionName:
+    Value: !Ref FrameDataFunction

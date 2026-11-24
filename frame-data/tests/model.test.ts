@@ -1,0 +1,200 @@
+import { describe, expect, it } from "vitest";
+import type { FrameDataItem } from "../shared/types.ts";
+import { CHAR_MAPPINGS, shortName } from "../web/src/characters.ts";
+import {
+  cardFields,
+  characterKeys,
+  displayName,
+  displayValue,
+  fieldLabel,
+  groupCharacters,
+  imageUrl,
+  isEmptyValue,
+  moonLabel,
+  moonSlug,
+  moveLabels,
+  moveMatches,
+  parseViewState,
+  resolveSelection,
+  viewStateSearch,
+  wikiPage,
+} from "../web/src/model.ts";
+
+function item(character_name: string, moon: string): FrameDataItem {
+  return { character_name, moon, moves: [] };
+}
+
+describe("names", () => {
+  it("displays wiki names readably", () => {
+    expect(displayName("Hisui_%26_Kohaku")).toBe("Hisui & Kohaku");
+    expect(displayName("Akiha_Tohno_(Seifuku)")).toBe("Akiha Tohno (Seifuku)");
+    expect(moonLabel("Crescent_Moon")).toBe("Crescent Moon");
+  });
+
+  it("uses the first CHAR_MAPPINGS alias as the short name", () => {
+    expect(shortName("Arcueid_Brunestud")).toBe("arc");
+    expect(shortName("Neco_%26_Mech")).toBe("neco-mech");
+    expect(shortName("Red_Arcueid")).toBe("warc");
+    expect(shortName("Someone_New")).toBeNull();
+  });
+
+  it("has one short name for each of the 31 wiki names", () => {
+    expect(new Set(CHAR_MAPPINGS.map(([, wiki]) => wiki)).size).toBe(31);
+  });
+
+  it("makes moon slugs for the three moons only", () => {
+    expect(["Crescent_Moon", "Half_Moon", "Full_Moon"].map(moonSlug)).toEqual(["crescent", "half", "full"]);
+    expect(moonSlug("Eclipse")).toBe("Eclipse");
+  });
+
+  it("labels fields", () => {
+    expect(fieldLabel("first_active")).toBe("First active");
+    expect(fieldLabel("frame_adv")).toBe("Frame adv.");
+    expect(fieldLabel("hit_stop")).toBe("Hit stop");
+  });
+
+  it("links the wiki page, keeping the wiki's %26", () => {
+    expect(wikiPage("Hisui_%26_Kohaku", "Full_Moon")).toBe("https://mizuumi.wiki/w/Melty_Blood/MBAACC/Hisui_%26_Kohaku/Full_Moon");
+    expect(wikiPage("Archetype:_Earth", "Half_Moon")).toBe("https://mizuumi.wiki/w/Melty_Blood/MBAACC/Archetype:_Earth/Half_Moon");
+  });
+});
+
+describe("groupCharacters", () => {
+  it("groups moons under each character in moon order, characters by display name", () => {
+    const groups = groupCharacters([
+      item("Len", "Full_Moon"),
+      item("Hisui_%26_Kohaku", "Half_Moon"),
+      item("Len", "Crescent_Moon"),
+      item("Akiha_Tohno", "Full_Moon"),
+      item("Len", "Half_Moon"),
+    ]);
+    expect(groups.map((g) => g.label)).toEqual(["Akiha Tohno", "Hisui & Kohaku", "Len"]);
+    expect(groups[2]!.items.map((i) => i.moon)).toEqual(["Crescent_Moon", "Half_Moon", "Full_Moon"]);
+    expect(groups[1]!.slug).toBe("maids");
+  });
+
+  it("falls back to the full name as the slug when there is no alias", () => {
+    expect(groupCharacters([item("Someone_New", "Full_Moon")])[0]!.slug).toBe("Someone_New");
+  });
+});
+
+describe("moves", () => {
+  it("numbers repeated inputs like describe_identity", () => {
+    expect(moveLabels([{ input: "2C" }, { input: "5A" }, { input: "2C" }, { input: "2C" }])).toEqual(["2C", "5A", "2C (#2)", "2C (#3)"]);
+    expect(moveLabels([{}])).toEqual(["(no input)"]);
+  });
+
+  it("lists canonical fields always (minus input and image), then extras sorted", () => {
+    expect(cardFields({ input: "5A", zeta: "1", alts: [], hit_stop: "2", recovery: "8" })).toEqual([
+      "first_active", "active", "recovery", "frame_adv", "proration", "guard", "invuln", "alts", "hit_stop", "zeta",
+    ]);
+  });
+
+  it("treats absent, null, empty string and empty list as empty", () => {
+    expect([undefined, null, "", []].every(isEmptyValue)).toBe(true);
+    expect(["0", "-", 0, ["x"]].some(isEmptyValue)).toBe(false);
+  });
+
+  it("shows values as text", () => {
+    expect(displayValue("75% (O)")).toBe("75% (O)");
+    expect(displayValue(12)).toBe("12");
+    expect(displayValue(["5[B]B", "5BB"])).toBe("5[B]B, 5BB");
+    expect(displayValue({ a: 1 })).toBe('{"a":1}');
+  });
+
+  it("only uses http(s) image URLs", () => {
+    expect(imageUrl({ image: " https://example.com/a.png " })).toBe("https://example.com/a.png");
+    expect(imageUrl({ image: "javascript:alert(1)" })).toBeNull();
+    expect(imageUrl({ image: "" })).toBeNull();
+    expect(imageUrl({})).toBeNull();
+  });
+
+  it("searches input and alts, ignoring case and spaces", () => {
+    const move = { input: "5[B]~B", alts: ["5[B]B"] };
+    expect(moveMatches(move, "")).toBe(true);
+    expect(moveMatches(move, "5[b]")).toBe(true);
+    expect(moveMatches(move, " 5[B] B ")).toBe(true);
+    expect(moveMatches(move, "~b")).toBe(true);
+    expect(moveMatches(move, "236")).toBe(false);
+    expect(moveMatches({ input: "j.236C" }, "J.236c")).toBe(true);
+  });
+});
+
+describe("URL state", () => {
+  it("round-trips through the query string", () => {
+    const state = { char: "akiha", moon: "crescent", q: "5 A" };
+    expect(viewStateSearch(state)).toBe("?char=akiha&moon=crescent&q=5+A");
+    expect(parseViewState(viewStateSearch(state))).toEqual(state);
+    expect(viewStateSearch({ char: null, moon: null, q: "" })).toBe("");
+    expect(parseViewState("")).toEqual({ char: null, moon: null, q: "" });
+  });
+
+  it("encodes characters that need it", () => {
+    expect(parseViewState(viewStateSearch({ char: "Hisui_%26_Kohaku", moon: null, q: "&" }))).toEqual({
+      char: "Hisui_%26_Kohaku",
+      moon: null,
+      q: "&",
+    });
+  });
+
+  const characters = groupCharacters([
+    item("Akiha_Tohno", "Crescent_Moon"),
+    item("Akiha_Tohno", "Full_Moon"),
+    item("Len", "Half_Moon"),
+  ]);
+
+  it("resolves slugs, full names and any case", () => {
+    const pick = (char: string | null, moon: string | null) => {
+      const sel = resolveSelection(characters, { char, moon, q: "" })!;
+      return `${sel.character.name}/${sel.item.moon}`;
+    };
+    expect(pick("akiha", "full")).toBe("Akiha_Tohno/Full_Moon");
+    expect(pick("Akiha_Tohno", "Full_Moon")).toBe("Akiha_Tohno/Full_Moon");
+    expect(pick("LEN", "HALF")).toBe("Len/Half_Moon");
+  });
+
+  it("accepts every alias, the stored and decoded full name, and the display name", () => {
+    const all = groupCharacters(
+      [...new Set(CHAR_MAPPINGS.map(([, wiki]) => wiki))].map((name) => item(name, "Full_Moon")),
+    );
+    const pick = (char: string) => resolveSelection(all, { char, moon: null, q: "" })!.character.name;
+    // Every alias, not just the first (arcueid, nrvnqsr, tony, ...), and the space-padded one.
+    for (const [alias, wiki] of CHAR_MAPPINGS) {
+      expect(pick(alias)).toBe(wiki);
+      expect(pick(alias.toUpperCase())).toBe(wiki);
+    }
+    expect(pick("red arc")).toBe("Red_Arcueid");
+    // ?char=Hisui_%26_Kohaku reaches the page as "Hisui_&_Kohaku" (URLSearchParams decodes %26).
+    expect(parseViewState("?char=Hisui_%26_Kohaku").char).toBe("Hisui_&_Kohaku");
+    expect(pick(parseViewState("?char=Hisui_%26_Kohaku").char!)).toBe("Hisui_%26_Kohaku");
+    expect(pick("Hisui_%26_Kohaku")).toBe("Hisui_%26_Kohaku");
+    expect(pick(parseViewState("?char=Neco_%2526_Mech").char!)).toBe("Neco_%26_Mech");
+    expect(pick("Hisui & Kohaku")).toBe("Hisui_%26_Kohaku");
+    expect(pick("Archetype:_Earth")).toBe("Archetype:_Earth");
+  });
+
+  it("never lets one character's lookup keys collide with another's", () => {
+    const all = groupCharacters([...new Set(CHAR_MAPPINGS.map(([, wiki]) => wiki))].map((name) => item(name, "Full_Moon")));
+    const owner = new Map<string, string>();
+    for (const character of all) {
+      for (const key of characterKeys(character)) {
+        expect(owner.get(key) ?? character.name, `key "${key}"`).toBe(character.name);
+        owner.set(key, character.name);
+      }
+    }
+  });
+
+  it("still writes the canonical short name: the slug is the first alias", () => {
+    const all = groupCharacters([item("Arcueid_Brunestud", "Full_Moon"), item("Nero_Chaos", "Full_Moon")]);
+    expect(resolveSelection(all, { char: "arcueid", moon: null, q: "" })!.character.slug).toBe("arc");
+    expect(resolveSelection(all, { char: "nrvnqsr", moon: null, q: "" })!.character.slug).toBe("nero");
+  });
+
+  it("falls back to the first character and that character's first moon", () => {
+    expect(resolveSelection(characters, { char: "nobody", moon: "full", q: "" })!.item.moon).toBe("Full_Moon");
+    const sel = resolveSelection(characters, { char: "len", moon: "crescent", q: "" })!;
+    expect(`${sel.character.name}/${sel.item.moon}`).toBe("Len/Half_Moon");
+    expect(resolveSelection(characters, { char: null, moon: null, q: "" })!.character.name).toBe("Akiha_Tohno");
+    expect(resolveSelection([], { char: null, moon: null, q: "" })).toBeNull();
+  });
+});
