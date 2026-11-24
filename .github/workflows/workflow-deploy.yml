@@ -154,6 +154,8 @@ jobs:
           echo "bucket_name=$BUCKET" >> $GITHUB_OUTPUT
           echo "distribution_id=$DISTRIBUTION_ID" >> $GITHUB_OUTPUT
           echo "[debug] bucket_name=$BUCKET distribution_id=$DISTRIBUTION_ID"
+          # Point SITE_DOMAIN_NAME's DNS record (CNAME) at this
+          echo "[debug] cloudfront_domain=$(tofu -chdir=./terraform/site output -raw url)"
 
       # The page needs the API URL at build time, which only exists after the apply.
       - uses: actions/setup-node@v4
