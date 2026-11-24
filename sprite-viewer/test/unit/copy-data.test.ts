@@ -1,0 +1,82 @@
+// The one-time data copy (scripts/copy-data.ts, dispatch 2026-11-24 §C) and the built page's
+// data URL (src/data/httpSource.ts siteDataUrl, §B2). A made-up data folder in the OS temp dir;
+// no game data.
+import * as fs from 'node:fs';
+import * as os from 'node:os';
+import * as path from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import { copyData } from '../../scripts/copy-data';
+import { siteDataUrl } from '../../src/data/httpSource';
+
+const made: string[] = [];
+function tmp(): string {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'copy-data-'));
+  made.push(d);
+  return d;
+}
+afterEach(() => {
+  for (const d of made.splice(0)) fs.rmSync(d, { recursive: true, force: true });
+});
+
+/** A data folder: what the viewer reads, what it doesn't, a subfolder and a stray index.json. */
+function dataFolder(): string {
+  const d = tmp();
+  const files: Record<string, string> = {
+    'akiha.HA6': 'ha6',
+    'akiha.cg': 'cg',
+    'akiha.pal': 'pal',
+    'akiha_0.txt': 'manifest',
+    'ARC.PAL': 'upper-case extension',
+    'AKIHA.wmt': 'not read',
+    'akiha.lst': 'not read',
+    'index.json': '["stale"]',
+    'bad name.cg': 'fails the name rule',
+  };
+  for (const [n, body] of Object.entries(files)) fs.writeFileSync(path.join(d, n), body);
+  fs.mkdirSync(path.join(d, 'old'));
+  fs.writeFileSync(path.join(d, 'old', 'akiha.HA6'), 'nested');
+  return d;
+}
+
+describe('copyData', () => {
+  it('copies the top-level .txt, .HA6, .cg and .pal files and writes their index.json', async () => {
+    const src = dataFolder();
+    const out = path.join(tmp(), 'upload');
+    const before = fs.readdirSync(src).sort();
+    const { names, bytes } = await copyData(src, out);
+
+    const want = ['ARC.PAL', 'akiha.HA6', 'akiha.cg', 'akiha.pal', 'akiha_0.txt'];
+    expect(names).toEqual(want);
+    expect(JSON.parse(fs.readFileSync(path.join(out, 'index.json'), 'utf8'))).toEqual(want);
+    expect(fs.readdirSync(out).sort()).toEqual([...want, 'index.json'].sort());
+    expect(fs.readFileSync(path.join(out, 'akiha.HA6'), 'utf8')).toBe('ha6');
+    const total = fs.readdirSync(out).reduce((n, f) => n + fs.statSync(path.join(out, f)).size, 0);
+    expect(bytes).toBe(total);
+    // the data folder is only read
+    expect(fs.readdirSync(src).sort()).toEqual(before);
+  });
+
+  it('refuses an output folder that is not empty', async () => {
+    const out = tmp();
+    fs.writeFileSync(path.join(out, 'x'), 'x');
+    await expect(copyData(dataFolder(), out)).rejects.toThrow(/not empty/);
+  });
+
+  it('refuses an output folder inside the data folder', async () => {
+    const src = dataFolder();
+    await expect(copyData(src, path.join(src, 'upload'))).rejects.toThrow(/outside the data folder/);
+    expect(fs.existsSync(path.join(src, 'upload'))).toBe(false);
+  });
+});
+
+describe('siteDataUrl', () => {
+  it('is data under the page base by default', () => {
+    expect(siteDataUrl({ BASE_URL: '/sprite-viewer/' })).toBe('/sprite-viewer/data');
+    expect(siteDataUrl({ BASE_URL: '/' })).toBe('/data');
+  });
+
+  it('is VITE_DATA_URL when that is set', () => {
+    expect(siteDataUrl({ BASE_URL: '/sprite-viewer/', VITE_DATA_URL: 'https://cdn.example/d' })).toBe('https://cdn.example/d');
+    expect(siteDataUrl({ BASE_URL: '/sprite-viewer/', VITE_DATA_URL: '  ' })).toBe('/sprite-viewer/data');
+  });
+});
