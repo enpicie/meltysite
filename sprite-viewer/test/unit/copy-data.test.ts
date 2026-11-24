@@ -68,7 +68,8 @@ describe('copyData', () => {
   it('runs under plain node (npm run data:copy): with no folder it prints the usage and exits 1', () => {
     const script = path.resolve(import.meta.dirname, '../../scripts/copy-data.ts');
     const r = spawnSync(process.execPath, [script], { encoding: 'utf8' });
-    expect(r.stderr).toMatch(/^Usage: npm run data:copy/);
+    // Not anchored: older Node 22 prints a type-stripping ExperimentalWarning to stderr first.
+    expect(r.stderr).toMatch(/Usage: npm run data:copy/);
     expect(r.status).toBe(1);
   });
 
