@@ -23,6 +23,7 @@ jobs:
       lambda_architecture: ${{ steps.vars.outputs.lambda_architecture }}
       frame_data_table_name: ${{ steps.vars.outputs.frame_data_table_name }}
       allowed_origins: ${{ steps.vars.outputs.allowed_origins }}
+      site_domain_name: ${{ steps.vars.outputs.site_domain_name }}
     steps:
       - uses: actions/checkout@v4
       - name: Load deployment config
@@ -38,6 +39,7 @@ jobs:
           echo "lambda_architecture=$LAMBDA_ARCHITECTURE" >> $GITHUB_OUTPUT
           echo "frame_data_table_name=$FRAME_DATA_TABLE_NAME" >> $GITHUB_OUTPUT
           echo "allowed_origins=$ALLOWED_ORIGINS" >> $GITHUB_OUTPUT
+          echo "site_domain_name=$SITE_DOMAIN_NAME" >> $GITHUB_OUTPUT
 
   test:
     needs: config
@@ -65,6 +67,8 @@ jobs:
       table_name: ${{ needs.config.outputs.frame_data_table_name }}
       allowed_origins: ${{ needs.config.outputs.allowed_origins }}
       app_version: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || '' }}
+      site_domain_name: ${{ needs.config.outputs.site_domain_name }}
     secrets:
       AWS_ROLE_ARN_S3: ${{ secrets.AWS_ROLE_ARN_S3 }}
       AWS_ROLE_ARN_LAMBDA_APIGW_DDB_SQS: ${{ secrets.AWS_ROLE_ARN_LAMBDA_APIGW_DDB_SQS }}
+      AWS_ROLE_ARN_S3_CLOUDFRONT: ${{ secrets.AWS_ROLE_ARN_S3_CLOUDFRONT }}

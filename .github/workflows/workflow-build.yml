@@ -1,4 +1,4 @@
-name: 'Build Frame Data API'
+name: 'Build Frame Data API and Sprite Viewer'
 
 on:
   workflow_call:
@@ -35,4 +35,34 @@ jobs:
         with:
           name: frame-data-api-dist
           path: frame-data/api/dist/
+          retention-days: 1
+
+  # The frame data page is built in the deploy instead: it needs the API URL, which only
+  # exists after the API's apply. The sprite viewer needs nothing from the deploy.
+  build-sprite-viewer:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ./sprite-viewer
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ inputs.node_version }}
+          cache: 'npm'
+          cache-dependency-path: sprite-viewer/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      # base /sprite-viewer/; reads its data from /sprite-viewer/data (VITE_DATA_URL unset)
+      - name: Build page
+        run: npm run build
+
+      - name: Upload page artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: sprite-viewer-dist
+          path: sprite-viewer/dist/
           retention-days: 1

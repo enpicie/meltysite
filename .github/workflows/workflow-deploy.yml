@@ -1,4 +1,4 @@
-name: 'Deploy Frame Data API via Terraform'
+name: 'Deploy Frame Data API and Site via Terraform'
 
 on:
   workflow_call:
@@ -43,10 +43,16 @@ on:
         description: Version of the application
         required: false
         type: string
+      site_domain_name:
+        description: The site's domain (SITE_DOMAIN_NAME in .github/deployment.env)
+        required: true
+        type: string
     secrets:
       AWS_ROLE_ARN_S3:
         required: true
       AWS_ROLE_ARN_LAMBDA_APIGW_DDB_SQS:
+        required: true
+      AWS_ROLE_ARN_S3_CLOUDFRONT:
         required: true
 
 jobs:
@@ -55,6 +61,16 @@ jobs:
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
+
+      # Checked first, so an empty domain stops the release before anything is deployed.
+      - name: Check the site domain is set
+        env:
+          SITE_DOMAIN_NAME: ${{ inputs.site_domain_name }}
+        run: |
+          if [ -z "$SITE_DOMAIN_NAME" ]; then
+            echo "::error file=.github/deployment.env::SITE_DOMAIN_NAME is empty. Set it to the site's domain (e.g. melty.example.com) in .github/deployment.env before deploying."
+            exit 1
+          fi
 
       # Downloaded outside the workspace on purpose: the upload action runs its own
       # actions/checkout, which cleans untracked files from the workspace.
@@ -115,9 +131,31 @@ jobs:
           echo "GET ${{ steps.get-api-url.outputs.api_url }} -> $STATUS"
           test "$STATUS" = "200"
 
+      # Before the frame data page is built: this action runs its own actions/checkout,
+      # which would clean an earlier build out of the workspace.
+      - name: Deploy Site Infrastructure via Terraform
+        uses: enpicie/gh-action-workflow-terraform-run@v1.0.0
+        with:
+          aws_role_arn: ${{ secrets.AWS_ROLE_ARN_S3_CLOUDFRONT }}
+          state_key: projects/${{ inputs.app_name }}/${{ inputs.deployment_env }}/site.tfstate
+          aws_region: us-east-2 # Terraform state backend region — fixed independently of the deploy region
+          tf_directory: ./terraform/site
+          tf_vars: |
+            TF_VAR_app_name=${{ inputs.app_name }}-site
+            TF_VAR_deployment_env=${{ inputs.deployment_env }}
+            TF_VAR_aws_region=${{ inputs.aws_region }}
+            TF_VAR_domain_name=${{ inputs.site_domain_name }}
+
+      - name: Get site bucket and distribution
+        id: get-site
+        run: |
+          BUCKET=$(tofu -chdir=./terraform/site output -raw bucket_name)
+          DISTRIBUTION_ID=$(tofu -chdir=./terraform/site output -raw distribution_id)
+          echo "bucket_name=$BUCKET" >> $GITHUB_OUTPUT
+          echo "distribution_id=$DISTRIBUTION_ID" >> $GITHUB_OUTPUT
+          echo "[debug] bucket_name=$BUCKET distribution_id=$DISTRIBUTION_ID"
+
       # The page needs the API URL at build time, which only exists after the apply.
-      # Hosting the page belongs to the site (not set up yet), so the build is kept as
-      # an artifact for now.
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ inputs.node_version }}
@@ -132,9 +170,34 @@ jobs:
         env:
           VITE_API_URL: ${{ steps.get-api-url.outputs.api_url }}
 
-      - name: Upload page artifact
-        uses: actions/upload-artifact@v4
+      - name: Download sprite viewer page artifact
+        uses: actions/download-artifact@v4
         with:
-          name: frame-data-web-dist
-          path: frame-data/web/dist/
-          retention-days: 7
+          name: sprite-viewer-dist
+          path: ${{ runner.temp }}/sprite-viewer-dist
+
+      - name: Configure AWS credentials for the site
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN_S3_CLOUDFRONT }}
+          aws-region: ${{ inputs.aws_region }}
+
+      # Each page goes to its own folder. No sync touches the bucket root, and the sprite
+      # viewer's --delete excludes data/: the game data at /sprite-viewer/data/ is uploaded
+      # once by hand (sprite-viewer/README.md) and must never be deleted or overwritten.
+      # Each index.html is also stored under the folder's own key (frame-data/,
+      # sprite-viewer/), so /frame-data/ and /sprite-viewer/ serve the page: the module's
+      # default_root_object only covers /. After the syncs, so a --delete can't remove it.
+      - name: Upload pages to S3
+        env:
+          BUCKET: ${{ steps.get-site.outputs.bucket_name }}
+          SPRITE_VIEWER_DIST: ${{ runner.temp }}/sprite-viewer-dist
+        run: |
+          aws s3 sync frame-data/web/dist/ "s3://$BUCKET/frame-data/" --delete
+          aws s3 sync "$SPRITE_VIEWER_DIST/" "s3://$BUCKET/sprite-viewer/" --delete --exclude "data/*"
+          aws s3api put-object --bucket "$BUCKET" --key frame-data/             --body frame-data/web/dist/index.html --content-type "text/html; charset=utf-8"
+          aws s3api put-object --bucket "$BUCKET" --key sprite-viewer/             --body "$SPRITE_VIEWER_DIST/index.html" --content-type "text/html; charset=utf-8"
+
+      - name: Invalidate CloudFront cache
+        run: |
+          aws cloudfront create-invalidation             --distribution-id "${{ steps.get-site.outputs.distribution_id }}"             --paths "/*"
