@@ -4,6 +4,7 @@
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
+import { spawnSync } from 'node:child_process';
 import { afterEach, describe, expect, it } from 'vitest';
 import { copyData } from '../../scripts/copy-data';
 import { siteDataUrl } from '../../src/data/httpSource';
@@ -18,7 +19,10 @@ afterEach(() => {
   for (const d of made.splice(0)) fs.rmSync(d, { recursive: true, force: true });
 });
 
-/** A data folder: what the viewer reads, what it doesn't, a subfolder and a stray index.json. */
+/**
+ * A data folder: what the viewer reads, what it doesn't (non-manifest .txt included), a
+ * subfolder and a stray index.json.
+ */
 function dataFolder(): string {
   const d = tmp();
   const files: Record<string, string> = {
@@ -26,6 +30,10 @@ function dataFolder(): string {
     'akiha.cg': 'cg',
     'akiha.pal': 'pal',
     'akiha_0.txt': 'manifest',
+    'ARC_1.TXT': 'manifest, upper-case extension',
+    'akiha_SeList.txt': 'a .txt that is not a manifest',
+    'akiha_0_c.txt': 'a .txt that is not a manifest',
+    '_type.txt': 'a .txt that is not a manifest',
     'ARC.PAL': 'upper-case extension',
     'AKIHA.wmt': 'not read',
     'akiha.lst': 'not read',
@@ -39,14 +47,15 @@ function dataFolder(): string {
 }
 
 describe('copyData', () => {
-  it('copies the top-level .txt, .HA6, .cg and .pal files and writes their index.json', async () => {
+  it('copies the top-level manifests, .HA6, .cg and .pal files and writes their index.json', async () => {
     const src = dataFolder();
     const out = path.join(tmp(), 'upload');
     const before = fs.readdirSync(src).sort();
     const { names, bytes } = await copyData(src, out);
 
-    const want = ['ARC.PAL', 'akiha.HA6', 'akiha.cg', 'akiha.pal', 'akiha_0.txt'];
+    const want = ['ARC.PAL', 'ARC_1.TXT', 'akiha.HA6', 'akiha.cg', 'akiha.pal', 'akiha_0.txt'];
     expect(names).toEqual(want);
+    for (const n of ['akiha_SeList.txt', 'akiha_0_c.txt', '_type.txt']) expect(names, n).not.toContain(n);
     expect(JSON.parse(fs.readFileSync(path.join(out, 'index.json'), 'utf8'))).toEqual(want);
     expect(fs.readdirSync(out).sort()).toEqual([...want, 'index.json'].sort());
     expect(fs.readFileSync(path.join(out, 'akiha.HA6'), 'utf8')).toBe('ha6');
@@ -54,6 +63,13 @@ describe('copyData', () => {
     expect(bytes).toBe(total);
     // the data folder is only read
     expect(fs.readdirSync(src).sort()).toEqual(before);
+  });
+
+  it('runs under plain node (npm run data:copy): with no folder it prints the usage and exits 1', () => {
+    const script = path.resolve(import.meta.dirname, '../../scripts/copy-data.ts');
+    const r = spawnSync(process.execPath, [script], { encoding: 'utf8' });
+    expect(r.stderr).toMatch(/^Usage: npm run data:copy/);
+    expect(r.status).toBe(1);
   });
 
   it('refuses an output folder that is not empty', async () => {
