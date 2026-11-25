@@ -1,0 +1,22 @@
+{
+  "name": "framedisplay-poc",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "preview": "vite preview",
+    "test": "vitest run test/unit",
+    "test:data": "vitest run test/data",
+    "editor": "vite --config editor/vite.config.ts",
+    "names:check": "vitest run test/unit/names-files.test.ts",
+    "data:copy": "node scripts/copy-data.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.6",
+    "typescript": "^7.0.2",
+    "vite": "^8.3.6",
+    "vitest": "^5.1.0"
+  }
+}
