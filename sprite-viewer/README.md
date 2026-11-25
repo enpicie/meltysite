@@ -107,7 +107,7 @@ If `MBAACC_DATA` isn't set, the page says "No game data loaded" and tells you to
 | Home / End | first / last frame (pauses) |
 | ↑ / ↓ | previous / next pattern in the (filtered) list |
 | Space | play / pause (anywhere except while typing in a text field) |
-| Tab / Shift+Tab | next / previous colour palette, wrapping (not while typing in a text field) |
+| Shift+→ / Shift+← | next / previous colour palette, wrapping (not while typing in a text field) |
 | + / - | zoom in / out (also `=` and the numpad + / −; not while typing in a text field) |
 | 1 / 2 / 3 | Crescent / Full / Half |
 | B | all boxes on / off |
@@ -115,9 +115,12 @@ If `MBAACC_DATA` isn't set, the page says "No game data loaded" and tells you to
 | / | jump to the pattern search |
 | Esc | leave the search box (or any control) |
 
-Space, Tab / Shift+Tab and + / - work with a button or the slider focused. None of the shortcuts
-fire while you're typing in the search box or the character field (Tab moves focus as usual
-there); press `Esc` to get them back (in the character field, the first `Esc` closes its list
+Tab and Shift+Tab are the browser's everywhere on the page: they move focus, through the
+site's sidebar, the character field and every control. Shift+← / Shift+→ and + / - also work
+with a button, the checkbox or the slider focused (on the slider, Shift+arrow changes the
+palette, not the frame). Space plays and pauses unless a button or the checkbox is focused: there
+Space, like Enter, presses that control. None of the shortcuts fire while you're typing in the
+search box or the character field, where Shift+← / Shift+→ select text; press `Esc` to get them back (in the character field, the first `Esc` closes its list
 and the next leaves it). After you pick a character the field lets go of the keyboard.
 
 ## Display names (the editor)
@@ -193,8 +196,8 @@ root). This page is the `sprite-viewer/` folder in it, next to `frame-data/`:
   `SiteNav` every other page renders, from `site-shared/`; it is React, so `src/site.ts`
   mounts it with React and nothing else on the page uses React. The colours that mean something
   (box categories, origin, ground, the legend) are the viewer's own, and exports are unchanged.
-  In the sidebar and on its skip link, the keys are the browser's (Tab moves focus); everywhere
-  else on the page the shortcuts below apply as before.
+  In the sidebar and on its skip link, the keys are the browser's; everywhere else on the page
+  the shortcuts below apply.
 - `npm run build` at the repo root puts this page at `dist/sprite-viewer/`, and
   `npm run preview` there serves it with `/sprite-viewer/data/` read from `MBAACC_DATA` in place
   (never copied), so the built page runs locally against the real data.

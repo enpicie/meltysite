@@ -15,7 +15,7 @@ const scope = self as unknown as WorkerScope;
 
 let cg: CgFile | null = null;
 let palettes: Uint32Array[] = [];
-/** The slots Tab cycles through (dispatch 2026-11-22). */
+/** The slots the palette keys cycle through (dispatch 2026-11-22; Shift+Right / Shift+Left since 2026-11-24). */
 let cycle: number[] = [];
 /** The open character has no .cg (graphics 'none'): decode answers empty 'no-cg'. */
 let noCg = false;

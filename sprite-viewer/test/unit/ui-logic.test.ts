@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
 import { allShown, toggleAll, toggleBoxes } from '../../src/view/controls';
 import { countText, matches } from '../../src/view/patternList';
 import { queryAfter } from '../../src/view/patternList';
-import { actionFor, isSiteChrome, isTextField, KEYMAP } from '../../src/view/transport';
+import { actionFor, isPressable, isSiteChrome, isTextField, KEYMAP } from '../../src/view/transport';
 
 describe('pattern search: id prefix or case-insensitive name substring', () => {
   const p = { id: 122, name: 'EX髪呼び出し' };
@@ -76,16 +76,26 @@ describe('keyboard map (D22)', () => {
   });
 });
 
-describe('Space plays and pauses everywhere except in a text field (2026-11-21)', () => {
-  // Oracle corrected, not weakened: phase 2 let a focused button keep Space; the dispatch
-  // redefines that (transport.ts:60-69 swallowed it), so a focused button now plays/pauses.
-  it('on the body, a focused button, a select and a range slider', () => {
+describe('Space plays and pauses, except in a text field and on a control it presses (2026-11-21, 2026-11-24)', () => {
+  // Oracle corrected twice, never weakened. 2026-11-21 made a focused button play/pause on Space.
+  // 2026-11-24 (dispatch, palette keys, requirement 5): Tab now reaches buttons and the checkbox,
+  // so Space presses them and does not also play or pause.
+  it('on the body, a select, the pattern list and a range slider', () => {
     expect(actionFor({ key: ' ' }, { tagName: 'BODY' })).toBe('playPause');
-    expect(actionFor({ key: ' ' }, { tagName: 'BUTTON' })).toBe('playPause');
     expect(actionFor({ key: ' ' }, { tagName: 'SELECT' })).toBe('playPause');
     expect(actionFor({ key: ' ' }, { tagName: 'INPUT', type: 'range' })).toBe('playPause');
-    expect(actionFor({ key: ' ' }, { tagName: 'INPUT', type: 'checkbox' })).toBe('playPause');
+    expect(actionFor({ key: ' ' }, { tagName: 'OL' })).toBe('playPause');
     expect(actionFor({ key: ' ' }, null)).toBe('playPause');
+  });
+
+  it('not on a focused button, checkbox or radio: Space presses that control instead', () => {
+    for (const t of [{ tagName: 'BUTTON' }, { tagName: 'button' }, { tagName: 'INPUT', type: 'checkbox' }, { tagName: 'INPUT', type: 'radio' }]) {
+      expect(actionFor({ key: ' ' }, t), JSON.stringify(t)).toBeNull();
+      expect(isPressable(t), JSON.stringify(t)).toBe(true);
+    }
+    for (const t of [null, { tagName: 'BODY' }, { tagName: 'INPUT', type: 'range' }, { tagName: 'INPUT', type: 'text' }]) {
+      expect(isPressable(t), JSON.stringify(t)).toBe(false);
+    }
   });
 
   it('not while typing: text-like inputs, textarea, contenteditable', () => {
@@ -202,36 +212,63 @@ describe('overlay toggles header (2026-11-21 follow-up)', () => {
   });
 });
 
-describe('Tab / Shift+Tab step the palette, under the same rule as Space (2026-11-22)', () => {
-  it('Tab is the next palette and Shift+Tab the previous one', () => {
-    expect(KEYMAP.Tab).toBe('nextPalette');
-    expect(actionFor({ key: 'Tab' }, { tagName: 'BODY' })).toBe('nextPalette');
-    expect(actionFor({ key: 'Tab', shiftKey: true }, { tagName: 'BODY' })).toBe('prevPalette');
-  });
+describe("palette keys: Shift+Right / Shift+Left; Tab is the browser's (2026-11-24)", () => {
+  // Oracle corrected: Noah moved palettes off Tab (dispatch 2026-11-24-palette-keys.md). These
+  // replace the 2026-11-22 tests that had Tab / Shift+Tab step the palette.
+  const notText = [null, { tagName: 'BODY' }, { tagName: 'BUTTON' }, { tagName: 'SELECT' }, { tagName: 'OL' }, { tagName: 'INPUT', type: 'range' }, { tagName: 'INPUT', type: 'checkbox' }];
+  const text = [{ tagName: 'INPUT', type: 'search' }, { tagName: 'INPUT', type: 'text' }, { tagName: 'INPUT' }, { tagName: 'TEXTAREA' }, { tagName: 'DIV', isContentEditable: true }];
 
-  it('on the body, a focused button, a select and a range slider', () => {
-    for (const t of [null, { tagName: 'BODY' }, { tagName: 'BUTTON' }, { tagName: 'SELECT' }, { tagName: 'INPUT', type: 'range' }]) {
-      expect(actionFor({ key: 'Tab' }, t), JSON.stringify(t)).toBe('nextPalette');
-      expect(actionFor({ key: 'Tab', shiftKey: true }, t), JSON.stringify(t)).toBe('prevPalette');
-    }
-  });
-
-  it('not while typing (the pattern search included): Tab keeps moving focus there', () => {
-    for (const t of [{ tagName: 'INPUT', type: 'search' }, { tagName: 'INPUT', type: 'text' }, { tagName: 'INPUT' }, { tagName: 'TEXTAREA' }, { tagName: 'DIV', isContentEditable: true }]) {
+  it('Tab and Shift+Tab map to no action anywhere', () => {
+    expect(KEYMAP.Tab).toBeUndefined();
+    expect(Object.values(KEYMAP)).not.toContain('nextPalette');
+    expect(Object.values(KEYMAP)).not.toContain('prevPalette');
+    for (const t of [...notText, ...text]) {
       expect(actionFor({ key: 'Tab' }, t), JSON.stringify(t)).toBeNull();
       expect(actionFor({ key: 'Tab', shiftKey: true }, t), JSON.stringify(t)).toBeNull();
     }
   });
 
-  it('Ctrl/Alt/Meta+Tab are left to the browser', () => {
-    expect(actionFor({ key: 'Tab', ctrlKey: true }, { tagName: 'BODY' })).toBeNull();
-    expect(actionFor({ key: 'Tab', altKey: true }, { tagName: 'BODY' })).toBeNull();
-    expect(actionFor({ key: 'Tab', metaKey: true, shiftKey: true }, { tagName: 'BODY' })).toBeNull();
+  it('Shift+Right is the next palette and Shift+Left the previous, outside a text field', () => {
+    for (const t of notText) {
+      expect(actionFor({ key: 'ArrowRight', shiftKey: true }, t), JSON.stringify(t)).toBe('nextPalette');
+      expect(actionFor({ key: 'ArrowLeft', shiftKey: true }, t), JSON.stringify(t)).toBe('prevPalette');
+    }
+  });
+
+  it('in a text field (the character field, the pattern search) they map to nothing: they select text', () => {
+    for (const t of text) {
+      expect(actionFor({ key: 'ArrowRight', shiftKey: true }, t), JSON.stringify(t)).toBeNull();
+      expect(actionFor({ key: 'ArrowLeft', shiftKey: true }, t), JSON.stringify(t)).toBeNull();
+    }
+  });
+
+  it('plain arrows still step frames, as before; not in an input (the slider moves itself)', () => {
+    for (const t of [null, { tagName: 'BODY' }, { tagName: 'BUTTON' }, { tagName: 'OL' }]) {
+      expect(actionFor({ key: 'ArrowRight' }, t), JSON.stringify(t)).toBe('nextFrame');
+      expect(actionFor({ key: 'ArrowLeft' }, t), JSON.stringify(t)).toBe('prevFrame');
+    }
+    for (const t of [{ tagName: 'INPUT', type: 'range' }, { tagName: 'INPUT', type: 'checkbox' }, ...text]) {
+      expect(actionFor({ key: 'ArrowRight' }, t), JSON.stringify(t)).toBeNull();
+      expect(actionFor({ key: 'ArrowLeft' }, t), JSON.stringify(t)).toBeNull();
+    }
+  });
+
+  it('Ctrl/Alt/Meta with the arrows are left to the browser', () => {
+    expect(actionFor({ key: 'ArrowRight', shiftKey: true, ctrlKey: true }, { tagName: 'BODY' })).toBeNull();
+    expect(actionFor({ key: 'ArrowLeft', shiftKey: true, altKey: true }, { tagName: 'BODY' })).toBeNull();
+    expect(actionFor({ key: 'ArrowRight', metaKey: true }, { tagName: 'BODY' })).toBeNull();
   });
 
   it('Shift leaves the other keys as they were', () => {
     expect(actionFor({ key: ' ', shiftKey: true }, { tagName: 'BODY' })).toBe('playPause');
-    expect(actionFor({ key: 'ArrowRight', shiftKey: true }, { tagName: 'BODY' })).toBe('nextFrame');
+    expect(actionFor({ key: 'ArrowUp', shiftKey: true }, { tagName: 'BODY' })).toBe('prevPattern');
+    expect(actionFor({ key: 'ArrowDown', shiftKey: true }, { tagName: 'BODY' })).toBe('nextPattern');
+  });
+
+  it("the palette indicator's tooltip names the new keys", () => {
+    const html = fs.readFileSync(new URL('../../index.html', import.meta.url), 'utf8');
+    expect(html).toContain('title="Colour palette: Shift+Right next, Shift+Left previous"');
+    expect(html).not.toMatch(/Tab next|Shift\+Tab previous/);
   });
 
   it('the palette indicator sits in the top bar, right after the moon buttons', () => {

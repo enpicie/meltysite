@@ -4,7 +4,8 @@
 // 18–23, 27, 44, 45, 47, 49, 50, 52). 2026-11-21 (docs/design/2026-11-21-viewer-fixes-and-
 // editor.md): the stage fits the whole move, overlay toggles, Space everywhere but text fields,
 // no zoom/speed/loop controls, and display names from names/*.json. 2026-11-22 (dispatch, Tab
-// cycles palettes): Tab / Shift+Tab step through the character's palettes. 2026-11-22 (dispatch,
+// cycles palettes): a key steps through the character's palettes (Shift+Right / Shift+Left since
+// 2026-11-24; it was Tab / Shift+Tab). 2026-11-22 (dispatch,
 // zoom, export, no data folder): zoom (−, +, Reset and the keys), Export PNG of the current frame,
 // and the 📁 Data folder picker removed: data comes from the dev server only. 2026-11-23 (dispatch,
 // default view): one default scale for every move, ground line low in the stage, in place of the fit.
@@ -353,7 +354,8 @@ function setFrame(i: number): void {
 }
 
 /**
- * Tab / Shift+Tab (dispatch 2026-11-22): the next or previous palette, wrapping. Frame and
+ * Shift+Right / Shift+Left (dispatch 2026-11-24, palette keys; Tab until then): the next or
+ * previous palette, wrapping. Frame and
  * playback stay as they are; the pattern's sprites are queued in the new palette, current frame
  * first. The scale doesn't depend on the sprites, so the stage only waits on the decode.
  */
@@ -696,10 +698,12 @@ function run(a: Action): void {
 }
 
 window.addEventListener('keydown', (e) => {
-  // In the site's sidebar or on the skip link the browser's own keys apply: Tab moves focus,
-  // Space and Enter press the link or the Menu button.
+  // In the site's sidebar or on the skip link the browser's own keys apply: Space and Enter
+  // press the link or the Menu button. Tab is never handled here, anywhere on the page.
   if (isSiteChrome(e.target as Element | null)) return;
-  // Space on a focused button, select or slider plays/pauses; preventDefault stops its native press.
+  // A mapped key does its one thing: preventDefault stops the focused element's own response
+  // (Space on the slider, Shift+arrow moving the slider). Space on a button or checkbox isn't
+  // mapped there (actionFor), so it presses that control instead.
   const a = actionFor(e, e.target as KeyTarget | null);
   if (!a) return;
   e.preventDefault();
