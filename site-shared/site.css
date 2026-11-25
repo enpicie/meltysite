@@ -53,6 +53,8 @@ h1, h2, h3 { font-family: var(--display); margin: 0; line-height: 1.15; text-wra
 p { margin: 0; }
 a { color: inherit; }
 button, input, select { font: inherit; color: inherit; }
+/* Every field's placeholder: --muted, 4.5:1 or more (the browser's own grey varied by field). */
+::placeholder { color: var(--muted); opacity: 1; }
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .muted { color: var(--muted); }
 .gutter {
@@ -85,12 +87,14 @@ button, input, select { font: inherit; color: inherit; }
   font-family: var(--display); font-weight: 700; letter-spacing: .1em;
   text-decoration: none; text-transform: uppercase; /* the name is stored in normal case (config.ts) */
 }
-/* The Menu button only shows on a phone, where the links fold away. */
-.menu {
-  display: none; cursor: pointer; background: none; border: 1px solid var(--edge); padding: 4px 14px;
-  min-height: var(--control-h); /* only shown on a phone: 44px to tap */
+/* The small text button: the sidebar's Menu and a modal's Close (site/src/Modal.tsx). One rule. */
+.menu, .modal-close {
+  cursor: pointer; background: none; border: 1px solid var(--edge); padding: 4px 12px;
   font-size: 12px; letter-spacing: .1em; text-transform: uppercase;
 }
+.menu:hover, .modal-close:hover { border-color: var(--accent); }
+/* The Menu button only shows on a phone, where the links fold away; there it is 44px to tap. */
+.menu { display: none; min-height: var(--control-h); }
 .sidelinks { display: grid; gap: 2px; }
 .navlink {
   display: block; padding: 7px 10px; text-decoration: none;
@@ -111,6 +115,7 @@ a.navlink:hover { color: var(--ink); }
     padding: 10px max(16px, env(safe-area-inset-right, 0px)) 10px max(16px, env(safe-area-inset-left, 0px));
   }
   .menu { display: block; }
+  .modal-close { min-height: var(--control-h); }
   /* 44px to tap, the text centred in it. */
   .navlink { display: flex; align-items: center; min-height: var(--control-h); padding-block: 4px; }
   .sidelinks { display: none; }

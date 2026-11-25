@@ -55,7 +55,6 @@
 }
 .moon input:focus-visible + .moon-face { outline: 2px solid var(--focus); outline-offset: 2px; position: relative; z-index: 1; }
 .search { flex: 1 1 220px; max-width: 360px; margin-left: auto; }
-.search input::placeholder { color: var(--muted); }
 
 .moves-pane { grid-area: moves; padding-block: 18px 40px; min-width: 0; outline: none; scroll-margin-top: var(--toolbar-h); }
 .moves-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; margin-bottom: 14px; }
