@@ -25,7 +25,8 @@
 a.big, button.big { cursor: pointer; }
 a.big:hover, button.big:hover { border-color: var(--accent); color: var(--accent); }
 .big.fill { background: var(--accent-fill); border-color: var(--accent-fill); color: var(--accent-ink); }
-a.big.fill:hover, button.big.fill:hover { color: var(--accent-ink); }
+/* The filled button had no hover: it deepens (and keeps its white text, 6:1 or more). */
+a.big.fill:hover, button.big.fill:hover { color: var(--accent-ink); background: var(--accent-fill-hover); border-color: var(--accent-fill-hover); }
 
 /* ---- the modal (Modal.tsx: the Download and Discord modals, native <dialog>), styled as the inner pages' panel ---- */
 .modal {
@@ -73,7 +74,9 @@ a.big.fill:hover, button.big.fill:hover { color: var(--accent-ink); }
   display: grid; gap: 2px; text-align: left; width: 100%; text-decoration: none;
   background: var(--stage); border: 1px solid var(--edge); padding: 12px 14px;
 }
-a.rowlink:hover { border-color: var(--accent); }
+/* A row that is a link lifts on hover; one with no URL yet (plain text) stays flat. */
+a.rowlink:hover { border-color: var(--accent); background: var(--hover); }
+a.rowlink:hover .ext::after { color: var(--ink); }
 .rowlink strong { font-family: var(--display); letter-spacing: .06em; }
 .rowlink .sub { color: var(--muted); font-size: 13px; }
 /* A Discord server's icon beside the row's text, round as Discord shows it. */
