@@ -26,6 +26,9 @@
       <button id="readout-toggle" type="button" title="Show / hide the readout (R)" aria-pressed="false">Readout</button>
     </header>
     <main id="app" class="readout-hidden">
+      <!-- At 720px wide and under, this line shows in place of the viewer (style.css, the end). -->
+      <!-- PLACEHOLDER: the narrow-screen notice wording; Noah will supply the real line -->
+      <p id="narrow-note" class="narrow-note">The sprite viewer needs a wider screen.</p>
       <aside id="patterns" aria-label="Patterns">
         <input id="search" type="search" placeholder="Search patterns  ( / )" autocomplete="off" spellcheck="false" />
         <ol id="plist" aria-label="Pattern list"></ol>
@@ -68,6 +71,6 @@
     <footer id="status" role="status"></footer>
       </div>
     </div>
-    <script type="module" src="/src/main.ts"></script>
+    <script type="module" src="/src/page.ts"></script>
   </body>
 </html>

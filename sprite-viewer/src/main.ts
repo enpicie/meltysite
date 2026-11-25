@@ -11,8 +11,9 @@
 // default view): one default scale for every move, ground line low in the stage, in place of the fit.
 // 2026-11-24 (dispatch, sprite viewer into the shell): the page is a page of the site, with the
 // shared sidebar (./site) and the site's tokens; the shortcuts leave the sidebar's own keys alone.
-import './site';
-import './style.css';
+// 2026-11-25 (dispatch, narrow-screen notice): ./page is the entry now (sidebar, CSS) and imports
+// this module only when the screen is wider than 720px; setLive turns the viewer off and on as
+// the screen crosses that width.
 import type { DataSource } from './data/DataSource';
 import { httpSource, siteDataUrl } from './data/httpSource';
 import { buildRoster, defaultMoon, findEntry, moonLabel, resolveFiles, type Roster, type RosterEntry } from './data/roster';
@@ -119,6 +120,8 @@ const inFlight = new Set<string>();
 const misses = new Map<string, { text: string; meta: SpriteMeta }>();
 
 let rafId = 0;
+/** False while the screen is 720px or under and the notice shows in place of the viewer (setLive). */
+let live = true;
 
 function currentPattern(): ListedPattern | null {
   return patterns[patternIndex] ?? null;
@@ -376,7 +379,8 @@ function stepFrame(d: number): void {
 
 function play(): void {
   const p = currentPattern();
-  if (!p || p.frames.length === 0 || clock.playing) return;
+  // Not while the notice shows: a moon switch that was playing resumes only on a wide screen.
+  if (!live || !p || p.frames.length === 0 || clock.playing) return;
   clock.start(performance.now());
   if (!rafId) rafId = requestAnimationFrame(tick);
   render();
@@ -697,7 +701,21 @@ function run(a: Action): void {
   }
 }
 
+/**
+ * Called by ./page as the screen crosses 720px. Off: playback stops, the shortcuts do nothing,
+ * and focus leaves a viewer control the notice has hidden, so a key can't press it. On again:
+ * everything is as it was left, paused.
+ */
+export function setLive(on: boolean): void {
+  live = on;
+  if (on) return;
+  pause();
+  const focused = document.activeElement;
+  if (focused instanceof HTMLElement && focused.closest('.view')) focused.blur();
+}
+
 window.addEventListener('keydown', (e) => {
+  if (!live) return;
   // In the site's sidebar or on the skip link the browser's own keys apply: Space and Enter
   // press the link or the Menu button. Tab is never handled here, anywhere on the page.
   if (isSiteChrome(e.target as Element | null)) return;

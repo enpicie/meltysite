@@ -47,17 +47,6 @@ body.site-page {
   height: 100dvh;
   min-height: 0;
 }
-/* Under 720px the sidebar is a bar on top (site.css): the viewer takes the rest of the screen. */
-@media (max-width: 720px) {
-  .site-page .shell {
-    height: 100vh;
-    height: 100dvh;
-    grid-template-rows: auto minmax(0, 1fr);
-  }
-  .site-page .view {
-    height: auto;
-  }
-}
 button,
 select,
 input {
@@ -460,4 +449,63 @@ select:disabled {
 }
 #status.error {
   color: #ff7b72;
+}
+
+/* narrow screens ----------------------------------------------------------
+   2026-11-25 (dispatch, narrow-screen notice): at 720px wide and under (the width where site.css
+   folds the sidebar into the top bar; src/view/narrow.ts asks the same query) the page shows
+   its heading and one line in place of the viewer, and src/page.ts doesn't start the viewer.
+   Pure CSS, so it is there from the first paint, with or without script. The look is the site's
+   inner pages' panel (site/src/views.css: .stage, .panel), made with the same tokens. */
+.narrow-note {
+  display: none;
+}
+@media (max-width: 720px) {
+  /* The page scrolls if the open menu is taller than the screen; never sideways. */
+  body.site-page {
+    overflow-y: auto;
+  }
+  /* The view is the panel: centred, 640px at most, the site's 16px gutter on either side. */
+  .site-page .view {
+    display: grid;
+    grid-template-rows: none;
+    gap: 18px;
+    align-content: start;
+    width: min(640px, calc(100% - max(16px, env(safe-area-inset-left, 0px)) - max(16px, env(safe-area-inset-right, 0px))));
+    height: auto;
+    margin: 56px auto;
+    padding: 26px;
+    background: var(--panel);
+    border: 1px solid var(--edge);
+    font-size: 15px;
+  }
+  .site-page #bar,
+  .site-page #app {
+    display: block;
+    min-height: 0;
+    padding: 0;
+    background: none;
+    border: 0;
+  }
+  /* Everything but the heading and the line. !important: the bar's own rules reach its
+     controls through #bar:has(> .tool-title), which outranks a plain selector here. */
+  #bar > :not(.tool-title),
+  #app > :not(.narrow-note),
+  #status {
+    display: none !important;
+  }
+  .site-page .tool-title {
+    font-size: 22px;
+    white-space: normal;
+  }
+  .narrow-note {
+    display: block;
+    max-width: 60ch;
+  }
+}
+@media (max-width: 560px) {
+  .site-page .view {
+    margin-block: 24px;
+    padding: 18px;
+  }
 }

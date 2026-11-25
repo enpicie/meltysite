@@ -198,6 +198,15 @@ root). This page is the `sprite-viewer/` folder in it, next to `frame-data/`:
   (box categories, origin, ground, the legend) are the viewer's own, and exports are unchanged.
   In the sidebar and on its skip link, the keys are the browser's; everywhere else on the page
   the shortcuts below apply.
+- **Narrow screens (720px wide or less**, the width where the site's sidebar folds into a bar
+  with a Menu button; 2026-11-25): the page shows the site's top bar, the heading and one line,
+  "The sprite viewer needs a wider screen." (a placeholder, marked in `index.html`), in place of
+  the viewer. The viewer doesn't start there: its code isn't loaded and no game data is read.
+  It goes by the window's width only, so a phone turned sideways past 720px gets the viewer.
+  Widen the window past 720px and the viewer starts then; narrow it again and the line comes
+  back, playback stops and the shortcuts do nothing until it is wide again, where the viewer is
+  as you left it, paused. The line is CSS (`src/style.css`), so it shows without script;
+  `src/page.ts` is the page's entry and loads the viewer (`src/main.ts`) when the screen is wide.
 - `npm run build` at the repo root puts this page at `dist/sprite-viewer/`, and
   `npm run preview` there serves it with `/sprite-viewer/data/` read from `MBAACC_DATA` in place
   (never copied), so the built page runs locally against the real data.
