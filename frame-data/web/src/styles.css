@@ -111,6 +111,7 @@
   .tool-title { flex-basis: 100%; }
   .moves-head h2 { font-size: 19px; }
 }
+/* The moon's face is a span, so the shared transition (site.css) doesn't reach it. */
 @media (prefers-reduced-motion: no-preference) {
-  .moon-face, .btn { transition: color .12s, background-color .12s, border-color .12s; }
+  .moon-face { transition: color var(--dur-fast) ease, background-color var(--dur-fast) ease, border-color var(--dur-fast) ease; }
 }

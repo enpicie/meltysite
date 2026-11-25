@@ -37,6 +37,22 @@ a.big.fill:hover, button.big.fill:hover { color: var(--accent-ink); background: 
   background: var(--panel); border: 1.5px solid var(--ink);
 }
 .modal::backdrop { background: rgb(0 0 0 / .65); }
+/* Opening: a 200ms fade and settle from 97%, centred (a modal has no anchor to grow from).
+   Closing is instant. With reduced motion asked for, the fade only. */
+@media (prefers-reduced-motion: no-preference) {
+  .modal[open] { transition: opacity var(--dur-modal) var(--ease-out), transform var(--dur-modal) var(--ease-out); }
+  .modal[open]::backdrop { transition: opacity var(--dur-modal) var(--ease-out); }
+  @starting-style {
+    .modal[open] { opacity: 0; transform: scale(0.97); }
+    .modal[open]::backdrop { opacity: 0; }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .modal[open], .modal[open]::backdrop { transition: opacity var(--dur-fast) ease; }
+  @starting-style {
+    .modal[open], .modal[open]::backdrop { opacity: 0; }
+  }
+}
 /* The body scrolls, not the page, when the content is taller than the screen. */
 .modal-body { display: grid; gap: 18px; padding: 26px; max-height: calc(100dvh - min(10vh, 80px) - 19px); overflow-y: auto; }
 .modal-body p { max-width: 60ch; }

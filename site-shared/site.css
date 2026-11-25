@@ -116,3 +116,14 @@ a.navlink:hover { color: var(--ink); }
   .sidelinks { display: none; }
   .side.open .sidelinks { display: grid; }
 }
+
+/* ---- motion (2026-11-25, UI touch-up; Emil Kowalski's rules): colour changes fade in 140ms
+   and a button gives under the press. Nothing moves on load, focus rings never animate, and
+   with reduced motion asked for, none of this runs. ---- */
+@media (prefers-reduced-motion: no-preference) {
+  a, button, input, select, summary {
+    transition: color var(--dur-fast) ease, background-color var(--dur-fast) ease,
+      border-color var(--dur-fast) ease, box-shadow var(--dur-fast) ease, transform var(--dur-fast) var(--ease-out);
+  }
+  button:not(:disabled):active, a.big:active { transform: scale(0.97); }
+}
