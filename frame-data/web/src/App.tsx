@@ -8,7 +8,6 @@ import { SiteNav } from "meltysite-site-shared/SiteNav";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { FrameDataResponse } from "../../shared/types.ts";
 import { fetchFrameData } from "./api.ts";
-import { CharacterList } from "./components/CharacterList.tsx";
 import { MoveCard } from "./components/MoveCard.tsx";
 import { ToolBar } from "./components/ToolBar.tsx";
 import {
@@ -78,14 +77,6 @@ export function App() {
       : `Frame data · ${SITE_NAME}`;
   }, [selection]);
 
-  const hrefFor = useCallback(
-    (character: Character) => {
-      const moon = selection && character.items.some((it) => it.moon === selection.item.moon) ? moonSlug(selection.item.moon) : null;
-      return viewStateSearch({ char: character.slug, moon, q: view.q }) || "?";
-    },
-    [selection, view.q],
-  );
-
   // Switching character keeps the moon when that character has it.
   const selectCharacter = (character: Character) => {
     const keep = selection && character.items.some((it) => it.moon === selection.item.moon);
@@ -128,12 +119,6 @@ export function App() {
             onCharacter={(name) => selectCharacter(characters.find((c) => c.name === name)!)}
             onMoon={(moon) => navigate({ ...view, moon: moonSlug(moon) }, "push")}
             onQuery={(q) => navigate({ ...view, q }, "replace")}
-          />
-          <CharacterList
-            characters={characters}
-            selected={selection.character.name}
-            hrefFor={hrefFor}
-            onSelect={selectCharacter}
           />
           <MovesPane
             characterName={selection.character.name}

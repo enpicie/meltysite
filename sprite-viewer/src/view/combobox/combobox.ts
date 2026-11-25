@@ -233,7 +233,8 @@ export class Combobox {
       case 'Enter':
         if (this.isOpen) {
           e.preventDefault();
-          if (this.active >= 0) this.pick(this.shown[this.active].value);
+          const picked = this.shown[this.active];
+          if (picked) this.pick(picked.value);
         }
         break;
       case 'Escape':

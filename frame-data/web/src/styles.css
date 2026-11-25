@@ -1,7 +1,6 @@
 /* The frame data page's own styles. The site's tokens, fonts, sidebar and shell come
    from site-shared/site.css, imported first (main.tsx). */
 :root {
-  --side: 150px;
   --toolbar-h: 60px;
 }
 
@@ -14,11 +13,11 @@
 }
 .btn:hover { border-color: var(--accent); color: var(--accent); }
 
-/* ---- the tool: top bar across, characters left, moves fill the rest ---- */
+/* ---- the tool: the top bar across, the moves under it taking the full width ---- */
 .tool {
   display: grid;
-  grid-template-columns: var(--side) minmax(0, 1fr);
-  grid-template-areas: "bar bar" "chars moves";
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "bar" "moves";
   align-items: start;
 }
 .toolbar {
@@ -31,7 +30,7 @@
 }
 .tool-title { font-size: 15px; letter-spacing: .12em; text-transform: uppercase; white-space: nowrap; }
 .char-select { flex: 0 1 220px; min-width: 0; }
-.char-select select, .search input {
+.search input {
   background: var(--panel); border: 1px solid var(--line); border-radius: 0;
   padding: 7px 10px; min-height: 38px; width: 100%; min-width: 0;
 }
@@ -57,21 +56,6 @@
 .moon input:focus-visible + .moon-face { outline: 2px solid var(--ink); outline-offset: 2px; position: relative; z-index: 1; }
 .search { flex: 1 1 220px; max-width: 360px; margin-left: auto; }
 .search input::placeholder { color: var(--muted); }
-
-.charlist {
-  grid-area: chars;
-  position: sticky; top: var(--toolbar-h);
-  max-height: calc(100vh - var(--toolbar-h)); overflow-y: auto;
-  border-right: 1px solid var(--line); padding: 8px 0;
-}
-.charlist ul { list-style: none; margin: 0; padding: 0; }
-.char {
-  display: block; padding: 6px 12px 6px 14px; text-decoration: none; font-size: 14px; line-height: 1.3;
-  color: var(--muted); border-left: 2px solid transparent;
-}
-.char:hover { color: var(--ink); background: var(--panel); }
-.char.active { color: var(--ink); background: var(--panel); border-left-color: var(--accent); }
-.char:focus-visible { outline-offset: -2px; }
 
 .moves-pane { grid-area: moves; padding-block: 18px 40px; min-width: 0; outline: none; scroll-margin-top: var(--toolbar-h); }
 .moves-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; margin-bottom: 14px; }
@@ -116,12 +100,6 @@
 .no-match { padding: 24px 0; color: var(--muted); }
 .source { margin-top: 24px; font-size: 12px; }
 
-/* ---- medium: beside the site sidebar there is no room for a second left column,
-   so the character list goes and the select in the bar does its job ---- */
-@media (max-width: 960px) {
-  .tool { grid-template-columns: minmax(0, 1fr); grid-template-areas: "bar" "moves"; }
-  .charlist { display: none; }
-}
 /* ---- narrow: the site sidebar folds into a bar (site-shared/site.css); the bar here stops sticking ---- */
 @media (max-width: 720px) {
   .toolbar { position: static; }
@@ -134,5 +112,5 @@
   .moves-head h2 { font-size: 19px; }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .char, .moon-face, .btn { transition: color .12s, background-color .12s, border-color .12s; }
+  .moon-face, .btn { transition: color .12s, background-color .12s, border-color .12s; }
 }

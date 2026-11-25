@@ -77,6 +77,21 @@ export function groupCharacters(items: readonly FrameDataItem[]): Character[] {
   return [...groups.values()].sort((a, b) => a.label.localeCompare(b.label, "en"));
 }
 
+/**
+ * The order the moon buttons are shown in: Crescent, Full, Half (C, F, H). This is only what the
+ * bar shows; Character.items, the API and the URLs keep the table's Crescent, Half, Full order.
+ * Any other moon goes last, in the order it came.
+ */
+export const MOON_BAR_ORDER = ["Crescent_Moon", "Full_Moon", "Half_Moon"] as const;
+
+export function moonsForBar(items: readonly FrameDataItem[]): FrameDataItem[] {
+  const rank = (moon: string) => {
+    const index = (MOON_BAR_ORDER as readonly string[]).indexOf(moon);
+    return index < 0 ? MOON_BAR_ORDER.length : index;
+  };
+  return items.map((item, at) => ({ item, at })).sort((a, b) => rank(a.item.moon) - rank(b.item.moon) || a.at - b.at).map(({ item }) => item);
+}
+
 /** A move's title: "5A", or "2C (#2)" for the second 2C in the list. */
 export function moveLabels(moves: readonly Move[]): string[] {
   const seen = new Map<string, number>();

@@ -5,7 +5,8 @@ hosting (S3 + CloudFront) is not set up on `main`.
 
 ```
 site-shared/   what every page shares: the sidebar (SiteNav.tsx), the tokens and sidebar/shell
-               CSS (site.css), the site config (config.ts: site name, sidebar list, every
+               CSS (site.css), the character field (combobox/: a framework-free typeable
+               dropdown, used by the frame data page), the site config (config.ts: site name, sidebar list, every
                outside URL, the installer link, the home art), and the Vite plugin that fills
                in the site name and font links in each page's <head>. Source only, no build.
 site/          the site shell: Home (/), Get the Game (/get/), Learn Melty (/learn/),

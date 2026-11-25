@@ -12,6 +12,7 @@ import {
   isEmptyValue,
   moonLabel,
   moonSlug,
+  moonsForBar,
   moveLabels,
   moveMatches,
   parseViewState,
@@ -71,6 +72,15 @@ describe("groupCharacters", () => {
     expect(groups.map((g) => g.label)).toEqual(["Akiha Tohno", "Hisui & Kohaku", "Len"]);
     expect(groups[2]!.items.map((i) => i.moon)).toEqual(["Crescent_Moon", "Half_Moon", "Full_Moon"]);
     expect(groups[1]!.slug).toBe("maids");
+  });
+
+  it("shows the bar's moons as C, F, H without changing the character's own order", () => {
+    const len = groupCharacters([item("Len", "Half_Moon"), item("Len", "Full_Moon"), item("Len", "Crescent_Moon")])[0]!;
+    expect(len.items.map((i) => i.moon)).toEqual(["Crescent_Moon", "Half_Moon", "Full_Moon"]);
+    expect(moonsForBar(len.items).map((i) => i.moon)).toEqual(["Crescent_Moon", "Full_Moon", "Half_Moon"]);
+    expect(moonsForBar([item("X", "Half_Moon"), item("X", "Eclipse"), item("X", "Full_Moon"), item("X", "Other")]).map((i) => i.moon)).toEqual([
+      "Full_Moon", "Half_Moon", "Eclipse", "Other",
+    ]);
   });
 
   it("falls back to the full name as the slug when there is no alias", () => {
