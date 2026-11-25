@@ -10,11 +10,33 @@
   --line-soft: #3a3545;
   --accent: #e0455e;
   --accent-ink: #ffffff;
+  /* 2026-11-25 (UI touch-up): the tones the pages share, made from the tokens above.
+     --edge: the border of anything you can press or type in (3:1 or more on --stage and --panel,
+     WCAG 1.4.11); --line stays for dividers. --accent-fill: the accent as a filled button, a
+     touch deeper so white text on it reaches 4.5:1 (the accent itself gives 4.05:1).
+     --accent-text: the accent as small text on --panel (4.5:1 or more). --hover / --sel: a
+     hovered and a selected row or control (were the sprite viewer's own). */
+  --edge: #6b657a;
+  --focus: var(--ink);
+  --accent-fill: color-mix(in srgb, var(--accent) 88%, #000);
+  --accent-fill-hover: color-mix(in srgb, var(--accent) 78%, #000);
+  --accent-text: color-mix(in srgb, var(--accent) 80%, var(--ink));
+  --hover: color-mix(in srgb, var(--ink) 7%, var(--panel));
+  --sel: color-mix(in srgb, var(--accent) 30%, var(--panel));
+  /* One height for fields and buttons in a bar; 44px where the screen is a phone's. */
+  --control-h: 38px;
+  /* Motion (Emil Kowalski's curves): short, ease-out, only where it tells you something. */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --dur-fast: 140ms;
+  --dur-modal: 200ms;
   --display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
   --body: "Inter", "Segoe UI", system-ui, sans-serif;
   --mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
   --site-side: 200px;
   color-scheme: dark;
+}
+@media (max-width: 720px) {
+  :root { --control-h: 44px; }
 }
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
