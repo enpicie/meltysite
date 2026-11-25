@@ -1,4 +1,5 @@
-// Which palette is on (dispatch 2026-11-22, Tab cycles palettes). Pure state, no DOM: main.ts
+// Which palette is on (dispatch 2026-11-22, Tab cycles palettes; the keys are Shift+Right /
+// Shift+Left since 2026-11-24). Pure state, no DOM: main.ts
 // shows `text` and asks for `palette` when it requests and looks up sprites.
 
 /**
@@ -16,7 +17,7 @@ export class PaletteCycle {
     if (this.pos >= this.slots.length) this.pos = 0;
   }
 
-  /** Tab (+1) and Shift+Tab (−1), wrapping at both ends. False when there is nothing to cycle. */
+  /** Shift+Right (+1) and Shift+Left (−1), wrapping at both ends. False when there is nothing to cycle. */
   step(d: number): boolean {
     const n = this.slots.length;
     if (n === 0) return false;

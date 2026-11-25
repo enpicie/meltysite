@@ -35,7 +35,7 @@ export function parsePal(buffer: ArrayBuffer): Uint32Array[] {
 export const CYCLE_SLOTS = 36;
 
 /**
- * The palette slots Tab cycles through, in order: slots 0 … min(count, `slots`) − 1, skipping any
+ * The palette slots the palette keys (Shift+Right / Shift+Left) cycle through, in order: slots 0 … min(count, `slots`) − 1, skipping any
  * slot that looks the same as an earlier slot when drawn. Takes parsePal's output, so entry 0
  * (always transparent) and alpha (0 or 255) are compared as drawn, not as stored (dispatch
  * 2026-11-22, palette dedupe; Noah: "if theyre identical, count them as 1").

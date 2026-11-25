@@ -93,7 +93,7 @@ describe('the page-wide shortcuts and the character field', () => {
   // The field is <input type="text">. Every key the viewer maps is ignored there except Esc, which
   // the field handles itself while its list is open and otherwise leaves to the page (blur).
   const field = { tagName: 'INPUT', type: 'text' };
-  it('no mapped key fires from the field, Shift+Tab and Space included', () => {
+  it('no mapped key fires from the field, Shift+arrows and Space included', () => {
     for (const key of Object.keys(KEYMAP)) {
       if (key === 'Escape') continue;
       expect(actionFor({ key }, field), key).toBeNull();
