@@ -1,12 +1,12 @@
 /**
- * Render smoke test with react-dom/server (already a dependency): the toolbar,
- * list and a move card render to the markup the page depends on. It runs no
- * effects and no fetch; the browser check covers those.
+ * Render smoke test with react-dom/server (already a dependency): the toolbar
+ * and a move card render to the markup the page depends on. It runs no
+ * effects and no fetch; the browser check covers those, including the character
+ * field, which the toolbar mounts in an effect.
  */
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import type { FrameDataItem } from "../shared/types.ts";
-import { CharacterList } from "../web/src/components/CharacterList.tsx";
 import { MoveCard } from "../web/src/components/MoveCard.tsx";
 import { ToolBar } from "../web/src/components/ToolBar.tsx";
 import { groupCharacters } from "../web/src/model.ts";
@@ -26,13 +26,25 @@ describe("ToolBar", () => {
     <ToolBar characters={characters} character={akiha} moon="Half_Moon" query="5a" onCharacter={noop} onMoon={noop} onQuery={noop} />,
   );
 
-  it("has title, character select, moon radios and search, in that order", () => {
+  it("has title, character field, moon radios and search, in that order", () => {
     const order = ["tool-title", "char-select", "moons", "search"].map((cls) => html.indexOf(`class="${cls}`));
     expect(order.every((at) => at >= 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
-    expect(html).toContain('<option value="Len">Len</option>');
-    expect(html).toMatch(/<label[^>]*>Character<\/label>/);
     expect(html).toContain('value="5a"');
+  });
+
+  it("leaves the character field's inside to the combobox: no <select>, an empty host", () => {
+    // The field is built by the shared combobox in an effect, which static rendering doesn't run.
+    expect(html).not.toContain("<select");
+    expect(html).toContain('<div class="char-select"></div>');
+  });
+
+  it("shows the moons in the order C, F, H", () => {
+    const at = ["C", "F", "H"].map((letter) => html.indexOf(`<span class="moon-letter">${letter}</span>`));
+    expect(at.every((i) => i >= 0)).toBe(true);
+    expect([...at].sort((a, b) => a - b)).toEqual(at);
+    const values = [...html.matchAll(/<input[^>]*value="(\w+_Moon)"/g)].map((m) => m[1]);
+    expect(values).toEqual(["Crescent_Moon", "Full_Moon", "Half_Moon"]);
   });
 
   it("shows each moon as icon + letter, with the full name as its accessible name and tooltip", () => {
@@ -46,16 +58,6 @@ describe("ToolBar", () => {
     const checked = html.match(/<input[^>]*checked=""[^>]*>/g) ?? [];
     expect(checked).toHaveLength(1);
     expect(checked[0]).toContain('value="Half_Moon"');
-  });
-});
-
-describe("CharacterList", () => {
-  it("renders links with the current one marked", () => {
-    const html = renderToStaticMarkup(
-      <CharacterList characters={characters} selected="Len" hrefFor={(c) => `?char=${c.slug}`} onSelect={noop} />,
-    );
-    expect(html).toContain('href="?char=akiha"');
-    expect(html).toMatch(/aria-current="true" href="\?char=len"|href="\?char=len" aria-current="true"/);
   });
 });
 

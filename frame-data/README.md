@@ -51,9 +51,12 @@ real reason in the API's terminal.
 ## The page
 
 - The top bar reads as in the wireframe: **Frame data · character · moon · search**.
-  **Character**: the dropdown in the bar, at every width; on wide screens the list on the
-  left is a second way to pick. **Moon**: a moon icon plus its letter, C (Crescent), H (Half),
-  F (Full); the full name is each button's accessible name and tooltip. **Search**: filters
+  **Character**: a field you can type in, and the only way to pick a character. Focus or
+  click it (or press its arrow) to open the whole list, alphabetical; type to narrow it to
+  names that contain what you typed (case and spaces ignored, names that start with it first);
+  Up and Down move, Enter picks, Escape closes and puts the current name back. It is the
+  shared combobox in `site-shared/combobox/`. **Moon**: a moon icon plus its letter, C
+  (Crescent), F (Full), H (Half); the full name is each button's accessible name and tooltip. **Search**: filters
   this moon's moves by input or alt input, ignoring case and spaces (`5[b]`, `j.236c`).
   Escape clears it.
 - The URL holds the view, so links can be shared: `?char=akiha&moon=crescent&q=236`.
@@ -68,8 +71,8 @@ real reason in the API's terminal.
 - Hitbox images load straight from the Mizuumi wiki (lazily, with no referrer sent). If one
   fails, the card says so and links to it. An `image` value that isn't an http(s) address
   is shown as text in the image box (never loaded or linked), so bad data is visible.
-- Keyboard: a "Skip to moves" link comes first, the characters are ordinary links, the
-  moons are a radio group (arrow keys), and every control has a label.
+- Keyboard: a "Skip to moves" link comes first, the character field is an ARIA combobox,
+  the moons are a radio group (arrow keys), and every control has a label.
 
 **Short names** (`akiha`, `maids`, `neco-mech`...) live in `web/src/characters.ts`, a
 copy of `CHAR_MAPPINGS` from `mizuumi-frame-data-scraper/src/data/mizuumi.py`. Every alias
@@ -80,13 +83,14 @@ scraper repo isn't checked out next to `meltysite/`, and `CHAR_MAPPINGS_FILE=<pa
 it at another copy. A character missing from the copy still shows up; its URL just uses
 the full wiki name.
 
-**Moon icons** are in `web/src/assets/moons/` (`crescent.svg`, `half.svg`, `full.svg`),
-wired through one map, `web/src/moonIcons.ts`. The SVGs are drawn stand-ins for the site's
-icons. To use the real ones: copy the files into `web/src/assets/moons/` (for example
-`crescent.png`, `half.png`, `full.png`), change the three `import ... from
-"./assets/moons/....svg"` lines at the top of `moonIcons.ts` to the new file names, and
+**Moon icons** are in `web/src/assets/moons/` (`crescent.png`, `full.png`, `half.png`), the
+owner's icons (the same files as the sprite viewer's `public/moons/`), wired through one
+map, `web/src/moonIcons.ts`. To change one, replace the file, or point the matching
+`import ... from "./assets/moons/...."` line at the top of `moonIcons.ts` at a new file, and
 rebuild. Nothing else refers to the icons. Any image type works; they are drawn at
-20 x 20 px, so a square image with a transparent background reads best.
+20 x 20 px, so a square image with a transparent background reads best. The buttons show
+C, F, H in that order (`MOON_BAR_ORDER` in `web/src/model.ts`); only the bar's order
+differs from the API's Crescent, Half, Full.
 
 ## The API
 
@@ -257,8 +261,8 @@ reserving fails on accounts whose unreserved pool would drop below AWS's minimum
   `web/src/styles.css`. The site name in the page titles is `SITE_NAME` from the same
   config, and the font links and the `%SITE_NAME%` in `web/index.html` are filled in by
   `site-shared/vite-plugin.ts`.
-  Below 960px wide the character list is hidden (the sidebar takes the left column) and the
-  dropdown in the bar picks the character; below 720px the sidebar folds behind a Menu button.
+  The character field in the bar is the page's only way to pick a character (there is no
+  list beside the moves); below 720px the sidebar folds behind a Menu button.
 - The release pipeline builds the page against the deployed API and keeps it as the
   `frame-data-web-dist` artifact. When the site has hosting (S3 + CloudFront, e.g. with
   `enpicie/tf-module-s3-cloudfront-website` as find-my-fgc does), upload that build there.

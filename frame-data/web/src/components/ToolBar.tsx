@@ -1,11 +1,12 @@
+import { Combobox } from "meltysite-site-shared/combobox";
 import { useId, useLayoutEffect, useRef } from "react";
-import { moonLabel, type Character } from "../model.ts";
+import { moonLabel, moonsForBar, type Character } from "../model.ts";
 import { MOON_ICONS } from "../moonIcons.ts";
 
 /**
  * The bar across the top of the tool, as in the wireframe: title · character ·
- * moon · search. The character select is here at every width; on wide screens
- * the list column beside the moves is a second way to pick.
+ * moon · search. The character field is the one way to pick a character: the
+ * shared combobox from site-shared, mounted into the host div below.
  */
 export function ToolBar(props: {
   characters: Character[];
@@ -18,6 +19,29 @@ export function ToolBar(props: {
 }) {
   const id = useId();
   const bar = useRef<HTMLDivElement>(null);
+  const host = useRef<HTMLDivElement>(null);
+  const field = useRef<Combobox | null>(null);
+  // The combobox calls whatever this holds at pick time, so it never needs rebuilding.
+  const onCharacter = useRef(props.onCharacter);
+  onCharacter.current = props.onCharacter;
+
+  // The field owns the DOM inside `host`; React renders nothing there. Mount it once, then
+  // keep its options and current value in step with the props (options first: the value is
+  // shown by looking up its label).
+  useLayoutEffect(() => {
+    const combobox = new Combobox(host.current!, { label: "Character", onPick: (name) => onCharacter.current(name) });
+    field.current = combobox;
+    return () => {
+      combobox.destroy();
+      field.current = null;
+    };
+  }, []);
+  useLayoutEffect(() => {
+    field.current?.setGroups([{ label: null, options: props.characters.map((c) => ({ value: c.name, label: c.label })) }]);
+  }, [props.characters]);
+  useLayoutEffect(() => {
+    field.current?.setValue(props.character.name);
+  }, [props.character.name, props.characters]);
 
   // The bar wraps at some widths; publish its real height so the sticky list
   // column and the skip-link target sit just below it.
@@ -38,17 +62,10 @@ export function ToolBar(props: {
   return (
     <div className="toolbar gutter" ref={bar}>
       <h1 className="tool-title">Frame data</h1>
-      <div className="char-select">
-        <label className="sr-only" htmlFor={`${id}-char`}>Character</label>
-        <select id={`${id}-char`} value={props.character.name} onChange={(e) => props.onCharacter(e.target.value)}>
-          {props.characters.map((c) => (
-            <option key={c.name} value={c.name}>{c.label}</option>
-          ))}
-        </select>
-      </div>
+      <div className="char-select" ref={host} />
       <fieldset className="moons">
         <legend className="sr-only">Moon</legend>
-        {props.character.items.map((item) => {
+        {moonsForBar(props.character.items).map((item) => {
           const name = moonLabel(item.moon);
           const icon = MOON_ICONS[item.moon];
           return (
