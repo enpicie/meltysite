@@ -12,6 +12,9 @@ const out = join(root, "dist");
 const PARTS = [
   ["site/dist", ""],
   ["frame-data/web/dist", "frame-data"],
+  // Built for base /sprite-viewer/. Its game data is never here: the site serves it from
+  // /sprite-viewer/data/ (uploaded once by hand), the preview from MBAACC_DATA.
+  ["sprite-viewer/dist", "sprite-viewer"],
 ];
 
 await rm(out, { recursive: true, force: true });

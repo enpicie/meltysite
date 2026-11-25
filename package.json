@@ -2,7 +2,7 @@
   "name": "meltysite",
   "private": true,
   "version": "0.1.0",
-  "description": "The Melty Blood Actress Again Current Code community site: the site shell, the frame data page, and what they share.",
+  "description": "The Melty Blood Actress Again Current Code community site: the site shell, the frame data page, the sprite viewer, and what they share.",
   "type": "module",
   "engines": {
     "node": ">=22"
@@ -10,7 +10,8 @@
   "workspaces": [
     "site-shared",
     "site",
-    "frame-data"
+    "frame-data",
+    "sprite-viewer"
   ],
   "scripts": {
     "build": "npm run build --workspaces --if-present && node scripts/assemble.mjs",
