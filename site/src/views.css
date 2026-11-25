@@ -27,7 +27,7 @@ a.big:hover, button.big:hover { border-color: var(--accent); color: var(--accent
 .big.fill { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 a.big.fill:hover, button.big.fill:hover { color: var(--accent-ink); }
 
-/* ---- the Discord modal (native <dialog>), styled as the inner pages' panel ---- */
+/* ---- the modal (Modal.tsx: the Download and Discord modals, native <dialog>), styled as the inner pages' panel ---- */
 .modal {
   width: min(640px, calc(100vw - 32px)); max-height: calc(100dvh - min(10vh, 80px) - 16px);
   /* Top-anchored, not centred: switching to a shorter region mustn't move the tabs. */

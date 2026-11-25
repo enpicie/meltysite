@@ -35,6 +35,9 @@ export const lookupUrl = (code: string) => `https://discord.com/api/v10/invites/
 /** A 128px PNG; for an animated icon ("a_" hash) Discord serves its first frame as PNG. */
 export const iconUrl = (serverId: string, iconHash: string) => `https://cdn.discordapp.com/icons/${serverId}/${iconHash}.png?size=128`;
 export const iconFile = (serverId: string) => `${serverId}.png`;
+/** A Discord server id is a number; anything else is refused before it reaches a path. */
+export const isServerId = (id: unknown): id is string => typeof id === "string" && /^\d+$/.test(id);
+export const isIconHash = (hash: unknown): hash is string => typeof hash === "string" && /^(a_)?[0-9a-f]+$/i.test(hash);
 /** Where the site serves a file saved in site/public/discord-icons/. */
 export const iconPath = (file: string) => `/discord-icons/${file}`;
 
@@ -72,10 +75,14 @@ async function main() {
       const invite = (await (await get(lookupUrl(code))).json()) as { guild?: { id: string; name: string; icon: string | null } };
       const server = invite.guild;
       if (!server) throw new Error("the invite lookup returned no server");
+      // The id and hash go into the download address and the file name: accept only the
+      // forms Discord uses (a numeric id; a hex hash, "a_" if animated), never a path.
+      if (!isServerId(server.id)) throw new Error("the invite lookup returned a server id that is not a number");
       if (!server.icon) {
         console.log(`${code}  ${safeText(server.name)}: has no icon, row shows none`);
         continue;
       }
+      if (!isIconHash(server.icon)) throw new Error("the invite lookup returned an icon hash that is not hex");
       const bytes = Buffer.from(await (await get(iconUrl(server.id, server.icon))).arrayBuffer());
       if (!isPng(bytes)) throw new Error("the icon download is not a PNG");
       const file = iconFile(server.id);
