@@ -6,7 +6,7 @@
 import { Fragment, useState } from "react";
 import { HOME_URL, NAV_GROUPS, SITE_NAME, type PageId } from "./config.ts";
 
-/** `current`: the page rendering the sidebar. A page with no sidebar item (Get the Game) marks nothing. */
+/** `current`: the page rendering the sidebar; its sidebar item is marked as the current page. */
 export function SiteNav({ current }: { current: PageId }) {
   const [open, setOpen] = useState(false);
   return (

@@ -1,4 +1,5 @@
-// Tab cycles palettes (docs/dispatch/2026-11-22-tab-palettes.md, requirement 2): the cycle over the
+// The palette cycle (Shift+Right / Shift+Left since 2026-11-24; Tab before, per
+// docs/dispatch/2026-11-22-tab-palettes.md, requirement 2): the cycle over the
 // real .pal files, comparing palettes as drawn (docs/dispatch/2026-11-22-palette-dedupe-and-dead-code.md,
 // Noah's ruling: "if theyre identical, count them as 1"). Whose measurement each expectation is:
 // the 44 files × 64 palettes are the controller's (docs/dispatch/2026-11-22-tab-palettes.md), and

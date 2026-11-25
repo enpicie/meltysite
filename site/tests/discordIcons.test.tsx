@@ -9,7 +9,7 @@ import { discordInviteCode } from "meltysite-site-shared/discordInvite";
 import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it } from "vitest";
-import { iconFile, iconPath, iconUrl, inviteCodes, isPng, lookupUrl, mapSource, safeText } from "../../scripts/discord-icons.ts";
+import { iconFile, iconPath, iconUrl, inviteCodes, isIconHash, isPng, isServerId, lookupUrl, mapSource, safeText } from "../../scripts/discord-icons.ts";
 import { DISCORD_ICONS } from "../src/discordIcons.ts";
 import { Row } from "../src/Page.tsx";
 import { Home } from "../src/pages/Home.tsx";
@@ -53,6 +53,18 @@ describe("the script's addresses, file names and output", () => {
   it("names each file by its server, so two invites to one server share it", () => {
     expect(iconFile("123")).toBe("123.png");
     expect(iconPath(iconFile("123"))).toBe("/discord-icons/123.png");
+  });
+
+  // Third review, finding 1: an id from a hostile reply must never become a path. The
+  // script refuses the server (a failed lookup: its icon is kept, the run exits 1).
+  it("accepts only a numeric server id and a hex icon hash, so a reply can't steer the write", () => {
+    expect(isServerId("84627074005884928")).toBe(true);
+    for (const id of ["84627074005884928/a_HASH.png#/../../../../../../outside", "../../../../outside", "x/../../src/evil", "123\\..\\x", "", " 123", "123.png", 123, null, undefined]) {
+      expect(isServerId(id), String(id)).toBe(false);
+    }
+    expect(isIconHash("a_0f3e")).toBe(true);
+    expect(isIconHash("0F3E")).toBe(true);
+    for (const hash of ["../x", "abc.png#", "a_", "", null]) expect(isIconHash(hash), String(hash)).toBe(false);
   });
 
   it("prints names safely on any console: anything outside printable ASCII is escaped", () => {
