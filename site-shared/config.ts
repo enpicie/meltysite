@@ -36,7 +36,7 @@ export const URLS = {
   watchMelty: "https://watch.meltyblood.org/",
   matchDatabase: "https://mbaacc.melty.games/",
   steam: null, // PLACEHOLDER: the Steam page URL is undecided
-  /** "Installer not working?" fallback on Get the Game. */
+  /** "Installer not working?" fallback in the Download modal. */
   manual: {
     gameFiles: null, // PLACEHOLDER: undecided
     cccaster: null, // PLACEHOLDER: undecided
@@ -52,6 +52,18 @@ export const URLS = {
 } as const satisfies UrlTree;
 
 type UrlTree = { readonly [key: string]: string | null | UrlTree };
+
+// ---- the Download modal (home page "Download" button) -------------------------
+/**
+ * Noah's text for the Download modal (2026-11-24), as he wrote it: `intro` is the text under
+ * the heading, one string per paragraph. The modal's button is INSTALLER_URL (above); the
+ * Steam row and the "Installer not working?" downloads are URLS.steam and URLS.manual.
+ */
+export const DOWNLOAD: { intro: readonly string[] } = {
+  intro: [
+    'MBAACC "community edition" is the standard for playing online with rollback netcode through CCCaster or Concerto. The community edition is also the standard for offline play and supports many additional tools such as Extended Training Mode and Replay Takeover.',
+  ],
+};
 
 // ---- the Discord modal (home page "Discord" button) ---------------------------
 /**
@@ -113,8 +125,8 @@ export const HOME_ART: { landscape: string | null; portrait: string | null } = {
 };
 
 // ---- the sidebar ---------------------------------------------------------------
-/** Pages that can be marked as the current one. "get" is a page but not a sidebar item. */
-export type PageId = "home" | "get" | "learn" | "events" | "frame-data" | "sprite-viewer";
+/** Pages that can be marked as the current one. */
+export type PageId = "home" | "learn" | "events" | "frame-data" | "sprite-viewer";
 
 type NavItem = {
   label: string;
@@ -147,4 +159,3 @@ export const NAV_GROUPS: readonly (readonly NavItem[])[] = [
 ];
 
 export const HOME_URL = "/";
-export const GET_THE_GAME_URL = "/get/";

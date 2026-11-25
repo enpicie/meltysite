@@ -9,7 +9,6 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { ExternalLink, Page, Row } from "../src/Page.tsx";
 import { Events } from "../src/pages/Events.tsx";
-import { GetTheGame } from "../src/pages/GetTheGame.tsx";
 import { Home, StageArt } from "../src/pages/Home.tsx";
 import { Learn } from "../src/pages/Learn.tsx";
 
@@ -52,9 +51,9 @@ describe("Home", () => {
     expect(html).toContain(`<span class="play">${above}</span><h1>${before}<span>${accent}</span>${after}</h1>`);
   });
 
-  it("has two buttons, Get the Game (filled, to /get/) first, then Discord (opens its modal)", () => {
+  it("has two buttons, Download (filled) first, then Discord, each opening its own modal", () => {
     const buttons = html.slice(html.indexOf('class="buttons"'));
-    expect(buttons).toMatch(/^class="buttons"><a class="big fill" href="\/get\/">Get the Game<\/a><button type="button" class="big"[^>]*>Discord<\/button><dialog [^>]*><\/dialog><\/div>/);
+    expect(buttons).toMatch(/^class="buttons"><button type="button" class="big fill"[^>]*>Download<\/button><dialog [^>]*><\/dialog><button type="button" class="big"[^>]*>Discord<\/button><dialog [^>]*><\/dialog><\/div>/);
   });
 
   it("ends with About the game, and nothing after it", () => {
@@ -76,22 +75,6 @@ describe("StageArt", () => {
   it("uses whichever one exists when only one is set", () => {
     expect(render(<StageArt art={{ landscape: "/art/wide.jpg", portrait: null }} />)).toBe('<picture class="stage-art"><img src="/art/wide.jpg" alt=""/></picture>');
     expect(render(<StageArt art={{ landscape: null, portrait: "/art/tall.jpg" }} />)).toBe('<picture class="stage-art"><img src="/art/tall.jpg" alt=""/></picture>');
-  });
-});
-
-describe("Get the Game", () => {
-  const html = render(<GetTheGame />);
-
-  it("follows the wireframe's panel, in order", () => {
-    const parts = ["<h1", "Download the installer", "Includes the game", '<hr class="rule"/>', "Steam version", "<details>", ...["Game files", "CCCaster", "Concerto"].map((part) => `<span class="ext">${part}</span>`), "Extract them into the same folder."];
-    const at = parts.map((p) => html.indexOf(p));
-    expect(at.every((i) => i >= 0)).toBe(true);
-    expect([...at].sort((a, b) => a - b)).toEqual(at);
-  });
-
-  // Each link here, null and set, is in configStates.test.tsx.
-  it("has exactly one download button", () => {
-    expect(html.match(/Download the installer/g)).toHaveLength(1);
   });
 });
 

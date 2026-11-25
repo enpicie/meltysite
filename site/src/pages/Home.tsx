@@ -2,8 +2,9 @@
  * Home (/): a full-area stage with the title and two buttons, then a short
  * "About the game" reached by scrolling. Nothing sits below that.
  */
-import { GET_THE_GAME_URL, HOME_ART, HOME_TITLE } from "meltysite-site-shared/config";
+import { HOME_ART, HOME_TITLE } from "meltysite-site-shared/config";
 import { DiscordButton } from "../Discord.tsx";
+import { DownloadButton } from "../Download.tsx";
 
 export function Home() {
   return (
@@ -12,7 +13,7 @@ export function Home() {
         <StageArt art={HOME_ART} />
         <HomeTitle />
         <div className="buttons">
-          <a className="big fill" href={GET_THE_GAME_URL}>Get the Game</a>
+          <DownloadButton />
           <DiscordButton />
         </div>
       </section>

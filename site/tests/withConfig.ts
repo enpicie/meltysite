@@ -58,14 +58,14 @@ export const ALL_SET: Required<Pick<ConfigOverrides, "INSTALLER_URL" | "URLS">> 
 export async function withConfig(overrides: ConfigOverrides) {
   vi.resetModules();
   vi.doMock(CONFIG, () => ({ ...real, ...overrides }));
-  const [home, get, learn, nav, discord] = await Promise.all([
+  const [home, download, learn, nav, discord] = await Promise.all([
     import("../src/pages/Home.tsx"),
-    import("../src/pages/GetTheGame.tsx"),
+    import("../src/Download.tsx"),
     import("../src/pages/Learn.tsx"),
     import("meltysite-site-shared/SiteNav"),
     import("../src/Discord.tsx"),
   ]);
-  return { Home: home.Home, GetTheGame: get.GetTheGame, Learn: learn.Learn, SiteNav: nav.SiteNav, DiscordContent: discord.DiscordContent };
+  return { Home: home.Home, DownloadContent: download.DownloadContent, Learn: learn.Learn, SiteNav: nav.SiteNav, DiscordContent: discord.DiscordContent };
 }
 
 export function resetConfig() {

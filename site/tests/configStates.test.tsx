@@ -34,10 +34,12 @@ describe("Home", () => {
   });
 });
 
-describe("Get the Game", () => {
+describe("the Download modal", () => {
+  const noop = () => {};
+
   it("renders every undecided URL in place as plain text, with no link anywhere", async () => {
-    const { GetTheGame } = await withConfig(ALL_NULL);
-    const html = renderToStaticMarkup(<GetTheGame />);
+    const { DownloadContent } = await withConfig(ALL_NULL);
+    const html = renderToStaticMarkup(<DownloadContent onClose={noop} />);
     expect(html).toContain('<span class="big fill">Download the installer</span>');
     expect(html).toContain('<div class="rowlink"><strong class="ext">Steam version</strong>');
     for (const label of ["Game files", "CCCaster", "Concerto"]) expect(html).toContain(`<span><span class="ext">${label}</span></span>`);
@@ -45,8 +47,8 @@ describe("Get the Game", () => {
   });
 
   it("links each one to exactly its URL once set: the installer in this tab, the rest in a new tab", async () => {
-    const { GetTheGame } = await withConfig(ALL_SET);
-    const html = renderToStaticMarkup(<GetTheGame />);
+    const { DownloadContent } = await withConfig(ALL_SET);
+    const html = renderToStaticMarkup(<DownloadContent onClose={noop} />);
     const { URLS, INSTALLER_URL } = ALL_SET;
     expect(html).toContain(`<a class="big fill" href="${INSTALLER_URL}">Download the installer</a>`);
     expect(html.match(/Download the installer/g)).toHaveLength(1);
