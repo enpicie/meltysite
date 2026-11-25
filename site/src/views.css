@@ -75,6 +75,10 @@ a.big.fill:hover, button.big.fill:hover { color: var(--accent-ink); }
 a.rowlink:hover { border-color: var(--accent); }
 .rowlink strong { font-family: var(--display); letter-spacing: .06em; }
 .rowlink .sub { color: var(--muted); font-size: 13px; }
+/* A Discord server's icon beside the row's text, round as Discord shows it. */
+.rowlink.with-icon { grid-template-columns: 40px 1fr; align-items: center; column-gap: 12px; }
+.row-icon { display: block; border-radius: 50%; }
+.row-text { display: grid; gap: 2px; }
 .rule { border: 0; border-top: 1px dashed var(--line); margin: 0; }
 .example {
   justify-self: start; font-family: var(--mono); font-size: 11px;

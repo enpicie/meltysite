@@ -8,6 +8,7 @@ import * as real from "meltysite-site-shared/config";
 import { vi } from "vitest";
 
 const CONFIG = "meltysite-site-shared/config";
+const ICONS = "../src/discordIcons.ts";
 
 type Urls = {
   watchMelty: string;
@@ -23,6 +24,8 @@ export type ConfigOverrides = {
   URLS?: Urls;
   HOME_ART?: { landscape: string | null; portrait: string | null };
   DISCORD?: typeof real.DISCORD;
+  /** In place of the generated DISCORD_ICONS map (site/src/discordIcons.ts). */
+  ICONS?: Readonly<Record<string, string>>;
 };
 
 /** Every undecided URL null. */
@@ -58,6 +61,7 @@ export const ALL_SET: Required<Pick<ConfigOverrides, "INSTALLER_URL" | "URLS">> 
 export async function withConfig(overrides: ConfigOverrides) {
   vi.resetModules();
   vi.doMock(CONFIG, () => ({ ...real, ...overrides }));
+  if (overrides.ICONS) vi.doMock(ICONS, () => ({ DISCORD_ICONS: overrides.ICONS }));
   const [home, download, learn, nav, discord] = await Promise.all([
     import("../src/pages/Home.tsx"),
     import("../src/Download.tsx"),
@@ -70,6 +74,7 @@ export async function withConfig(overrides: ConfigOverrides) {
 
 export function resetConfig() {
   vi.doUnmock(CONFIG);
+  vi.doUnmock(ICONS);
   vi.resetModules();
 }
 

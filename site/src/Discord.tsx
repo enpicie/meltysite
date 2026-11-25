@@ -1,11 +1,14 @@
 /**
  * The home page's Discord button and its modal: Noah's text, then one tab per region
  * with that region's servers. Everything shown comes from DISCORD in
- * site-shared/config.ts. The dialog itself (open, close, focus, content mounted only while
+ * site-shared/config.ts; each server's icon from DISCORD_ICONS (discordIcons.ts, generated
+ * by `npm run discord:icons`). The dialog itself (open, close, focus, content mounted only while
  * open, so no invite link is in the page until then) is the site's one modal, Modal.tsx.
  */
 import { DISCORD, type DiscordRegion } from "meltysite-site-shared/config";
+import { discordInviteCode } from "meltysite-site-shared/discordInvite";
 import { useRef, useState, type KeyboardEvent } from "react";
+import { DISCORD_ICONS } from "./discordIcons.ts";
 import { ModalBody, ModalButton } from "./Modal.tsx";
 import { Row } from "./Page.tsx";
 
@@ -77,7 +80,7 @@ function RegionTabs({ regions }: { regions: readonly DiscordRegion[] }) {
           hidden={index !== selected}
         >
           {region.links.map((link) => (
-            <Row key={`${link.label} ${link.url}`} title={link.label} sub={link.handle} href={link.url} />
+            <Row key={`${link.label} ${link.url}`} title={link.label} sub={link.handle} href={link.url} icon={DISCORD_ICONS[discordInviteCode(link.url) ?? ""]} />
           ))}
         </div>
       ))}

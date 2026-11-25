@@ -9,6 +9,7 @@
   },
   "exports": {
     "./config": "./config.ts",
+    "./discordInvite": "./discordInvite.ts",
     "./SiteNav": "./SiteNav.tsx",
     "./combobox": "./combobox/combobox.ts",
     "./combobox/filter": "./combobox/filter.ts",
