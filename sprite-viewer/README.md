@@ -64,7 +64,7 @@ If `MBAACC_DATA` isn't set, the page says "No game data loaded" and tells you to
   ignored; names that start with it come first) and the first match is highlighted. ↓ / ↑ move
   the highlight, Enter picks it, a click or tap picks an option, Esc closes the list. The field
   only ever holds a real character: leaving it (Tab included) without picking puts the current
-  name back. The code is in `src/view/combobox/`, written to be shared with the frame data page.
+  name back. The code is the site's shared field, `site-shared/combobox/` at the repo root, which the frame data page uses too.
 - **Moon**: the moon control next to it: C / F / H with the moon icons (Crescent, Full, Half);
   the tooltip names the 1 / 2 / 3 key. Specials show their own variant numbers (for example
   "9"). Switching moon keeps the pattern and frame when the new moon has them.

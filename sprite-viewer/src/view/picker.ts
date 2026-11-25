@@ -1,10 +1,10 @@
 // Character field and moon segmented control (phase-2-poc.md §UI; R3, R4, D6, D20). 2026-11-22
 // (dispatch, requirement 5): the moon buttons show Noah's moon icons and C / F / H; the full name
 // stays the accessible name and tooltip. 2026-11-24 (dispatch, tool bar): the character <select> is
-// a typeable combobox (./combobox/), and the moon buttons drop the 1 / 2 / 3 key hint.
+// a typeable combobox (the site's shared one, site-shared/combobox/), and the moon buttons drop the 1 / 2 / 3 key hint.
 import { moonLabel, type Roster, type RosterEntry } from '../data/roster';
-import { Combobox } from './combobox/combobox';
-import type { ComboGroup } from './combobox/filter';
+import { Combobox } from 'meltysite-site-shared/combobox';
+import type { ComboGroup } from 'meltysite-site-shared/combobox/filter';
 import { el, keepFocus } from './dom';
 
 /** Value of the extra option for a `?char` base that isn't in the roster (D18). */
