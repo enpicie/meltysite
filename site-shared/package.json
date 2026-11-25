@@ -4,6 +4,9 @@
   "version": "0.1.0",
   "description": "The parts every page of the site shares: the sidebar (SiteNav), the colour and font tokens with the sidebar and shell CSS, the character field (combobox), and the site config (name, nav list, every external URL). Source only: each page's own Vite build compiles it.",
   "type": "module",
+  "scripts": {
+    "test": "vitest run"
+  },
   "exports": {
     "./config": "./config.ts",
     "./SiteNav": "./SiteNav.tsx",
@@ -13,5 +16,9 @@
   },
   "peerDependencies": {
     "react": "19.3.1"
+  },
+  "devDependencies": {
+    "jsdom": "29.1.1",
+    "vitest": "5.1.0"
   }
 }
