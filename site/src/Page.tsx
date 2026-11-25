@@ -43,18 +43,31 @@ export function ExternalLink({ href, className, children }: { href: string | nul
   );
 }
 
-/** One of the wireframe's row links: a title over a short line (if any), leaving the site. */
-export function Row({ title, sub, href }: { title: string; sub?: string; href: string | null }) {
-  const inner = (
+/**
+ * One of the wireframe's row links: a title over a short line (if any), leaving the site.
+ * With an `icon` (a Discord server's), a 40px round image sits beside the text; it is
+ * decorative, since the title names the server. Without one the row is unchanged.
+ */
+export function Row({ title, sub, href, icon }: { title: string; sub?: string; href: string | null; icon?: string }) {
+  const text = (
     <>
       <strong className="ext">{title}</strong>
       {sub && <span className="sub">{sub}</span>}
     </>
   );
-  return href ? (
-    <a className="rowlink" href={href} target="_blank" rel="noopener noreferrer">{inner}</a>
+  const inner = icon ? (
+    <>
+      <img className="row-icon" src={icon} alt="" width={40} height={40} />
+      <span className="row-text">{text}</span>
+    </>
   ) : (
-    <div className="rowlink">{inner}</div>
+    text
+  );
+  const className = icon ? "rowlink with-icon" : "rowlink";
+  return href ? (
+    <a className={className} href={href} target="_blank" rel="noopener noreferrer">{inner}</a>
+  ) : (
+    <div className={className}>{inner}</div>
   );
 }
 

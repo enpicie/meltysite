@@ -17,7 +17,8 @@ sprite-viewer/ the sprite viewer (/sprite-viewer/): plain TypeScript, with the s
 installer/     the game installer build. Not part of the npm workspaces.
 terraform/     the frame data API's infrastructure.
 design/        the wireframe (design/wireframe.html) the layout follows.
-scripts/       assemble.mjs (builds dist/) and preview.mjs (serves it).
+scripts/       assemble.mjs (builds dist/), preview.mjs (serves it) and discord-icons.ts (updates the
+               Discord server icons).
 ```
 
 `site-shared`, `site`, `frame-data` and `sprite-viewer` are npm workspaces: one
@@ -51,5 +52,9 @@ cd frame-data && npm start       # the frame data page on 5184, its fixture API 
   as plain text instead of a link.
 - **Placeholders:** every piece of stand-in copy, URL and art slot is marked with the word
   `PLACEHOLDER`; one search finds them all.
+- **The Discord server icons:** `npm run discord:icons` (Node 22.18 or later) downloads each
+  invite's server icon from Discord into `site/public/discord-icons/` and rewrites
+  `site/src/discordIcons.ts`, the map the Discord modal reads. Commit both. Run it after
+  changing an invite in `DISCORD`, or if a server changes its icon.
 - **A new page:** a folder with an `index.html` under `site/`, listed in `PAGES` in
   `site/vite.config.ts`, and in `NAV_GROUPS` if it belongs in the sidebar.
