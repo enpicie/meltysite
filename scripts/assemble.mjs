@@ -12,8 +12,8 @@ const out = join(root, "dist");
 const PARTS = [
   ["site/dist", ""],
   ["frame-data/web/dist", "frame-data"],
-  // Built for base /sprite-viewer/. Its game data is never here: the site serves it from
-  // /sprite-viewer/data/ (uploaded once by hand), the preview from MBAACC_DATA.
+  // Built for base /sprite-viewer/. Its game data is never here: the preview serves it from
+  // MBAACC_DATA; where the deployed site keeps it is undecided (sprite-viewer/README.md).
   ["sprite-viewer/dist", "sprite-viewer"],
 ];
 

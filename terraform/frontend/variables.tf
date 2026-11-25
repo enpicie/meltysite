@@ -15,6 +15,7 @@ variable "aws_region" {
 }
 
 variable "domain_name" {
-  description = "Custom domain name for the site (e.g. melty.example.com): SITE_DOMAIN_NAME in .github/deployment.env"
+  description = "Custom domain name for the site (e.g. melty.example.com), or empty for none: the site is then served at the distribution's *.cloudfront.net address"
   type        = string
+  default     = ""
 }

@@ -5,9 +5,13 @@ provider "aws" {
   region = "us-east-1"
 }
 
+# Only with a custom domain (local.domain_name in main.tf). Without one, neither resource
+# exists: no certificate is requested and nothing waits on DNS.
 resource "aws_acm_certificate" "cert" {
+  count = local.domain_name == null ? 0 : 1
+
   provider          = aws.us_east_1
-  domain_name       = var.domain_name
+  domain_name       = local.domain_name
   validation_method = "DNS"
 
   tags = {
@@ -21,8 +25,10 @@ resource "aws_acm_certificate" "cert" {
 }
 
 resource "aws_acm_certificate_validation" "cert" {
+  count = local.domain_name == null ? 0 : 1
+
   provider        = aws.us_east_1
-  certificate_arn = aws_acm_certificate.cert.arn
+  certificate_arn = aws_acm_certificate.cert[0].arn
   # The DNS validation record is added by hand at the domain's DNS provider (one-time setup,
-  # as for find-my-fgc). The first apply waits here until the certificate is issued.
+  # as for find-my-fgc). The first apply with a domain waits here until the certificate is issued.
 }

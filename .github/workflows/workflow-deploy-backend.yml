@@ -1,0 +1,155 @@
+name: 'Build and Deploy Backend via Terraform'
+
+# The frame data API: a Lambda behind an API Gateway HTTP API (terraform/backend), the
+# mechanics adomi-san-bot uses. It runs before the frontend is built and gives the frontend
+# build its URL (output api_url): the frame data page needs that URL at build time.
+
+on:
+  workflow_call:
+    inputs:
+      aws_region:
+        description: AWS Region to deploy to
+        required: true
+        type: string
+      app_name:
+        description: Name of the application (APP_NAME); the backend is <app_name>-backend
+        required: true
+        type: string
+      deployment_env:
+        description: Environment to deploy to (e.g., dev, prod)
+        required: true
+        type: string
+      artifact_s3_bucket:
+        description: S3 bucket name for storing build artifacts
+        required: true
+        type: string
+      node_version:
+        description: Node.js major version (Lambda runtime and bundle build)
+        required: true
+        type: string
+      lambda_architecture:
+        description: Lambda architecture (x86_64 or arm64)
+        required: true
+        type: string
+      table_name:
+        description: DynamoDB table the API reads
+        required: true
+        type: string
+      allowed_origins:
+        description: Comma-separated CORS origins ("*" for any)
+        required: true
+        type: string
+      app_version:
+        description: Version of the application
+        required: false
+        type: string
+    outputs:
+      api_url:
+        description: The frame data endpoint (terraform/backend output api_url)
+        value: ${{ jobs.deploy-backend.outputs.api_url }}
+    secrets:
+      AWS_ROLE_ARN_S3:
+        required: true
+      AWS_ROLE_ARN_LAMBDA_APIGW_DDB_SQS:
+        required: true
+
+jobs:
+  build-backend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ./frame-data
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ inputs.node_version }}
+          cache: 'npm'
+          cache-dependency-path: package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      # esbuild bundle: api/dist/index.mjs, AWS SDK included (handler index.handler)
+      - name: Build Lambda bundle
+        run: npm run build:api
+
+      - name: Upload Lambda bundle artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-dist
+          path: frame-data/api/dist/
+          retention-days: 1
+
+  deploy-backend:
+    needs: build-backend
+    runs-on: ubuntu-latest
+    env:
+      # Lambda zip folder and name prefix in the artifact bucket, and TF_VAR_app_name:
+      # find-my-fgc's <app>-backend.
+      BACKEND_NAME: ${{ inputs.app_name }}-backend
+    outputs:
+      api_url: ${{ steps.get-api-url.outputs.api_url }}
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      # Downloaded outside the workspace on purpose: the upload action runs its own
+      # actions/checkout, which cleans untracked files from the workspace.
+      - name: Download Lambda bundle artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: backend-dist
+          path: ${{ runner.temp }}/backend-dist
+
+      - name: Upload Latest Lambda Zip to S3 - Backend
+        uses: enpicie/gh-action-workflow-upload-lambda-zip@v0.3.0
+        with:
+          source_directory: ${{ runner.temp }}/backend-dist
+          app_name: ${{ env.BACKEND_NAME }}
+          artifact_name: ${{ env.BACKEND_NAME }}-latest
+          s3_bucket_name: ${{ inputs.artifact_s3_bucket }}
+          aws_region: ${{ inputs.aws_region }}
+          aws_role_arn: ${{ secrets.AWS_ROLE_ARN_S3 }}
+
+      - name: Upload Version Lambda Zip to S3 - Backend
+        if: ${{ inputs.app_version != '' }}
+        uses: enpicie/gh-action-workflow-upload-lambda-zip@v0.3.0
+        with:
+          source_directory: ${{ runner.temp }}/backend-dist
+          app_name: ${{ env.BACKEND_NAME }}
+          artifact_name: ${{ env.BACKEND_NAME }}-${{ inputs.app_version }}
+          s3_bucket_name: ${{ inputs.artifact_s3_bucket }}
+          aws_region: ${{ inputs.aws_region }}
+          aws_role_arn: ${{ secrets.AWS_ROLE_ARN_S3 }}
+
+      - name: Deploy Backend Infrastructure via Terraform
+        uses: enpicie/gh-action-workflow-terraform-run@v1.0.0
+        with:
+          aws_role_arn: ${{ secrets.AWS_ROLE_ARN_LAMBDA_APIGW_DDB_SQS }}
+          state_key: projects/${{ inputs.app_name }}/${{ inputs.deployment_env }}/backend.tfstate
+          aws_region: us-east-2 # Terraform state backend region — fixed independently of the deploy region
+          tf_directory: ./terraform/backend
+          tf_vars: |
+            TF_VAR_app_name=${{ env.BACKEND_NAME }}
+            TF_VAR_deployment_env=${{ inputs.deployment_env }}
+            TF_VAR_aws_region=${{ inputs.aws_region }}
+            TF_VAR_bucket_name=${{ inputs.artifact_s3_bucket }}
+            TF_VAR_node_runtime=${{ inputs.node_version }}
+            TF_VAR_architecture=${{ inputs.lambda_architecture }}
+            TF_VAR_table_name=${{ inputs.table_name }}
+            TF_VAR_allowed_origins=${{ inputs.allowed_origins }}
+
+      - name: Get API URL
+        id: get-api-url
+        run: |
+          API_URL=$(tofu -chdir=./terraform/backend output -raw api_url)
+          echo "api_url=$API_URL" >> $GITHUB_OUTPUT
+          echo "[debug] api_url=$API_URL"
+
+      - name: Smoke test API
+        run: |
+          STATUS=$(curl -s -o /dev/null -w '%{http_code}' "${{ steps.get-api-url.outputs.api_url }}")
+          echo "GET ${{ steps.get-api-url.outputs.api_url }} -> $STATUS"
+          test "$STATUS" = "200"

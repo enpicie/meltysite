@@ -2,9 +2,9 @@ data "aws_s3_bucket" "lambda_bucket" {
   bucket = var.bucket_name
 }
 
-# Uploaded by enpicie/gh-action-workflow-upload-lambda-zip in workflow-deploy.yml:
-# s3://<bucket>/<app_name>/<app_name>-latest.zip, containing index.mjs at the root
-# (the esbuild bundle from `npm run build:api`, AWS SDK included).
+# Uploaded by enpicie/gh-action-workflow-upload-lambda-zip in workflow-deploy-backend.yml:
+# s3://<bucket>/<app_name>/<app_name>-latest.zip (app_name is meltysite-backend), containing
+# index.mjs at the root (the esbuild bundle from `npm run build:api`, AWS SDK included).
 data "aws_s3_object" "lambda_zip_latest" {
   bucket = var.bucket_name
   key    = "${var.app_name}/${var.app_name}-latest.zip"

@@ -1,4 +1,4 @@
-name: 'Build Frame Data API and Sprite Viewer'
+name: 'Build Frontend'
 
 on:
   workflow_call:
@@ -7,13 +7,16 @@ on:
         description: Node.js major version (matches the Lambda runtime)
         required: true
         type: string
+      api_url:
+        description: The deployed frame data API's URL (the api_url output of terraform/backend), baked into the frame data page
+        required: true
+        type: string
 
+# The backend half (the Lambda bundle) is built in workflow-deploy-backend.yml, which runs
+# before this one: the frame data page needs the deployed API's URL at build time.
 jobs:
-  build-api:
+  build-frontend:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: ./frame-data
     steps:
       - uses: actions/checkout@v4
 
@@ -21,48 +24,32 @@ jobs:
         with:
           node-version: ${{ inputs.node_version }}
           cache: 'npm'
-          cache-dependency-path: package-lock.json
 
       - name: Install dependencies
         run: npm ci
 
-      # esbuild bundle: api/dist/index.mjs, AWS SDK included (handler index.handler)
-      - name: Build Lambda bundle
-        run: npm run build:api
+      # Without it the page would fall back to /api/frame-data, which the deployed site
+      # doesn't serve, and the release would publish a frame data page that can't load.
+      - name: Check the API URL is set
+        env:
+          VITE_API_URL: ${{ inputs.api_url }}
+        run: |
+          if [ -z "$VITE_API_URL" ]; then
+            echo "::error::api_url is empty: the deploy-backend job gave no API URL to build the frame data page against."
+            exit 1
+          fi
+          echo "VITE_API_URL=$VITE_API_URL"
 
-      - name: Upload Lambda bundle artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: frame-data-api-dist
-          path: frame-data/api/dist/
-          retention-days: 1
-
-  # The frame data page is built in the deploy instead: it needs the API URL, which only
-  # exists after the API's apply. The sprite viewer needs nothing from the deploy.
-  build-sprite-viewer:
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: ./sprite-viewer
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: ${{ inputs.node_version }}
-          cache: 'npm'
-          cache-dependency-path: package-lock.json
-
-      - name: Install dependencies
-        run: npm ci
-
-      # base /sprite-viewer/; reads its data from /sprite-viewer/data (VITE_DATA_URL unset)
-      - name: Build page
+      # Every package, then scripts/assemble.mjs lays out dist/ as the site is served:
+      # / (with /learn/ and /events/), /frame-data/ and /sprite-viewer/.
+      - name: Build frontend
         run: npm run build
+        env:
+          VITE_API_URL: ${{ inputs.api_url }}
 
-      - name: Upload page artifact
+      - name: Upload dist artifact
         uses: actions/upload-artifact@v4
         with:
-          name: sprite-viewer-dist
-          path: sprite-viewer/dist/
+          name: frontend-dist
+          path: dist/
           retention-days: 1

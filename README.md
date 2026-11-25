@@ -1,7 +1,7 @@
 # meltysite
 
-The community site for Melty Blood Actress Again Current Code. Built locally for now;
-hosting (S3 + CloudFront) is not set up on `main`.
+The community site for Melty Blood Actress Again Current Code. The release pipeline
+publishes it to S3 + CloudFront (see [Deploy](#deploy)); nothing is deployed yet.
 
 ```
 site-shared/   what every page shares: the sidebar (SiteNav.tsx), the tokens and sidebar/shell
@@ -18,7 +18,8 @@ sprite-viewer/ the sprite viewer (/sprite-viewer/): plain TypeScript, with the s
                viewer doesn't start. See
                sprite-viewer/README.md. Its game data is never in git.
 installer/     the game installer build. Not part of the npm workspaces.
-terraform/     the frame data API's infrastructure.
+terraform/     frontend/ (the site: an S3 bucket behind CloudFront) and backend/ (the frame data
+               API: Lambda + API Gateway). See Deploy below.
 design/        the wireframe (design/wireframe.html) the layout follows.
 scripts/       dev.mjs (the whole site from source, with live reload), assemble.mjs (builds dist/),
                preview.mjs (serves it) and discord-icons.ts (updates the Discord server icons).
@@ -73,4 +74,57 @@ cd frame-data && npm start       # the frame data page on 5184, its fixture API 
   `site/src/discordIcons.ts`, the map the Discord modal reads. Commit both. Run it after
   changing an invite in `DISCORD`, or if a server changes its icon.
 - **A new page:** a folder with an `index.html` under `site/`, listed in `PAGES` in
-  `site/vite.config.ts`, and in `NAV_GROUPS` if it belongs in the sidebar.
+  `site/vite.config.ts`, and in `NAV_GROUPS` if it belongs in the sidebar. The release
+  publishes it with no pipeline change (see Deploy).
+
+## Deploy
+
+GitHub Actions, in the shape of find-my-fgc's pipeline. Push a tag starting with `v` (e.g.
+`v0.1.0`) or run **Release Pipeline** by hand from the Actions tab.
+`.github/workflows/release.yml` then runs:
+
+1. **config**: reads `.github/deployment.env` (app name, region, environment, the Lambda
+   artifact bucket, Node runtime, Lambda architecture, table, allowed origins).
+2. **test**: `workflow-test.yml`, the same tests CI runs on pull requests (`test.yml`).
+3. **deploy-backend**: `workflow-deploy-backend.yml` builds the frame data API's Lambda
+   bundle, uploads it, applies `terraform/backend/` and checks the API answers. Its output is
+   the API's URL. See "Deploy" in `frame-data/README.md`.
+4. **build**: `workflow-build.yml`, `npm ci` and `npm run build` at the repo root with
+   `VITE_API_URL` set to that URL; uploads the root `dist/` (the whole site) as the
+   `frontend-dist` artifact.
+5. **deploy**: `workflow-deploy.yml`:
+   - applies `terraform/frontend/` (`enpicie/tf-module-s3-cloudfront-website` v1.2.0; bucket
+     `meltysite-frontend`; state at `projects/meltysite/<env>/frontend.tfstate`);
+   - uploads `frontend-dist` to the bucket root with `enpicie/gh-action-workflow-s3-upload`,
+     which runs `aws s3 sync --delete`: anything in the bucket that isn't in the build is
+     deleted;
+   - stores each folder's `index.html` under the folder's own key too (`learn/`, `events/`,
+     `frame-data/`, `sprite-viewer/`, and any page folder added later), found by walking the
+     artifact. CloudFront asks S3 for the key `learn/` when `/learn/` is requested, and the
+     module only answers `/` with `index.html` by itself;
+   - invalidates CloudFront and prints the site's URL in the run's summary.
+
+The backend goes first because the frame data page needs the API's URL at build time, and API
+Gateway only gives that URL once the backend is applied.
+
+**The domain.** None today: the site is served at its CloudFront address
+(`https://<id>.cloudfront.net/`), which the release prints. To use a domain, set `DOMAIN_NAME`
+at the top of the deploy job in `workflow-deploy.yml`. The next release then requests a
+certificate in us-east-1 and waits for it: add its DNS validation record by hand at the DNS
+provider (the record is in ACM in the AWS console), then point the domain (a CNAME) at the
+CloudFront address.
+
+**URLs the site has no page for.** The module answers every missing file (S3's 403) with
+`/index.html` and a 200, for single-page apps. So an unknown URL shows the home page, and so
+does a page URL without its trailing slash (`/learn`, `/frame-data`). The sidebar's links
+all have the slash (`NAV_GROUPS` in `site-shared/config.ts`).
+
+**The sprite viewer's game data** is not part of any release, and where it lives on the
+deployed site is undecided; until then the deployed sprite viewer has no data. See "The game
+data on the site (once)" in `sprite-viewer/README.md`.
+
+**AWS roles** are `enpicie` organization secrets published by `aws-tf-iam-roles`, so this repo
+adds no secrets of its own, but it has to live in the `enpicie` org:
+`AWS_ROLE_ARN_S3_CLOUDFRONT` (the site's Terraform, upload and invalidation), and
+`AWS_ROLE_ARN_S3` and `AWS_ROLE_ARN_LAMBDA_APIGW_DDB_SQS` (the backend; see
+`frame-data/README.md`).

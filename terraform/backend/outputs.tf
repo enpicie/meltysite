@@ -1,5 +1,5 @@
 output "api_url" {
-  description = "The frame data endpoint. Build the page with VITE_API_URL set to this."
+  description = "The frame data endpoint. The release builds the site with VITE_API_URL set to this."
   value       = "${aws_apigatewayv2_stage.env_stage.invoke_url}/frame-data"
 }
 

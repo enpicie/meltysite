@@ -154,7 +154,7 @@ differs from the API's Crescent, Half, Full.
 | `AWS_PROFILE` | dev API | SDK default | Credentials for `start:dynamodb` |
 | `VITE_API_URL` | `npm run build:web` | `/api/frame-data` | The API URL the built page calls (baked in at build time) |
 
-In the Lambda these are set by Terraform (`terraform/frame-data-api/` at the repo root)
+In the Lambda these are set by Terraform (`terraform/backend/` at the repo root)
 from `.github/deployment.env` and the variables' defaults.
 
 ## Check it
@@ -170,30 +170,23 @@ CI runs the same three on every pull request and push to `main`
 
 ## Deploy
 
-**Not deployed yet.** This page is one part of the site, and it ships with the rest of
-it. The pipeline below is ready for that.
+**Not deployed yet.** The page ships with the rest of the site, and the API is the site's
+backend: the release pipeline deploys both. How a release runs is in "Deploy" in the root
+`README.md`; this section is the API's half of it.
 
-Deploys go through GitHub Actions, the same shape as find-my-fgc and adomi-san-bot.
-Push a tag starting with `v` (e.g. `v0.1.0`) or run **Release Pipeline** by hand from the
-Actions tab. `.github/workflows/release.yml` then:
+The release's **deploy-backend** job (`.github/workflows/workflow-deploy-backend.yml`) runs
+after the tests and before the site is built:
 
-1. **config**: reads `.github/deployment.env` (app name, region, environment, artifact
-   bucket, Node runtime, Lambda architecture, table, allowed origins).
-2. **test**: `workflow-test.yml`, i.e. one `npm ci` at the repo root, then typecheck, tests
-   and build in `site/` and in `frame-data/`.
-3. **build**: `workflow-build.yml`, i.e. `npm run build:api`; uploads `api/dist/` as an
-   artifact.
-4. **deploy**: `workflow-deploy.yml`:
-   - zips the bundle and uploads it with `enpicie/gh-action-workflow-upload-lambda-zip`
-     to `s3://<ARTIFACT_S3_BUCKET>/<FRAME_DATA_API_NAME>/<FRAME_DATA_API_NAME>-latest.zip`
-     (and `-<tag>.zip` for a tag);
-   - applies `terraform/frame-data-api/` with `enpicie/gh-action-workflow-terraform-run`
-     (OpenTofu, state at `projects/meltysite/<env>/frame-data-api.tfstate` in
-     `<account-id>-terraform-state`);
-   - reads the `api_url` output and checks that a `GET` returns `200`;
-   - builds the page with `VITE_API_URL` set to that URL and keeps `web/dist/` as the
-     `frame-data-web-dist` artifact for 7 days. Nothing hosts the page yet; see
-     "Plugging it into the site".
+- `build-backend`: `npm run build:api`; uploads `api/dist/` as the `backend-dist` artifact;
+- `deploy-backend`:
+  - zips the bundle and uploads it with `enpicie/gh-action-workflow-upload-lambda-zip`
+    to `s3://<ARTIFACT_S3_BUCKET>/meltysite-backend/meltysite-backend-latest.zip`
+    (and `meltysite-backend-<tag>.zip` for a tag); `meltysite-backend` is `<APP_NAME>-backend`;
+  - applies `terraform/backend/` with `enpicie/gh-action-workflow-terraform-run`
+    (OpenTofu, `TF_VAR_app_name=meltysite-backend`, state at
+    `projects/meltysite/<env>/backend.tfstate` in `<account-id>-terraform-state`);
+  - reads the `api_url` output, checks that a `GET` returns `200`, and hands the URL to the
+    site's build, which bakes it into this page as `VITE_API_URL`.
 
 **AWS roles** come from `aws-tf-iam-roles`. It owns the roles and publishes each role's
 ARN as an `enpicie` **organization secret**, so this repo adds no secrets of its own. Its
@@ -209,11 +202,11 @@ lacks the CloudWatch policy, and Terraform needs that policy to tag and read the
 it creates. The execution role must be named `LambdaExecutionRole-*`, because the Lambda
 policy in aws-tf-iam-roles only lets these roles create and pass roles with that prefix.
 
-**What Terraform creates** (`terraform/frame-data-api/`):
+**What Terraform creates** (`terraform/backend/`):
 
 | Resource | Name | Notes |
 |---|---|---|
-| Lambda function | `<FRAME_DATA_API_NAME>-<env>` | `nodejs22.x`, arm64, 256 MB, 15 s; handler `index.handler`; code from the S3 zip |
+| Lambda function | `meltysite-backend-<env>` (`<app_name>-<env>`) | `nodejs22.x`, arm64, 256 MB, 15 s; handler `index.handler`; code from the S3 zip |
 | IAM role and inline policy | `LambdaExecutionRole-<function>` | `dynamodb:Scan` on the one table; write to its own log group |
 | CloudWatch log group | `/aws/lambda/<function>` | 30-day retention |
 | HTTP API (API Gateway v2) | `<function>-api` | Routes `GET`, `HEAD`, `OPTIONS` on `/frame-data`; anything else is API Gateway's 404 |
@@ -276,9 +269,12 @@ reserving fails on accounts whose unreserved pool would drop below AWS's minimum
   `site-shared/vite-plugin.ts`.
   The character field in the bar is the page's only way to pick a character (there is no
   list beside the moves); below 720px the sidebar folds behind a Menu button.
-- The release pipeline builds the page against the deployed API and keeps it as the
-  `frame-data-web-dist` artifact. When the site has hosting (S3 + CloudFront, e.g. with
-  `enpicie/tf-module-s3-cloudfront-website` as find-my-fgc does), upload that build there.
-- If the site ends up behind CloudFront, you can route `/api/frame-data` to the API Gateway
-  stage as a second origin. The page's default `VITE_API_URL` (`/api/frame-data`) then works
-  with no CORS at all, and CloudFront caches the response for `cache_max_age_seconds`.
+- The release builds the whole site against the deployed API (`VITE_API_URL` set to its
+  `api_url`) and uploads it to the site's S3 bucket behind CloudFront (`terraform/frontend/`,
+  `enpicie/tf-module-s3-cloudfront-website` as find-my-fgc uses). The page calls API Gateway
+  directly, cross-origin; `ALLOWED_ORIGINS` is `*`.
+- The site is behind CloudFront, so `/api/frame-data` could be routed to the API Gateway
+  stage as a second origin. The page's default `VITE_API_URL` (`/api/frame-data`) would then
+  work with no CORS at all, the build would no longer wait on the API's apply, and CloudFront
+  would cache the response for `cache_max_age_seconds`. The shared module (v1.2.0) has one
+  origin and no input for a second, so that is a module change; not done.
