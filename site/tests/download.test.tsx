@@ -6,13 +6,15 @@
  * What markup can't show: the repo's tests run in Node with no DOM, so showModal(), focus,
  * Escape and the backdrop click are proven in the browser run (build report, "Download modal").
  */
-import { DOWNLOAD } from "meltysite-site-shared/config";
+import { DISCORD, DOWNLOAD } from "meltysite-site-shared/config";
+import { discordInviteCode } from "meltysite-site-shared/discordInvite";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
-import { DiscordContent } from "../src/Discord.tsx";
+import { afterEach, describe, expect, it } from "vitest";
 import { DownloadContent } from "../src/Download.tsx";
 import { Home } from "../src/pages/Home.tsx";
-import { escapeHtml } from "./withConfig.ts";
+import { escapeHtml, resetConfig, withConfig } from "./withConfig.ts";
+
+afterEach(resetConfig);
 
 const noop = () => {};
 
@@ -61,10 +63,18 @@ describe("the Download modal's content", () => {
     expect(html).not.toContain("Buy the game to support the developer.");
   });
 
-  it("shares the modal's frame with the Discord modal: same body, head and Close", () => {
-    const discord = renderToStaticMarkup(<DiscordContent onClose={noop} />);
-    const frame = (s: string) => s.replace(/<h2 id="[^"]*">[^<]*<\/h2>/, "<h2/>").slice(0, s.indexOf("Close") + 20);
-    expect(frame(html).startsWith('<div class="modal-body"><div class="modal-head"><h2/><button type="button" class="modal-close">Close</button></div>')).toBe(true);
-    expect(frame(discord).startsWith('<div class="modal-body"><div class="modal-head"><h2/><button type="button" class="modal-close">Close</button></div>')).toBe(true);
+  // Compared from the modal body on: React's server renderer writes a <link rel="preload">
+  // for each <img> ahead of the markup (the Discord icons); the site's client render does
+  // not. Discord is checked with no icons and with an icon on every row, from maps the
+  // test sets, not from the generated discordIcons.ts.
+  it("shares the modal's frame with the Discord modal: same body, head and Close", async () => {
+    const FRAME = '<div class="modal-body"><div class="modal-head"><h2/><button type="button" class="modal-close">Close</button></div>';
+    const frame = (s: string) => s.slice(s.indexOf('<div class="modal-body">')).replace(/<h2 id="[^"]*">[^<]*<\/h2>/, "<h2/>");
+    expect(frame(html).startsWith(FRAME)).toBe(true);
+    const codes = DISCORD.regions.flatMap((region) => region.links.map((link) => discordInviteCode(link.url)!));
+    for (const ICONS of [{}, Object.fromEntries(codes.map((code) => [code, `/icons/${code}.png`]))]) {
+      const { DiscordContent } = await withConfig({ ICONS });
+      expect(frame(renderToStaticMarkup(<DiscordContent onClose={noop} />)).startsWith(FRAME), JSON.stringify(ICONS)).toBe(true);
+    }
   });
 });

@@ -8,6 +8,7 @@
  * (build report, "Discord modal").
  */
 import { DISCORD } from "meltysite-site-shared/config";
+import { discordInviteCode } from "meltysite-site-shared/discordInvite";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it } from "vitest";
 import { DiscordContent } from "../src/Discord.tsx";
@@ -75,13 +76,23 @@ describe("the modal's content", () => {
     });
   });
 
-  it("lists each region's links in its panel: label, the handle if any, and the invite in a new tab", () => {
-    const all = panels(html);
+  // Every other invite gets an icon, from a map the test sets (not the generated one), so
+  // rows with and without an icon are both checked whatever discordIcons.ts holds.
+  it("lists each region's links in its panel: icon if mapped, label, the handle if any, and the invite in a new tab", async () => {
+    const codes = [...new Set(allLinks(DISCORD.regions).map((link) => discordInviteCode(link.url)!))];
+    const ICONS = Object.fromEntries(codes.filter((_, i) => i % 2 === 0).map((code) => [code, `/icons/${code}.png`]));
+    const { DiscordContent: Content } = await withConfig({ ICONS });
+    const all = panels(renderToStaticMarkup(<Content onClose={noop} />));
+    const row = /<a class="rowlink(?: with-icon)?" href="([^"]*)" ([^>]*)>(?:<img class="row-icon" src="([^"]*)" alt="" width="40" height="40"\/><span class="row-text">)?<strong class="ext">([^<]*)<\/strong>(?:<span class="sub">([^<]*)<\/span>)?(?:<\/span>)?<\/a>/g;
     DISCORD.regions.forEach((region, index) => {
-      const rows = [...all[index]!.matchAll(/<a class="rowlink" href="([^"]*)" ([^>]*)><strong class="ext">([^<]*)<\/strong>(?:<span class="sub">([^<]*)<\/span>)?<\/a>/g)];
-      expect(rows.map((m) => [m[3], m[4], m[1]])).toEqual(region.links.map((link) => [escapeHtml(link.label), link.handle, link.url]));
-      for (const row of rows) expect(row[2]).toBe(OUT);
+      const rows = [...all[index]!.matchAll(row)];
+      expect(rows.map((m) => [m[3], m[4], m[5], m[1]])).toEqual(
+        region.links.map((link) => [ICONS[discordInviteCode(link.url)!], escapeHtml(link.label), link.handle, link.url]),
+      );
+      for (const match of rows) expect(match[2]).toBe(OUT);
     });
+    expect(Object.keys(ICONS).length).toBeGreaterThan(0);
+    expect(Object.keys(ICONS).length).toBeLessThan(codes.length);
   });
 });
 
