@@ -6,7 +6,7 @@
 
 /* ---- loading / error / empty ---- */
 .state { padding-block: 56px; display: grid; gap: 14px; justify-items: start; max-width: 640px; }
-.state h1 { font-size: 22px; letter-spacing: .08em; text-transform: uppercase; }
+.state h1 { font-size: 22px; letter-spacing: .12em; text-transform: uppercase; } /* as the site's panel and modal titles */
 .btn {
   cursor: pointer; padding: 9px 16px; background: var(--stage); border: 1.5px solid var(--ink);
   font-family: var(--display); font-weight: 700; font-size: 12px; letter-spacing: .12em; text-transform: uppercase;
