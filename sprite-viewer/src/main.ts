@@ -12,7 +12,7 @@
 // 2026-11-24 (dispatch, sprite viewer into the shell): the page is a page of the site, with the
 // shared sidebar (./site) and the site's tokens; the shortcuts leave the sidebar's own keys alone.
 // 2026-11-25 (dispatch, narrow-screen notice): ./page is the entry now (sidebar, CSS) and imports
-// this module only when the screen is wider than 720px; setLive turns the viewer off and on as
+// this module only when the screen is wider than 900px (./view/narrow); setLive turns the viewer off and on as
 // the screen crosses that width.
 import type { DataSource } from './data/DataSource';
 import { httpSource, siteDataUrl } from './data/httpSource';
@@ -120,7 +120,7 @@ const inFlight = new Set<string>();
 const misses = new Map<string, { text: string; meta: SpriteMeta }>();
 
 let rafId = 0;
-/** False while the screen is 720px or under and the notice shows in place of the viewer (setLive). */
+/** False while the screen is 900px or under and the notice shows in place of the viewer (setLive). */
 let live = true;
 
 function currentPattern(): ListedPattern | null {
@@ -701,7 +701,7 @@ function run(a: Action): void {
 }
 
 /**
- * Called by ./page as the screen crosses 720px. Off: playback stops, the shortcuts do nothing,
+ * Called by ./page as the screen crosses 900px. Off: playback stops, the shortcuts do nothing,
  * and focus leaves a viewer control the notice has hidden, so a key can't press it. On again:
  * everything is as it was left, paused.
  */

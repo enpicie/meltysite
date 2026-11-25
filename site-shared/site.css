@@ -25,6 +25,13 @@
   --sel: color-mix(in srgb, var(--accent) 30%, var(--panel));
   /* One height for fields and buttons in a bar; 44px where the screen is a phone's. */
   --control-h: 38px;
+  /* 2026-11-25 (dispatch, tool bars compact): the tools' controls (the sprite viewer, frame
+     data and their shared character field) are compact: 30px. That holds 15px text on its
+     1.5 line with the 1px borders and a little air, and the 20px moon icons with 5px above and
+     below, and sits with the viewer's 28px readout eye; it is above the 24px pointer target.
+     On a phone it is --control-h again (frame data is used by touch there). The site's pages
+     keep --control-h. */
+  --tool-control-h: 30px;
   /* Motion (Emil Kowalski's curves): short, ease-out, only where it tells you something. */
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --dur-fast: 140ms;
@@ -36,7 +43,7 @@
   color-scheme: dark;
 }
 @media (max-width: 720px) {
-  :root { --control-h: 44px; }
+  :root { --control-h: 44px; --tool-control-h: 44px; }
 }
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }

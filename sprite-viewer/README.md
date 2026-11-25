@@ -93,6 +93,14 @@ If `MBAACC_DATA` isn't set, the page says "No game data loaded" and tells you to
 - **Transport**: first, previous, play/pause, next, last, a scrubber, and the frame position
   and duration. Playback runs at 60 game frames per second using each frame's duration tag,
   and loops.
+- **The bar**: the character field, the moons, the palette number, Export PNG and Include boxes,
+  on one row at every width the viewer is shown at. There is no visible title (the page's
+  heading is there for screen readers; the sidebar marks the page). The controls are the tools'
+  compact height, 30px (`--tool-control-h` in `site-shared/site.css`), as on the frame data
+  page; the pattern search, the overlay toggles, the transport and the zoom buttons share it.
+  When the window narrows, the empty space before Export PNG goes first, then the character
+  field, down to the width that still shows the longest name. The palette number has a fixed
+  width, so stepping the palette moves nothing.
 - **Readout**: hidden by default; the eye button in the stage's upper right corner, or `R`,
   shows it as light text over the stage, under the eye (pattern, game name and note when a
   display name replaces it, moon, source file, frame, duration, sprite, offset, every box).
@@ -201,12 +209,14 @@ root). This page is the `sprite-viewer/` folder in it, next to `frame-data/`:
   (box categories, origin, ground, the legend) are the viewer's own, and exports are unchanged.
   In the sidebar and on its skip link, the keys are the browser's; everywhere else on the page
   the shortcuts below apply.
-- **Narrow screens (720px wide or less**, the width where the site's sidebar folds into a bar
-  with a Menu button; 2026-11-25): the page shows the site's top bar, the heading and one line,
+- **Narrow screens (900px wide or less**; 2026-11-25): the page shows the site's sidebar (or,
+  at 720px and under, its top bar with a Menu button), the heading "Sprite viewer" and one line,
   "The sprite viewer needs a wider screen." (a placeholder, marked in `index.html`), in place of
-  the viewer. The viewer doesn't start there: its code isn't loaded and no game data is read.
-  It goes by the window's width only, so a phone turned sideways past 720px gets the viewer.
-  Widen the window past 720px and the viewer starts then; narrow it again and the line comes
+  the viewer. 900px is where the viewer's bar fits on one row: it needs a 898px window for the
+  widest bar (a character with four moons). The cut-off was 720px, the site's sidebar fold,
+  until the bars went compact. The viewer doesn't start there: its code isn't loaded and no game
+  data is read. It goes by the window's width only, so a phone or tablet turned sideways past
+  900px gets the viewer. Widen the window past 900px and the viewer starts then; narrow it again and the line comes
   back, playback stops and the shortcuts do nothing until it is wide again, where the viewer is
   as you left it, paused. The line is CSS (`src/style.css`), so it shows without script;
   `src/page.ts` is the page's entry and loads the viewer (`src/main.ts`) when the screen is wide.
