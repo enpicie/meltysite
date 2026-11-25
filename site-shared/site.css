@@ -87,7 +87,8 @@ button, input, select { font: inherit; color: inherit; }
 }
 /* The Menu button only shows on a phone, where the links fold away. */
 .menu {
-  display: none; cursor: pointer; background: none; border: 1px solid var(--edge); padding: 4px 10px;
+  display: none; cursor: pointer; background: none; border: 1px solid var(--edge); padding: 4px 14px;
+  min-height: var(--control-h); /* only shown on a phone: 44px to tap */
   font-size: 12px; letter-spacing: .1em; text-transform: uppercase;
 }
 .sidelinks { display: grid; gap: 2px; }
@@ -110,6 +111,8 @@ a.navlink:hover { color: var(--ink); }
     padding: 10px max(16px, env(safe-area-inset-right, 0px)) 10px max(16px, env(safe-area-inset-left, 0px));
   }
   .menu { display: block; }
+  /* 44px to tap, the text centred in it. */
+  .navlink { display: flex; align-items: center; min-height: var(--control-h); padding-block: 4px; }
   .sidelinks { display: none; }
   .side.open .sidelinks { display: grid; }
 }
