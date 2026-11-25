@@ -90,6 +90,10 @@ export class Combobox {
     list.setAttribute('role', 'listbox');
     list.setAttribute('aria-label', config.label);
     list.hidden = true;
+    // A list taller than its box scrolls, and Chromium then makes a scrolling box a Tab stop of
+    // its own. Without this, Tab from the field lands on the list, the field's blur closes it,
+    // and focus falls to the page. tabindex -1 keeps the list out of the Tab order.
+    list.tabIndex = -1;
 
     this.live.className = 'combo-sr';
     this.live.setAttribute('role', 'status');
@@ -254,6 +258,7 @@ export class Combobox {
     this.current = value;
     this.close();
     if (this.blurAfterPick) this.input.blur();
+    else this.input.select(); // focus stays: select the name so typing replaces it
     if (changed) this.onPick(value);
   }
 

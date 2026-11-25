@@ -43,8 +43,8 @@ export function ToolBar(props: {
     field.current?.setValue(props.character.name);
   }, [props.character.name, props.characters]);
 
-  // The bar wraps at some widths; publish its real height so the sticky list
-  // column and the skip-link target sit just below it.
+  // The bar wraps at some widths; publish its real height so the skip-link target
+  // (the moves pane) scrolls to just below it.
   useLayoutEffect(() => {
     const element = bar.current;
     if (!element) return;
