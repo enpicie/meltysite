@@ -4,9 +4,10 @@ import { moonLabel, moonsForBar, type Character } from "../model.ts";
 import { MOON_ICONS } from "../moonIcons.ts";
 
 /**
- * The bar across the top of the tool, as in the wireframe: title · character ·
- * moon · search. The character field is the one way to pick a character: the
- * shared combobox from site-shared, mounted into the host div below.
+ * The bar across the top of the tool: character · moon · search. The page's h1 sits
+ * here for assistive technology only (visually hidden since 2026-11-25: the sidebar
+ * already marks the page). The character field is the one way to pick a character:
+ * the shared combobox from site-shared, mounted into the host div below.
  */
 export function ToolBar(props: {
   characters: Character[];
@@ -61,7 +62,7 @@ export function ToolBar(props: {
 
   return (
     <div className="toolbar gutter" ref={bar}>
-      <h1 className="tool-title">Frame data</h1>
+      <h1 className="sr-only">Frame data</h1>
       <div className="char-select" ref={host} />
       <fieldset className="moons">
         <legend className="sr-only">Moon</legend>

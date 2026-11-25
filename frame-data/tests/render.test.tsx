@@ -26,11 +26,17 @@ describe("ToolBar", () => {
     <ToolBar characters={characters} character={akiha} moon="Half_Moon" query="5a" onCharacter={noop} onMoon={noop} onQuery={noop} />,
   );
 
-  it("has title, character field, moon radios and search, in that order", () => {
-    const order = ["tool-title", "char-select", "moons", "search"].map((cls) => html.indexOf(`class="${cls}`));
+  // Corrected 2026-11-25 (dispatch, tool bars compact): Noah took the visible "Frame data" label
+  // out of the bar; the page's h1 stays, for assistive technology, visually hidden.
+  it("has character field, moon radios and search, in that order, and the page's h1 visually hidden", () => {
+    const order = ["char-select", "moons", "search"].map((cls) => html.indexOf(`class="${cls}`));
     expect(order.every((at) => at >= 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
     expect(html).toContain('value="5a"');
+    const h1 = html.match(/<h1[\s>][^>]*>?([^<]*)<\/h1>/g) ?? [];
+    expect(h1).toHaveLength(1);
+    expect(h1[0]).toMatch(/class="[^"]*\bsr-only\b/);
+    expect(h1[0]).toMatch(/>Frame data</);
   });
 
   it("leaves the character field's inside to the combobox: no <select>, an empty host", () => {

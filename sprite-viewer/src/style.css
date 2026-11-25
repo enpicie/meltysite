@@ -41,7 +41,6 @@ body.site-page {
   display: contents;
 }
 .site-page .view {
-  container: viewer / inline-size;
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;
   height: 100vh;
@@ -96,7 +95,9 @@ select:disabled {
 }
 /* 2026-11-25 (dispatch, bar on one row): a fixed width for the longest text, "Palette 36 / 36"
    (15 characters of the mono face; 36 is the most palettes any character has), with digits of
-   one width, so stepping the palette moves nothing else in the bar. */
+   one width, so stepping the palette moves nothing else in the bar. The slot keeps that width
+   while it is empty (before a character has loaded), so nothing after it moves when the text
+   appears (tool bars compact, 2026-11-25). */
 #palette {
   flex: none;
   width: 15ch;
@@ -104,15 +105,17 @@ select:disabled {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
-#palette:empty {
-  display: none;
-}
 .spacer {
   flex: 1;
 }
 #export-boxes {
   margin: 0;
   accent-color: var(--accent);
+}
+/* The label is the checkbox's pointer target: the bar's control height, so it is 24px or more
+   to click (the box alone is 13px; 2026-11-25). */
+#export-boxes-label {
+  min-height: var(--tool-control-h);
 }
 #moons {
   display: inline-flex;
@@ -139,30 +142,27 @@ select:disabled {
   color: var(--accent-ink);
 }
 /* 2026-11-24 (dispatch, tool bar): the viewer's bar (the #bar that holds the .tool-title) takes the structure,
-   spacing and control shapes of the frame data page's bar: title, character field, moons, then
-   the tool's own controls. Colours and fonts stay this viewer's own. The names editor shares the
-   rules above and is left as it was. */
+   spacing and control shapes of the frame data page's bar: character field, moons, then the
+   tool's own controls. The names editor shares the rules above and is left as it was.
+   2026-11-25 (dispatch, tool bars compact): the title is visually hidden (the page's h1 for
+   assistive technology; the sidebar marks the page), the controls are the tools' compact
+   height (--tool-control-h), and the gaps and padding are frame data's: 8px between, 8px
+   above and below, 16px at the sides. */
 #bar:has(> .tool-title) {
-  gap: 10px 18px;
-  min-height: 60px;
-  padding: 10px 0.75rem;
+  gap: 8px;
+  padding: 8px 16px;
 }
 /* Export PNG: the bar's control height, as the field and the moons beside them. */
 #bar:has(> .tool-title) > button {
-  min-height: var(--control-h);
-  padding: 0 14px;
+  min-height: var(--tool-control-h);
+  padding: 0 10px;
 }
-.tool-title {
-  margin: 0;
-  font-size: 15px;
-  /* 700: the weight the site loads, and the frame data page's title (600 was drawn as 700 anyway). */
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  white-space: nowrap;
-}
+/* The field starts from its readable minimum (128px holds the longest name, "b_kohaku_m", with
+   the field's padding) and takes free room first, up to 220px; only then does the spacer grow.
+   So as the view narrows the empty space goes first, then the field (2026-11-25). */
 .char-select {
-  flex: 0 1 220px;
+  flex: 1000 1 128px;
+  max-width: 220px;
   min-width: 0;
 }
 /* Moons: square segments joined by their borders, the icon and the letter only. */
@@ -180,8 +180,8 @@ select:disabled {
   display: flex;
   align-items: center;
   gap: 6px;
-  min-height: var(--control-h);
-  padding: 0 12px 0 9px;
+  min-height: var(--tool-control-h);
+  padding: 0 8px 0 6px;
   margin-left: -1px;
   background: transparent;
   border: 1px solid var(--edge);
@@ -215,30 +215,6 @@ select:disabled {
   width: 20px;
   height: 20px;
 }
-/* Narrow viewer: the field takes the row's spare width, and the title gets a row to itself.
-   2026-11-24 (shell): measured on the viewer's own area (.view), not the window, since the
-   site's 200px sidebar sits beside it on wider screens. */
-@container viewer (max-width: 720px) {
-  .char-select {
-    flex: 1 1 160px;
-  }
-}
-/* 2026-11-25 (dispatch, bar on one row): above that, the field starts from its readable minimum
-   (128px holds the longest name, "b_kohaku_m", with the field's padding) and takes free room
-   first, up to its old 220px; only then does the spacer grow. So as the view narrows the
-   empty space goes first, then the field, and the bar wraps only when even that won't hold
-   (below about 888px of view; what happens there is not decided yet). */
-@container viewer (min-width: 721px) {
-  .char-select {
-    flex: 1000 1 128px;
-    max-width: 220px;
-  }
-}
-@container viewer (max-width: 560px) {
-  .tool-title {
-    flex-basis: 100%;
-  }
-}
 
 /* main grid -------------------------------------------------------------- */
 #app {
@@ -257,8 +233,8 @@ select:disabled {
 }
 #search {
   margin: 0.5rem;
-  min-height: var(--control-h);
-  padding: 0.3rem 0.5rem;
+  min-height: var(--tool-control-h);
+  padding: 0 0.5rem;
   background: var(--stage);
   border: 1px solid var(--edge);
   border-radius: 0;
@@ -330,9 +306,11 @@ select:disabled {
   flex-wrap: wrap;
   gap: 0.3rem;
 }
+/* The overlay toggles and the category chips: the tools' one compact height (2026-11-25). */
 #overlays button {
+  min-height: var(--tool-control-h);
   font-size: 12px;
-  padding: 0.15rem 0.45rem;
+  padding: 0 0.45rem;
 }
 #ov-main button[aria-pressed='true'] {
   background: var(--sel);
@@ -407,12 +385,14 @@ select:disabled {
 }
 /* The transport and zoom buttons: the bar's control height, so the viewer has one button size. */
 #transport button {
-  min-height: var(--control-h);
+  min-height: var(--tool-control-h);
 }
 #t-play {
   min-width: 2.6em;
 }
 #t-scrub {
+  /* The controls' height, so the slider is 24px or more to grab (its track stays centred). */
+  height: var(--tool-control-h);
   flex: 1;
   min-width: 8rem;
   accent-color: var(--accent);
@@ -487,15 +467,16 @@ select:disabled {
 }
 
 /* narrow screens ----------------------------------------------------------
-   2026-11-25 (dispatch, narrow-screen notice): at 720px wide and under (the width where site.css
-   folds the sidebar into the top bar; src/view/narrow.ts asks the same query) the page shows
+   2026-11-25 (dispatch, narrow-screen notice): at 900px wide and under (src/view/narrow.ts asks
+   the same query; it was the site's 720px sidebar fold until the tool bars went compact, when
+   the bar was measured to need 898px for one row; 2026-11-25) the page shows
    its heading and one line in place of the viewer, and src/page.ts doesn't start the viewer.
    Pure CSS, so it is there from the first paint, with or without script. The look is the site's
    inner pages' panel (site/src/views.css: .stage, .panel), made with the same tokens. */
 .narrow-note {
   display: none;
 }
-@media (max-width: 720px) {
+@media (max-width: 900px) {
   /* The page scrolls if the open menu is taller than the screen; never sideways. */
   body.site-page {
     overflow-y: auto;
@@ -506,6 +487,8 @@ select:disabled {
     grid-template-rows: none;
     gap: 18px;
     align-content: start;
+    /* Above 720px the shell is a full-height row beside the sidebar: don't stretch to it. */
+    align-self: start;
     width: min(640px, calc(100% - max(16px, env(safe-area-inset-left, 0px)) - max(16px, env(safe-area-inset-right, 0px))));
     height: auto;
     margin: 56px auto;
@@ -529,9 +512,20 @@ select:disabled {
   #status {
     display: none !important;
   }
-  .site-page .tool-title {
-    font-size: 22px;
+  /* The heading, visually hidden above this width (it is .sr-only in index.html), shows here
+     as the panel's title: the site's panel heading (views.css .panel h1). */
+  .site-page #tool-title {
+    position: static;
+    width: auto;
+    height: auto;
+    margin: 0;
+    overflow: visible;
+    clip: auto;
     white-space: normal;
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
   }
   .narrow-note {
     display: block;

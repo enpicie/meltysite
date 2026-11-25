@@ -1,7 +1,8 @@
 /* The frame data page's own styles. The site's tokens, fonts, sidebar and shell come
    from site-shared/site.css, imported first (main.tsx). */
 :root {
-  --toolbar-h: 60px;
+  /* The bar's height until ToolBar measures it: 30px controls, 8px above and below, the border. */
+  --toolbar-h: 47px;
 }
 
 /* ---- loading / error / empty ---- */
@@ -24,15 +25,19 @@
   grid-area: bar;
   position: sticky; top: 0; z-index: 10;
   min-height: var(--toolbar-h);
-  display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px;
-  padding-block: 10px;
+  /* 2026-11-25 (dispatch, tool bars compact): no title (the page's h1 is visually hidden; the
+     sidebar marks the page), 30px controls (--tool-control-h), 8px gaps and 8px above and
+     below, as the sprite viewer's bar. The phone keeps its own (below). */
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+  padding-block: 8px;
   background: var(--stage); border-bottom: 1px solid var(--line);
 }
-.tool-title { font-size: 15px; letter-spacing: .12em; text-transform: uppercase; white-space: nowrap; }
-.char-select { flex: 0 1 220px; min-width: 0; }
+/* The field starts at the width that shows the longest name in full ("Akiha Tohno (Seifuku)")
+   and takes free room first, up to 220px, before the search grows. */
+.char-select { flex: 1000 1 204px; max-width: 220px; min-width: 0; }
 .search input {
   background: var(--panel); border: 1px solid var(--edge); border-radius: 0;
-  padding: 7px 10px; min-height: var(--control-h); width: 100%; min-width: 0;
+  padding: 0 10px; min-height: var(--tool-control-h); width: 100%; min-width: 0;
 }
 .moons { display: flex; margin: 0; padding: 0; border: 0; min-width: 0; }
 .moon { position: relative; cursor: pointer; }
@@ -40,7 +45,7 @@
 /* Moon buttons: the moon's icon and its letter (C / H / F). */
 .moon-face {
   display: flex; align-items: center; gap: 6px;
-  padding: 0 12px 0 9px; min-height: var(--control-h); border: 1px solid var(--edge); margin-left: -1px;
+  padding: 0 8px 0 6px; min-height: var(--tool-control-h); border: 1px solid var(--edge); margin-left: -1px;
   font-family: var(--display); font-weight: 700; font-size: 14px; letter-spacing: .06em;
   color: var(--muted);
 }
@@ -101,13 +106,14 @@
 
 /* ---- narrow: the site sidebar folds into a bar (site-shared/site.css); the bar here stops sticking ---- */
 @media (max-width: 720px) {
-  .toolbar { position: static; }
+  /* The phone keeps the bar it had: its gaps and padding, the moon padding, the field's share. */
+  .toolbar { position: static; gap: 10px 18px; padding-block: 10px; }
   .moves-pane { scroll-margin-top: 0; }
-  .char-select { flex: 1 1 160px; }
+  .char-select { flex: 1 1 160px; max-width: none; }
+  .moon-face { padding: 0 12px 0 9px; }
   .search { flex-basis: 100%; max-width: none; margin-left: 0; }
 }
 @media (max-width: 560px) {
-  .tool-title { flex-basis: 100%; }
   .moves-head h2 { font-size: 19px; }
 }
 /* The moon's face is a span, so the shared transition (site.css) doesn't reach it. */

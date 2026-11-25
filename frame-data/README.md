@@ -50,7 +50,11 @@ real reason in the API's terminal.
 
 ## The page
 
-- The top bar reads as in the wireframe: **Frame data · character · moon · search**.
+- The top bar reads: **character · moon · search** (2026-11-25: the visible "Frame data" title
+  is gone, since the sidebar already marks the page; the page's heading is still there for
+  screen readers). Above 720px its controls are the tools' compact height, 30px
+  (`--tool-control-h` in `site-shared/site.css`), the same as the sprite viewer's bar; at
+  720px and under, where the page is used by touch, they keep the 44px phone height.
   **Character**: a field you can type in, and the only way to pick a character. Focus or
   click it (or press its arrow) to open the whole list, alphabetical; type to narrow it to
   names that contain what you typed (case and spaces ignored, names that start with it first);
