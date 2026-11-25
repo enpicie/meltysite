@@ -1,15 +1,20 @@
 // Serves the assembled dist/ (run `npm run build` first) on one local origin, the way
 // the site will be hosted: every page is a real index.html, with no single-page
 // fallback. /api goes to frame-data's local fixture API, started here on its own port,
-// so the frame data page loads its data.
+// so the frame data page loads its data. /sprite-viewer/data/ is the game data folder named
+// by MBAACC_DATA (sprite-viewer/.env.local), read in place, read-only, through the viewer's
+// own dev middleware: nothing is copied and no game file is in dist/. With MBAACC_DATA unset
+// that path is a 404 and the viewer shows its "couldn't load the game data" state.
 //
 //   npm run preview      http://127.0.0.1:5189   (SITE_PREVIEW_PORT / PREVIEW_API_PORT to change)
+//
+// Needs Node 22.18 or later: it loads the viewer's vite.config.ts (TypeScript) for that middleware.
 import { spawn } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, statSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
-import { preview } from "vite";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { loadEnv, preview } from "vite";
 
 const HOST = "127.0.0.1";
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -30,10 +35,35 @@ const api = spawn(process.execPath, [tsxCli, "api/dev/server.ts"], {
   stdio: "inherit",
 });
 
+// The sprite viewer's game data, as the hosted site serves it at /sprite-viewer/data/.
+const spriteViewer = join(root, "sprite-viewer");
+const dataDir = (loadEnv("production", spriteViewer, "").MBAACC_DATA ?? "").trim();
+const { dataMiddleware } = await import(pathToFileURL(join(spriteViewer, "vite.config.ts")).href);
+let gameData = null;
+try {
+  if (dataDir && statSync(dataDir).isDirectory()) gameData = dataMiddleware(dataDir);
+} catch {
+  // not a folder: same as unset
+}
+if (!gameData) console.warn("MBAACC_DATA isn't set to a folder (sprite-viewer/.env.local): the sprite viewer will have no data.");
+
+/** /sprite-viewer/data/<name> → the viewer's middleware, which answers /__data/<name>. */
+const spriteViewerData = {
+  name: "meltysite-preview-sprite-viewer-data",
+  configurePreviewServer(server) {
+    if (!gameData) return;
+    server.middlewares.use("/sprite-viewer/data", (req, res, next) => {
+      req.url = `/__data${req.url ?? "/"}`;
+      gameData(req, res, next);
+    });
+  },
+};
+
 const server = await preview({
   configFile: false,
   root,
   appType: "mpa",
+  plugins: [spriteViewerData],
   build: { outDir: "dist" },
   preview: {
     host: HOST,

@@ -1,7 +1,10 @@
+import react from '@vitejs/plugin-react';
 import * as fs from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import * as path from 'node:path';
 import { defineConfig, loadEnv, type Plugin } from 'vite';
+// Relative, not by package name, like the site's configs (see that file).
+import { siteHtml } from '../site-shared/vite-plugin.ts';
 
 // Dev-only data middleware (doc §Data source; S1 rulings 5, 14–17). It only ever reads the
 // MBAACC_DATA folder: no write, rename or delete call appears below.
@@ -144,7 +147,8 @@ export default defineConfig(({ command, mode }) => {
   const dataDir = (env.MBAACC_DATA ?? '').trim();
   return {
     base: command === 'build' ? SITE_BASE : '/',
-    plugins: [devData(dataDir)],
+    // react: the shared sidebar (src/site.ts); siteHtml: the title's site name and the fonts.
+    plugins: [react(), siteHtml(), devData(dataDir)],
     worker: { format: 'es' },
   };
 });

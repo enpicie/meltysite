@@ -45,10 +45,12 @@ describe("SiteNav", () => {
     expect(entry(html, "Learn Melty")).toContain('href="/learn/"');
     expect(entry(html, "Events")).toContain('href="/events/"');
     expect(entry(html, "Frame data")).toContain('href="/frame-data/"');
+    expect(entry(html, "Sprite viewer")).toContain('href="/sprite-viewer/"');
   });
 
-  it("shows the sprite viewer as plain text, not a link", () => {
-    expect(entry(nav("home"), "Sprite viewer")).toMatch(/^span class="navlink"$/);
+  it("links the sprite viewer like any other site page: in the tab, no arrow", () => {
+    const attrs = entry(nav("home"), "Sprite viewer");
+    expect(attrs).toBe('a class="navlink" href="/sprite-viewer/"');
   });
 
   it("opens outside links in a new tab with the arrow mark and no opener or referrer", () => {
@@ -69,6 +71,7 @@ describe("SiteNav", () => {
     ["learn", "Learn Melty"],
     ["events", "Events"],
     ["frame-data", "Frame data"],
+    ["sprite-viewer", "Sprite viewer"],
   ] as const)("marks %s as the current page, and nothing else", (page, label) => {
     const html = nav(page);
     expect(html.match(/aria-current="page"/g)).toHaveLength(1);

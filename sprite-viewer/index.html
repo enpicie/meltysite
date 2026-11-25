@@ -2,10 +2,19 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>framedisplay-poc</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <!-- PLACEHOLDER: description copy -->
+    <meta name="description" content="Melty Blood Actress Again Current Code sprite viewer: every character's patterns frame by frame, with their boxes." />
+    <meta name="color-scheme" content="dark" />
+    <!-- The site name in the title and the font links come from site-shared/vite-plugin.ts -->
+    <title>Sprite viewer · %SITE_NAME%</title>
   </head>
-  <body>
+  <body class="site-page">
+    <a class="skip-link" href="#app">Skip to the viewer</a>
+    <div class="shell">
+      <!-- The site sidebar: the shared SiteNav, mounted by src/site.ts -->
+      <div id="site-nav" class="site-nav"></div>
+      <div class="view">
     <header id="bar">
       <h1 id="tool-title" class="tool-title">Sprite viewer</h1>
       <div id="char-host" class="char-select"></div>
@@ -57,6 +66,8 @@
       </aside>
     </main>
     <footer id="status" role="status"></footer>
+      </div>
+    </div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

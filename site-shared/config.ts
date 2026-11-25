@@ -114,7 +114,7 @@ export const HOME_ART: { landscape: string | null; portrait: string | null } = {
 
 // ---- the sidebar ---------------------------------------------------------------
 /** Pages that can be marked as the current one. "get" is a page but not a sidebar item. */
-export type PageId = "home" | "get" | "learn" | "events" | "frame-data";
+export type PageId = "home" | "get" | "learn" | "events" | "frame-data" | "sprite-viewer";
 
 type NavItem = {
   label: string;
@@ -138,8 +138,7 @@ export const NAV_GROUPS: readonly (readonly NavItem[])[] = [
   ],
   [
     { label: "Frame data", href: "/frame-data/", page: "frame-data" },
-    // No page yet: plain text until the sprite viewer is brought in (/sprite-viewer/ is reserved for it).
-    { label: "Sprite viewer", href: null },
+    { label: "Sprite viewer", href: "/sprite-viewer/", page: "sprite-viewer" },
   ],
   [
     { label: "Watch Melty", href: URLS.watchMelty, external: true },

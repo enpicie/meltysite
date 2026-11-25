@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
 import { allShown, toggleAll, toggleBoxes } from '../../src/view/controls';
 import { countText, matches } from '../../src/view/patternList';
 import { queryAfter } from '../../src/view/patternList';
-import { actionFor, isTextField, KEYMAP } from '../../src/view/transport';
+import { actionFor, isSiteChrome, isTextField, KEYMAP } from '../../src/view/transport';
 
 describe('pattern search: id prefix or case-insensitive name substring', () => {
   const p = { id: 122, name: 'EX髪呼び出し' };
@@ -238,5 +238,37 @@ describe('Tab / Shift+Tab step the palette, under the same rule as Space (2026-1
     const html = fs.readFileSync(new URL('../../index.html', import.meta.url), 'utf8');
     const bar = html.match(/<header id="bar">([\s\S]*?)<\/header>/)![1];
     expect(bar).toMatch(/<div id="moons"[^>]*><\/div>\s*<span id="palette"[^>]*><\/span>/);
+  });
+});
+
+describe("the site's sidebar keeps its own keys (2026-11-24, sprite viewer into the shell)", () => {
+  // A stand-in element: `closest` answers for the selectors its ancestors would match.
+  const inside = (...matches: string[]) => ({
+    closest: (selector: string) => (selector.split(',').some((s) => matches.includes(s.trim())) ? {} : null),
+  });
+
+  it('stands the shortcuts aside in the sidebar (links, Menu button) and on the skip link', () => {
+    expect(isSiteChrome(inside('.side'))).toBe(true);
+    expect(isSiteChrome(inside('.skip-link'))).toBe(true);
+  });
+
+  it('keeps them everywhere else: the viewer, the page body, nothing focused', () => {
+    expect(isSiteChrome(inside('.view'))).toBe(false);
+    expect(isSiteChrome(inside())).toBe(false);
+    expect(isSiteChrome(null)).toBe(false);
+    expect(isSiteChrome({})).toBe(false); // no closest(): the window or document
+  });
+
+  it('asks for exactly the sidebar and the skip link', () => {
+    const asked: string[] = [];
+    isSiteChrome({ closest: (s: string) => (asked.push(s), null) });
+    expect(asked).toEqual(['.side, .skip-link']);
+  });
+
+  it('the page has both, and the sidebar host sits before the viewer', () => {
+    const html = fs.readFileSync(new URL('../../index.html', import.meta.url), 'utf8');
+    expect(html).toMatch(/<a class="skip-link" href="#app">/);
+    expect(html.indexOf('id="site-nav"')).toBeGreaterThan(-1);
+    expect(html.indexOf('id="site-nav"')).toBeLessThan(html.indexOf('<header id="bar">'));
   });
 });
