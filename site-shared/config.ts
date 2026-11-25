@@ -1,0 +1,151 @@
+/**
+ * The site's one config file: its name, the sidebar list, and every external URL.
+ * Every page (the site package and frame-data) reads from here, so a change made here
+ * shows up everywhere on the next build.
+ *
+ * Find every placeholder with one search for the word PLACEHOLDER.
+ * A URL that is null hasn't been decided: the element still shows in its place, as
+ * plain text instead of a link, so nothing points at a made-up address.
+ */
+
+// ---- the name ------------------------------------------------------------------
+/**
+ * The site's name, in normal case (ruled 2026-11-24). It is the page titles' suffix
+ * (%SITE_NAME% in each index.html, and frame-data's own titles) and the sidebar logo,
+ * which CSS shows in capitals.
+ */
+export const SITE_NAME = "Melty Blood AACC";
+/**
+ * The home page title, as the wireframe draws it: a small line over the big one, with
+ * one letter in the accent colour. Drawn by HomeTitle (site/src/pages/Home.tsx).
+ * PLACEHOLDER: ruled 2026-11-24, the full game logo image goes here, on the home title,
+ * replacing this text. The image file isn't in the repo yet; swap it in at HomeTitle.
+ */
+export const HOME_TITLE = { above: "PLAY", before: "MELTY BL", accent: "O", after: "OD" } as const;
+
+// ---- the download --------------------------------------------------------------
+/**
+ * The ONE installer link. Point it at a stable address you control (a redirect, or a
+ * "latest" asset), never at a versioned file: a new game client will replace the
+ * installer, and repointing should be an edit here and nowhere else.
+ */
+export const INSTALLER_URL: string | null = null; // PLACEHOLDER: undecided
+
+// ---- every other external URL ------------------------------------------------
+export const URLS = {
+  watchMelty: "https://watch.meltyblood.org/",
+  matchDatabase: "https://mbaacc.melty.games/",
+  steam: null, // PLACEHOLDER: the Steam page URL is undecided
+  /** "Installer not working?" fallback on Get the Game. */
+  manual: {
+    gameFiles: null, // PLACEHOLDER: undecided
+    cccaster: null, // PLACEHOLDER: undecided
+    concerto: null, // PLACEHOLDER: undecided
+  },
+  /** The four rows on Learn Melty. */
+  learn: {
+    beginnersGuide: null, // PLACEHOLDER: undecided
+    beginnerCharacters: null, // PLACEHOLDER: undecided
+    mizuumiWiki: null, // PLACEHOLDER: undecided
+    matchVideos: null, // PLACEHOLDER: undecided
+  },
+} as const satisfies UrlTree;
+
+type UrlTree = { readonly [key: string]: string | null | UrlTree };
+
+// ---- the Discord modal (home page "Discord" button) ---------------------------
+/**
+ * Noah's text and servers for the Discord modal (2026-11-24), as he wrote them. Edit freely:
+ * `intro` is the main text at the top, one string per paragraph; `regions` is one tab
+ * each, in order, the first open by default. A link's `handle` (a channel, such as
+ * "#lfg-na") shows under its label; leave it out when there is none. The invite links are
+ * only put on the page while the modal is open.
+ */
+export type DiscordLink = { label: string; handle?: string; url: string };
+export type DiscordRegion = { name: string; links: readonly DiscordLink[] };
+
+export const DISCORD: { intro: readonly string[]; regions: readonly DiscordRegion[] } = {
+  intro: [
+    "As an older fighting game, MBAACC has survived through online play via Discord and its community has changed significantly over the years.",
+    "MBAACC Discord servers are the home base for finding online matches and chatting with others who enjoy Melty Blood. Each region has its own main server.",
+  ],
+  regions: [
+    {
+      name: "North America",
+      links: [
+        { label: "Matchmaking & Resources", url: "https://discord.gg/w5hqYGnu5q" },
+        { label: "Community Chat", handle: "#lfg-na", url: "https://discordapp.com/invite/33cskPv" },
+      ],
+    },
+    {
+      name: "LATAM North",
+      links: [{ label: "Matchmaking & Community", url: "https://discord.gg/HtsnBJ4yat" }],
+    },
+    {
+      name: "South America",
+      links: [{ label: "Matchmaking & Community", url: "https://discord.gg/K3aaVmE" }],
+    },
+    {
+      name: "EMEA",
+      links: [
+        // The same server as North America's Community Chat, a different channel: intended.
+        { label: "Matchmaking & Chat", handle: "#lfg-eu", url: "https://discordapp.com/invite/33cskPv" },
+        { label: "Events & Community", url: "https://discord.gg/uspTG5VDxR" },
+      ],
+    },
+    {
+      name: "Asia",
+      links: [{ label: "Matchmaking & Community", url: "https://discord.gg/xNB9DJH5a6" }],
+    },
+  ],
+};
+
+// ---- the home page art -------------------------------------------------------
+/**
+ * The art behind the home page title: a 16:9 landscape image, and a separate 4:5 crop
+ * used on phones (560px wide and under). Keep the centre calm: the title sits there.
+ * Paths or URLs; for files in site/public/, use a root path such as "/art/home-16x9.jpg".
+ * While both are null the stage is plain dark.
+ */
+export const HOME_ART: { landscape: string | null; portrait: string | null } = {
+  landscape: null, // PLACEHOLDER: no art yet
+  portrait: null, // PLACEHOLDER: no art yet
+};
+
+// ---- the sidebar ---------------------------------------------------------------
+/** Pages that can be marked as the current one. "get" is a page but not a sidebar item. */
+export type PageId = "home" | "get" | "learn" | "events" | "frame-data";
+
+type NavItem = {
+  label: string;
+  /** null: shown as plain text, not a link. */
+  href: string | null;
+  /** The page this item is, so the sidebar can mark it. */
+  page?: PageId;
+  external?: boolean;
+};
+
+/**
+ * The sidebar, top to bottom. Groups are separated by a rule: site sections, tools,
+ * outside links. Site links are root-absolute with a trailing slash; each one is a real
+ * index.html in the built site.
+ */
+export const NAV_GROUPS: readonly (readonly NavItem[])[] = [
+  [
+    { label: "Home", href: "/", page: "home" },
+    { label: "Learn Melty", href: "/learn/", page: "learn" },
+    { label: "Events", href: "/events/", page: "events" },
+  ],
+  [
+    { label: "Frame data", href: "/frame-data/", page: "frame-data" },
+    // No page yet: plain text until the sprite viewer is brought in (/sprite-viewer/ is reserved for it).
+    { label: "Sprite viewer", href: null },
+  ],
+  [
+    { label: "Watch Melty", href: URLS.watchMelty, external: true },
+    { label: "Match Database", href: URLS.matchDatabase, external: true },
+  ],
+];
+
+export const HOME_URL = "/";
+export const GET_THE_GAME_URL = "/get/";

@@ -1,0 +1,50 @@
+# meltysite
+
+The community site for Melty Blood Actress Again Current Code. Built locally for now;
+hosting (S3 + CloudFront) is not set up on `main`.
+
+```
+site-shared/   what every page shares: the sidebar (SiteNav.tsx), the tokens and sidebar/shell
+               CSS (site.css), the site config (config.ts: site name, sidebar list, every
+               outside URL, the installer link, the home art), and the Vite plugin that fills
+               in the site name and font links in each page's <head>. Source only, no build.
+site/          the site shell: Home (/), Get the Game (/get/), Learn Melty (/learn/),
+               Events (/events/). Vite + React + TypeScript; each view is its own index.html.
+frame-data/    the frame data page (/frame-data/) and its API. See frame-data/README.md.
+installer/     the game installer build. Not part of the npm workspaces.
+terraform/     the frame data API's infrastructure.
+design/        the wireframe (design/wireframe.html) the layout follows.
+scripts/       assemble.mjs (builds dist/) and preview.mjs (serves it).
+```
+
+`site-shared`, `site` and `frame-data` are npm workspaces: one `npm install` at the root,
+one `package-lock.json` at the root. A later `sprite-viewer/` joins by adding it to
+`workspaces` in `package.json` (`/sprite-viewer/` is reserved for it).
+
+## Commands
+
+Needs Node 22 or newer. From the repo root:
+
+```sh
+npm install        # once
+npm run build      # builds every package, then assembles dist/: the site at /, frame data at /frame-data/
+npm run preview    # serves dist/ on http://127.0.0.1:5189, with /api going to frame-data's fixture API (on 5191)
+npm run check      # typecheck, tests and build for every package
+```
+
+While working on one package:
+
+```sh
+npm run dev --workspace site     # the site shell on http://127.0.0.1:5188
+cd frame-data && npm start       # the frame data page on 5184, its fixture API on 5185
+```
+
+## Changing things
+
+- **The site name, the sidebar, any outside URL, the installer link, the home art:**
+  `site-shared/config.ts`, then rebuild. An undecided URL is `null`: the element still shows,
+  as plain text instead of a link.
+- **Placeholders:** every piece of stand-in copy, URL and art slot is marked with the word
+  `PLACEHOLDER`; one search finds them all.
+- **A new page:** a folder with an `index.html` under `site/`, listed in `PAGES` in
+  `site/vite.config.ts`, and in `NAV_GROUPS` if it belongs in the sidebar.

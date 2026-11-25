@@ -1,0 +1,99 @@
+/* The site's views, from design/wireframe.html. Tokens, base, sidebar and shell are in
+   site-shared/site.css, imported first. */
+#content { outline: none; }
+
+/* ---- stage: the area right of the sidebar; on the inner pages it holds one centred panel ---- */
+.stage {
+  display: grid; justify-items: center; align-content: center; gap: 28px;
+  padding-block: 56px; text-align: center;
+}
+/* Home: the stage fills the screen, so "About the game" is reached by scrolling. The art
+   (when there is any) covers it; until then it is plain dark. */
+.home-stage { position: relative; isolation: isolate; min-height: 100vh; min-height: 100svh; }
+.stage-art { position: absolute; inset: 0; z-index: -1; }
+.stage-art img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.title { display: grid; gap: 4px; background: var(--stage); padding: 6px 18px; }
+.title .play { font-family: var(--display); font-size: 22px; letter-spacing: .3em; }
+.title h1 { font-size: clamp(34px, 8vw, 64px); letter-spacing: .12em; }
+.title h1 span { color: var(--accent); }
+.buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; max-width: 760px; }
+.big {
+  display: inline-block; min-width: 160px; padding: 14px 18px; text-decoration: none; text-align: center;
+  background: var(--stage); border: 1.5px solid var(--ink);
+  font-family: var(--display); font-weight: 700; font-size: 14px; letter-spacing: .12em; text-transform: uppercase;
+}
+a.big, button.big { cursor: pointer; }
+a.big:hover, button.big:hover { border-color: var(--accent); color: var(--accent); }
+.big.fill { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+a.big.fill:hover { color: var(--accent-ink); }
+
+/* ---- the Discord modal (native <dialog>), styled as the inner pages' panel ---- */
+.modal {
+  width: min(640px, calc(100vw - 32px)); max-height: calc(100dvh - min(10vh, 80px) - 16px);
+  /* Top-anchored, not centred: switching to a shorter region mustn't move the tabs. */
+  margin: min(10vh, 80px) auto auto;
+  padding: 0; overflow: hidden; color: var(--ink); text-align: left;
+  background: var(--panel); border: 1.5px solid var(--ink);
+}
+.modal::backdrop { background: rgb(0 0 0 / .65); }
+/* The body scrolls, not the page, when the content is taller than the screen. */
+.modal-body { display: grid; gap: 18px; padding: 26px; max-height: calc(100dvh - min(10vh, 80px) - 19px); overflow-y: auto; }
+.modal-body p { max-width: 60ch; }
+.modal-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.modal-head h2 { font-size: 22px; letter-spacing: .12em; text-transform: uppercase; }
+.modal-close {
+  cursor: pointer; background: none; border: 1px solid var(--line); padding: 4px 10px;
+  font-size: 12px; letter-spacing: .1em; text-transform: uppercase;
+}
+.modal-close:hover { border-color: var(--accent); }
+.regions { display: grid; gap: 12px; }
+/* The panels are .stack (display: grid), which would otherwise beat the hidden attribute. */
+.regions [role="tabpanel"][hidden] { display: none; }
+/* Five tabs wrap onto a second row on a phone rather than scrolling sideways. */
+.tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+.tab {
+  cursor: pointer; background: var(--stage); border: 1px solid var(--line); padding: 7px 12px;
+  font-size: 13px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted);
+}
+.tab:hover { color: var(--ink); }
+.tab[aria-selected="true"] { color: var(--ink); border-color: var(--accent); box-shadow: inset 0 -3px 0 var(--accent); }
+
+/* ---- inner page: one centred panel ---- */
+.panel {
+  width: 100%; max-width: 640px; text-align: left;
+  background: var(--panel); border: 1.5px solid var(--ink); padding: 26px;
+  display: grid; gap: 18px;
+}
+.panel h1 { font-size: 22px; letter-spacing: .12em; text-transform: uppercase; }
+.panel p { max-width: 60ch; }
+.small { font-size: 13px; }
+.stack { display: grid; gap: 10px; }
+.rowlink {
+  display: grid; gap: 2px; text-align: left; width: 100%; text-decoration: none;
+  background: var(--stage); border: 1px solid var(--line); padding: 12px 14px;
+}
+a.rowlink:hover { border-color: var(--accent); }
+.rowlink strong { font-family: var(--display); letter-spacing: .06em; }
+.rowlink .sub { color: var(--muted); font-size: 13px; }
+.rule { border: 0; border-top: 1px dashed var(--line); margin: 0; }
+.example {
+  justify-self: start; font-family: var(--mono); font-size: 11px;
+  color: var(--accent); border: 1px dashed var(--accent); padding: 1px 6px;
+}
+details { border: 1px solid var(--line); padding: 10px 14px; background: var(--stage); }
+summary { cursor: pointer; }
+details .stack { margin-top: 10px; }
+
+/* ---- about: the only thing below the home stage ---- */
+.about { padding-block: 40px; border-top: 1px solid var(--line); }
+.about-inner { max-width: 640px; margin: 0 auto; display: grid; gap: 10px; }
+.about h2 { font-size: 15px; letter-spacing: .12em; text-transform: uppercase; }
+
+/* ---- phone: the home buttons stack in one column and stay on the first screen ---- */
+@media (max-width: 560px) {
+  .stage { padding-block: 24px; gap: 18px; }
+  .title .play { font-size: 16px; }
+  .buttons { flex-direction: column; align-items: stretch; width: 100%; gap: 8px; }
+  .big { min-width: 0; width: 100%; padding: 12px 14px; }
+  .panel, .modal-body { padding: 18px; }
+}

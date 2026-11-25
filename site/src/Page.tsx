@@ -1,0 +1,71 @@
+/**
+ * What every page of the site has: a skip link, the shared sidebar, and the page's one
+ * <main> (id="content") to the right of it. Also the small link helpers the pages share.
+ */
+import { SiteNav } from "meltysite-site-shared/SiteNav";
+import type { PageId } from "meltysite-site-shared/config";
+import { StrictMode, type ReactNode } from "react";
+import { createRoot } from "react-dom/client";
+import "meltysite-site-shared/site.css";
+import "./views.css";
+
+export function Page({ current, children }: { current: PageId; children: ReactNode }) {
+  return (
+    <>
+      <a className="skip-link" href="#content">Skip to content</a>
+      <div className="shell">
+        <SiteNav current={current} />
+        <div className="view">{children}</div>
+      </div>
+    </>
+  );
+}
+
+/** Each page's entry calls this once. */
+export function mountPage(current: PageId, content: ReactNode) {
+  createRoot(document.getElementById("root")!).render(
+    <StrictMode>
+      <Page current={current}>{content}</Page>
+    </StrictMode>,
+  );
+}
+
+/**
+ * A link that leaves the site: opens in a new tab and carries the arrow mark. With no
+ * URL (not decided yet) it renders the same text in the same place, as plain text.
+ */
+export function ExternalLink({ href, className, children }: { href: string | null; className?: string; children: ReactNode }) {
+  const label = <span className="ext">{children}</span>;
+  return href ? (
+    <a className={className} href={href} target="_blank" rel="noopener noreferrer">{label}</a>
+  ) : (
+    <span className={className}>{label}</span>
+  );
+}
+
+/** One of the wireframe's row links: a title over a short line (if any), leaving the site. */
+export function Row({ title, sub, href }: { title: string; sub?: string; href: string | null }) {
+  const inner = (
+    <>
+      <strong className="ext">{title}</strong>
+      {sub && <span className="sub">{sub}</span>}
+    </>
+  );
+  return href ? (
+    <a className="rowlink" href={href} target="_blank" rel="noopener noreferrer">{inner}</a>
+  ) : (
+    <div className="rowlink">{inner}</div>
+  );
+}
+
+/** The inner pages: one centred panel, titled. */
+export function Panel({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <main id="content" className="stage gutter" tabIndex={-1}>
+      <section className="panel" aria-labelledby="panel-title">
+        <h1 id="panel-title">{title}</h1>
+        {children}
+      </section>
+    </main>
+  );
+}

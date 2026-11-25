@@ -1,71 +1,9 @@
-/* Tokens, fonts and navbar from meltysite/design/wireframe.html. One dark look on
-   purpose: the site is dark. */
+/* The frame data page's own styles. The site's tokens, fonts, sidebar and shell come
+   from site-shared/site.css, imported first (main.tsx). */
 :root {
-  --stage: #14121a;
-  --panel: #1d1a25;
-  --ink: #f1eef5;
-  --muted: #a39db0;
-  --line: #5a5468;
-  --line-soft: #3a3545;
-  --accent: #e0455e;
-  --accent-ink: #ffffff;
-  --display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
-  --body: "Inter", "Segoe UI", system-ui, sans-serif;
-  --mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
   --side: 150px;
   --toolbar-h: 60px;
-  color-scheme: dark;
 }
-* { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; }
-body {
-  margin: 0;
-  background: var(--stage);
-  color: var(--ink);
-  font-family: var(--body);
-  font-size: 15px;
-  line-height: 1.5;
-  overflow-x: hidden;
-}
-h1, h2, h3 { font-family: var(--display); margin: 0; line-height: 1.15; text-wrap: balance; }
-p { margin: 0; }
-a { color: inherit; }
-button, input, select { font: inherit; color: inherit; }
-:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.muted { color: var(--muted); }
-.gutter {
-  padding-left: max(16px, env(safe-area-inset-left, 0px));
-  padding-right: max(16px, env(safe-area-inset-right, 0px));
-}
-.sr-only {
-  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
-  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
-}
-.skip-link {
-  position: absolute; left: 16px; top: -48px; z-index: 30;
-  background: var(--accent); color: var(--accent-ink); padding: 8px 12px; text-decoration: none;
-}
-.skip-link:focus { top: 8px; }
-
-/* ---- navbar: same on every page ---- */
-.navbar {
-  display: flex; flex-wrap: wrap; align-items: center; gap: 6px 22px;
-  padding-block: 12px; border-bottom: 1px solid var(--line);
-  background: var(--panel);
-}
-.logo {
-  font-family: var(--display); font-weight: 700; letter-spacing: .14em;
-  text-decoration: none; margin-right: auto;
-}
-.navlinks { display: flex; flex-wrap: wrap; gap: 4px 20px; align-items: center; }
-.navlink {
-  padding: 4px 0; text-decoration: none;
-  font-size: 13px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted);
-  border-bottom: 2px solid transparent;
-}
-a.navlink:hover { color: var(--ink); }
-.navlink[aria-current="page"] { color: var(--ink); border-bottom-color: var(--accent); }
-.ext::after { content: " ↗"; color: var(--muted); }
 
 /* ---- loading / error / empty ---- */
 .state { padding-block: 56px; display: grid; gap: 14px; justify-items: start; max-width: 640px; }
@@ -178,19 +116,20 @@ a.navlink:hover { color: var(--ink); }
 .no-match { padding: 24px 0; color: var(--muted); }
 .source { margin-top: 24px; font-size: 12px; }
 
-/* ---- narrow: the list column becomes a select in the bar ---- */
-@media (max-width: 720px) {
+/* ---- medium: beside the site sidebar there is no room for a second left column,
+   so the character list goes and the select in the bar does its job ---- */
+@media (max-width: 960px) {
   .tool { grid-template-columns: minmax(0, 1fr); grid-template-areas: "bar" "moves"; }
   .charlist { display: none; }
+}
+/* ---- narrow: the site sidebar folds into a bar (site-shared/site.css); the bar here stops sticking ---- */
+@media (max-width: 720px) {
   .toolbar { position: static; }
   .moves-pane { scroll-margin-top: 0; }
   .char-select { flex: 1 1 160px; }
   .search { flex-basis: 100%; max-width: none; margin-left: 0; }
 }
 @media (max-width: 560px) {
-  .navbar { gap: 4px 14px; padding-block: 8px; }
-  .navlinks { gap: 2px 14px; }
-  .navlink { font-size: 12px; letter-spacing: .06em; }
   .tool-title { flex-basis: 100%; }
   .moves-head h2 { font-size: 19px; }
 }
