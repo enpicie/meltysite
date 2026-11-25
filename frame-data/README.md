@@ -18,13 +18,17 @@ frame-data/
   tests/          vitest: handler and display helpers
 ```
 
+The site sidebar, the colour and font tokens, the site name and the font links are not
+here: they come from `../site-shared/` (see the repo's `README.md`).
+
 ## Run it locally
 
-Needs Node 22 or newer.
+Needs Node 22 or newer. This package is an npm workspace of the repo, so dependencies
+install once at the repo root (one `package-lock.json` there, none here).
 
 ```sh
+npm install            # once, at the repo root (meltysite/)
 cd frame-data
-npm install            # once
 npm start              # API on 127.0.0.1:5185, page on http://127.0.0.1:5184
 ```
 
@@ -158,7 +162,8 @@ Actions tab. `.github/workflows/release.yml` then:
 
 1. **config**: reads `.github/deployment.env` (app name, region, environment, artifact
    bucket, Node runtime, Lambda architecture, table, allowed origins).
-2. **test**: `workflow-test.yml`, i.e. typecheck, tests and build in `frame-data/`.
+2. **test**: `workflow-test.yml`, i.e. one `npm ci` at the repo root, then typecheck, tests
+   and build in `site/` and in `frame-data/`.
 3. **build**: `workflow-build.yml`, i.e. `npm run build:api`; uploads `api/dist/` as an
    artifact.
 4. **deploy**: `workflow-deploy.yml`:
@@ -243,13 +248,20 @@ reserving fails on accounts whose unreserved pool would drop below AWS's minimum
 
 - `web/dist/` is a plain static page. Asset paths are relative, so it works under any path
   (`/frame-data/` or `/`). Fonts come from Google Fonts, the same as the wireframe.
-- The navbar copies `design/wireframe.html`. "Sprite viewer" and "Discord" have no URLs yet;
-  set them in `web/src/components/SiteNav.tsx`, along with the logo's home link (`/`).
+- The page is part of the site: `npm run build` at the repo root puts it at `/frame-data/`
+  in the root `dist/`, beside the site shell, and `npm run preview` there serves both on one
+  origin with this package's fixture API behind `/api`.
+- The sidebar is the site's shared one, `SiteNav` from `site-shared/` (its list and URLs
+  are in `site-shared/config.ts`); this page renders it with Frame data marked. The tokens,
+  base styles and sidebar CSS are `site-shared/site.css`, imported before this page's own
+  `web/src/styles.css`. The site name in the page titles is `SITE_NAME` from the same
+  config, and the font links and the `%SITE_NAME%` in `web/index.html` are filled in by
+  `site-shared/vite-plugin.ts`.
+  Below 960px wide the character list is hidden (the sidebar takes the left column) and the
+  dropdown in the bar picks the character; below 720px the sidebar folds behind a Menu button.
 - The release pipeline builds the page against the deployed API and keeps it as the
   `frame-data-web-dist` artifact. When the site has hosting (S3 + CloudFront, e.g. with
   `enpicie/tf-module-s3-cloudfront-website` as find-my-fgc does), upload that build there.
 - If the site ends up behind CloudFront, you can route `/api/frame-data` to the API Gateway
   stage as a second origin. The page's default `VITE_API_URL` (`/api/frame-data`) then works
   with no CORS at all, and CloudFront caches the response for `cache_max_age_seconds`.
-- When the site gets a shared shell (navbar, fonts, tokens), lift `SiteNav` and the `:root`
-  tokens out of this package rather than keeping two copies.

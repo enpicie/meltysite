@@ -1,0 +1,93 @@
+/* Tokens, fonts and sidebar from meltysite/design/wireframe.html, shared by every page
+   of the site. One dark look on purpose: the site is dark. The fonts themselves are
+   loaded by a <link> in each page's <head> (see vite-plugin.ts). */
+:root {
+  --stage: #14121a;
+  --panel: #1d1a25;
+  --ink: #f1eef5;
+  --muted: #a39db0;
+  --line: #5a5468;
+  --line-soft: #3a3545;
+  --accent: #e0455e;
+  --accent-ink: #ffffff;
+  --display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  --body: "Inter", "Segoe UI", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+  --site-side: 200px;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--stage);
+  color: var(--ink);
+  font-family: var(--body);
+  font-size: 15px;
+  line-height: 1.5;
+  overflow-x: hidden;
+}
+h1, h2, h3 { font-family: var(--display); margin: 0; line-height: 1.15; text-wrap: balance; }
+p { margin: 0; }
+a { color: inherit; }
+button, input, select { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.muted { color: var(--muted); }
+.gutter {
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+.skip-link {
+  position: absolute; left: 16px; top: -48px; z-index: 30;
+  background: var(--accent); color: var(--accent-ink); padding: 8px 12px; text-decoration: none;
+}
+.skip-link:focus { top: 8px; }
+
+/* ---- shell: the site sidebar on the left (same on every page), this page's view on the right ---- */
+.shell { display: grid; grid-template-columns: var(--site-side) minmax(0, 1fr); min-height: 100vh; }
+.view { min-width: 0; }
+.side {
+  position: sticky; top: 0; align-self: start; height: 100vh; overflow-y: auto;
+  background: var(--panel); border-right: 1px solid var(--line);
+  padding: 18px 14px 18px max(16px, env(safe-area-inset-left, 0px));
+  display: grid; gap: 18px; align-content: start;
+}
+.sidetop { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+/* letter-spacing .1em (was .14em) keeps "MELTY BLOOD AACC" on one line in the 200px sidebar:
+   163.6px of the 169px available in Space Grotesk 15px (ruled 2026-11-24, "Fit on one line"). */
+.logo {
+  font-family: var(--display); font-weight: 700; letter-spacing: .1em;
+  text-decoration: none; text-transform: uppercase; /* the name is stored in normal case (config.ts) */
+}
+/* The Menu button only shows on a phone, where the links fold away. */
+.menu {
+  display: none; cursor: pointer; background: none; border: 1px solid var(--line); padding: 4px 10px;
+  font-size: 12px; letter-spacing: .1em; text-transform: uppercase;
+}
+.sidelinks { display: grid; gap: 2px; }
+.navlink {
+  display: block; padding: 7px 10px; text-decoration: none;
+  font-size: 13px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted);
+  border-left: 2px solid transparent;
+}
+a.navlink:hover { color: var(--ink); }
+.navlink[aria-current="page"] { color: var(--ink); border-left-color: var(--accent); background: var(--stage); }
+.siderule { border: 0; border-top: 1px solid var(--line); width: 100%; margin: 8px 0; }
+/* A no-break space, so the arrow never wraps onto a line of its own ("Match Database" takes two lines in the sidebar). */
+.ext::after { content: "\00a0↗"; color: var(--muted); }
+
+/* ---- narrow: the site sidebar folds into a bar with a Menu button ---- */
+@media (max-width: 720px) {
+  .shell { grid-template-columns: minmax(0, 1fr); min-height: 0; }
+  .side {
+    position: static; height: auto; border-right: 0; border-bottom: 1px solid var(--line); gap: 8px;
+    padding: 10px max(16px, env(safe-area-inset-right, 0px)) 10px max(16px, env(safe-area-inset-left, 0px));
+  }
+  .menu { display: block; }
+  .sidelinks { display: none; }
+  .side.open .sidelinks { display: grid; }
+}

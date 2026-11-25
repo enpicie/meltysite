@@ -1,0 +1,82 @@
+/**
+ * The site config (site-shared/config.ts) and the pieces that read it: every URL is
+ * decided-and-real or null, the installer stays one versionless link, every sidebar
+ * link has a page, and the site name reaches every page title from one place.
+ */
+import { DISCORD, GET_THE_GAME_URL, HOME_ART, INSTALLER_URL, NAV_GROUPS, SITE_NAME, URLS } from "meltysite-site-shared/config";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { FONT_TAGS, replaceSiteName } from "../../site-shared/vite-plugin.ts";
+import { PAGES } from "../vite.config.ts";
+
+const SITE = join(import.meta.dirname, "..");
+const REPO = join(SITE, "..");
+
+function leaves(tree: object, path = "URLS"): [string, unknown][] {
+  return Object.entries(tree).flatMap(([key, value]) =>
+    value && typeof value === "object" ? leaves(value, `${path}.${key}`) : [[`${path}.${key}`, value] as [string, unknown]],
+  );
+}
+
+describe("URLs", () => {
+  const all: [string, unknown][] = [
+    ...leaves(URLS),
+    ["INSTALLER_URL", INSTALLER_URL],
+    ...DISCORD.regions.flatMap((region) => region.links.map((link) => [`DISCORD ${region.name} · ${link.label}`, link.url] as [string, unknown])),
+  ];
+
+  it.each(all)("%s is null (undecided) or an absolute https URL", (_name, value) => {
+    if (value === null) return;
+    expect(typeof value).toBe("string");
+    expect(new URL(value as string).protocol).toBe("https:");
+  });
+
+  it("keeps the installer to one versionless link, with no file name", () => {
+    if (INSTALLER_URL === null) return;
+    const path = new URL(INSTALLER_URL).pathname;
+    expect(path).not.toMatch(/\d+\.\d+/);
+    expect(path).not.toMatch(/\.(exe|zip|7z|msi)$/i);
+  });
+
+  it("has a home art slot for each crop, each a path or URL, or null", () => {
+    expect(Object.keys(HOME_ART).sort()).toEqual(["landscape", "portrait"]);
+    for (const value of Object.values(HOME_ART)) if (value !== null) expect(value).toMatch(/^(\/|https:\/\/)/);
+  });
+});
+
+describe("pages", () => {
+  it("builds every page listed in vite.config.ts, and lists every page folder", () => {
+    for (const page of PAGES) expect(existsSync(join(SITE, page)), page).toBe(true);
+    for (const folder of ["get", "learn", "events"]) expect(PAGES).toContain(`${folder}/index.html`);
+  });
+
+  it("gives every site link in the sidebar, and the home button's target, a page", () => {
+    const hrefs = NAV_GROUPS.flat()
+      .filter((item) => item.href && !item.external)
+      .map((item) => item.href!)
+      .concat(GET_THE_GAME_URL);
+    for (const href of hrefs) {
+      expect(href).toMatch(/^\/([a-z-]+\/)?$/);
+      if (href === "/frame-data/") continue; // the frame-data package's page, put there by scripts/assemble.mjs
+      expect(PAGES).toContain(`${href.slice(1)}index.html`);
+    }
+  });
+
+  it("takes every page title's site name from config", () => {
+    const html = [...PAGES.map((page) => join(SITE, page)), join(REPO, "frame-data/web/index.html")];
+    for (const file of html) {
+      const title = readFileSync(file, "utf8").match(/<title>(.*)<\/title>/)?.[1];
+      expect(title, file).toContain("%SITE_NAME%");
+      expect(replaceSiteName(title!), file).toContain(SITE_NAME);
+      expect(replaceSiteName(title!), file).not.toContain("%");
+    }
+  });
+
+  it("loads the wireframe's three fonts", () => {
+    const sheet = FONT_TAGS.find((tag) => tag.attrs?.rel === "stylesheet")?.attrs?.href;
+    expect(sheet).toContain("IBM+Plex+Mono");
+    expect(sheet).toContain("Inter");
+    expect(sheet).toContain("Space+Grotesk");
+  });
+});

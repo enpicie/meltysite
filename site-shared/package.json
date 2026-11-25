@@ -1,0 +1,15 @@
+{
+  "name": "meltysite-site-shared",
+  "private": true,
+  "version": "0.1.0",
+  "description": "The parts every page of the site shares: the sidebar (SiteNav), the colour and font tokens with the sidebar and shell CSS, and the site config (name, nav list, every external URL). Source only: each page's own Vite build compiles it.",
+  "type": "module",
+  "exports": {
+    "./config": "./config.ts",
+    "./SiteNav": "./SiteNav.tsx",
+    "./site.css": "./site.css"
+  },
+  "peerDependencies": {
+    "react": "19.3.1"
+  }
+}

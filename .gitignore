@@ -1,3 +1,4 @@
 installer/build/
 installer/dist/
 node_modules/
+/dist/

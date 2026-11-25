@@ -21,10 +21,16 @@ jobs:
         with:
           node-version: ${{ inputs.node_version }}
           cache: 'npm'
-          cache-dependency-path: frame-data/package-lock.json
+          cache-dependency-path: package-lock.json
 
+      # npm workspaces: one install at the repo root for every package
       - name: Install dependencies
+        working-directory: .
         run: npm ci
+
+      - name: Typecheck, test and build the site shell
+        working-directory: ./site
+        run: npm run typecheck && npm test && npm run build
 
       - name: Typecheck
         run: npm run typecheck

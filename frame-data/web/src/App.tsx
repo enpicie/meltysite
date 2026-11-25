@@ -3,12 +3,13 @@
  * from the URL (?char=akiha&moon=crescent&q=5a) so any view can be linked.
  * Read-only: nothing here writes anywhere.
  */
+import { SITE_NAME } from "meltysite-site-shared/config";
+import { SiteNav } from "meltysite-site-shared/SiteNav";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { FrameDataResponse } from "../../shared/types.ts";
 import { fetchFrameData } from "./api.ts";
 import { CharacterList } from "./components/CharacterList.tsx";
 import { MoveCard } from "./components/MoveCard.tsx";
-import { SiteNav } from "./components/SiteNav.tsx";
 import { ToolBar } from "./components/ToolBar.tsx";
 import {
   displayName,
@@ -73,8 +74,8 @@ export function App() {
 
   useEffect(() => {
     document.title = selection
-      ? `${selection.character.label} · ${moonLabel(selection.item.moon)} · Frame data · Melty Blood`
-      : "Frame data · Melty Blood";
+      ? `${selection.character.label} · ${moonLabel(selection.item.moon)} · Frame data · ${SITE_NAME}`
+      : `Frame data · ${SITE_NAME}`;
   }, [selection]);
 
   const hrefFor = useCallback(
@@ -94,7 +95,9 @@ export function App() {
   return (
     <>
       <a className="skip-link" href="#moves">Skip to moves</a>
-      <SiteNav />
+      <div className="shell">
+      <SiteNav current="frame-data" />
+      <div className="view">
       {load.status === "loading" && (
         <main className="state gutter" role="status">
           <p>Loading frame data…</p>
@@ -141,6 +144,8 @@ export function App() {
           />
         </main>
       )}
+      </div>
+      </div>
     </>
   );
 }

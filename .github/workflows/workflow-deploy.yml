@@ -122,7 +122,7 @@ jobs:
         with:
           node-version: ${{ inputs.node_version }}
           cache: 'npm'
-          cache-dependency-path: frame-data/package-lock.json
+          cache-dependency-path: package-lock.json
 
       - name: Build page against the deployed API
         working-directory: ./frame-data
