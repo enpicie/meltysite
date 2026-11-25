@@ -1,6 +1,6 @@
 /**
  * The site config (site-shared/config.ts) and the pieces that read it: every URL is
- * decided-and-real or null, the installer stays one versionless link, every sidebar
+ * decided-and-real or null, the installer stays one link to a page, every sidebar
  * link has a page, and the site name reaches every page title from one place.
  */
 import { DISCORD, HOME_ART, INSTALLER_URL, NAV_GROUPS, SITE_NAME, URLS } from "meltysite-site-shared/config";
@@ -32,10 +32,11 @@ describe("URLs", () => {
     expect(new URL(value as string).protocol).toBe("https:");
   });
 
-  it("keeps the installer to one versionless link, with no file name", () => {
+  // The installer link may name a release (Noah's link is pinned to v1.0.0, 2026-11-25), but
+  // it is a page that offers the download, never the file itself.
+  it("keeps the installer to one link to a page, with no file name", () => {
     if (INSTALLER_URL === null) return;
     const path = new URL(INSTALLER_URL).pathname;
-    expect(path).not.toMatch(/\d+\.\d+/);
     expect(path).not.toMatch(/\.(exe|zip|7z|msi)$/i);
   });
 
