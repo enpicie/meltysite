@@ -1,4 +1,4 @@
-/* The character field (combobox.ts), in the site's tokens from site.css: --panel, --line, --muted,
+/* The character field (combobox.ts), in the site's tokens from site.css: --panel, --line, --edge, --muted,
    --accent, --ink, --display. One copy, used by the frame data page and the sprite viewer
    (whose own copy was removed when it joined the shell, 2026-11-24).
    Shapes follow the frame data bar: square, 1px border, 38px tall. */
@@ -27,15 +27,11 @@
   min-height: 38px;
   padding: 7px 34px 7px 10px;
   background: var(--panel);
-  border: 1px solid var(--line);
+  border: 1px solid var(--edge);
   border-radius: 0;
   color: inherit;
   font: inherit;
   text-overflow: ellipsis;
-}
-.combo-input:focus-visible {
-  outline: 2px solid var(--ink);
-  outline-offset: 1px;
 }
 .combo-input:disabled {
   opacity: 0.45;
