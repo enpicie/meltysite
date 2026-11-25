@@ -34,7 +34,8 @@ a.big.fill:hover, button.big.fill:hover { color: var(--accent-ink); background: 
   /* Top-anchored, not centred: switching to a shorter region mustn't move the tabs. */
   margin: min(10vh, 80px) auto auto;
   padding: 0; overflow: hidden; color: var(--ink); text-align: left;
-  background: var(--panel); border: 1.5px solid var(--ink);
+  /* --edge, not ink (2026-11-25): the frame is quieter than what it holds; ink outlines are for the big buttons. */
+  background: var(--panel); border: 1px solid var(--edge);
 }
 .modal::backdrop { background: rgb(0 0 0 / .65); }
 /* Opening: a 200ms fade and settle from 97%, centred (a modal has no anchor to grow from).
@@ -54,7 +55,7 @@ a.big.fill:hover, button.big.fill:hover { color: var(--accent-ink); background: 
   }
 }
 /* The body scrolls, not the page, when the content is taller than the screen. */
-.modal-body { display: grid; gap: 18px; padding: 26px; max-height: calc(100dvh - min(10vh, 80px) - 19px); overflow-y: auto; }
+.modal-body { display: grid; gap: 18px; padding: 26px; max-height: calc(100dvh - min(10vh, 80px) - 18px); /* the dialog's, less its two 1px borders */ overflow-y: auto; }
 .modal-body p { max-width: 60ch; }
 .modal-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .modal-head h2 { font-size: 22px; letter-spacing: .12em; text-transform: uppercase; }
@@ -79,7 +80,7 @@ a.big.fill:hover, button.big.fill:hover { color: var(--accent-ink); background: 
 /* ---- inner page: one centred panel ---- */
 .panel {
   width: 100%; max-width: 640px; text-align: left;
-  background: var(--panel); border: 1.5px solid var(--ink); padding: 26px;
+  background: var(--panel); border: 1px solid var(--edge); padding: 26px;
   display: grid; gap: 18px;
 }
 .panel h1 { font-size: 22px; letter-spacing: .12em; text-transform: uppercase; }

@@ -77,7 +77,8 @@
   overflow-y: auto;
   background: var(--panel);
   border: 1px solid var(--line);
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+  /* A short, defined shadow under the border (was 18px blur on top of the border). */
+  box-shadow: 0 6px 8px rgba(0, 0, 0, 0.45);
 }
 .combo-list[hidden] {
   display: none;
