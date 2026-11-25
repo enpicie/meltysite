@@ -54,7 +54,7 @@ jobs:
         with:
           node-version: ${{ inputs.node_version }}
           cache: 'npm'
-          cache-dependency-path: sprite-viewer/package-lock.json
+          cache-dependency-path: package-lock.json
 
       - name: Install dependencies
         run: npm ci
@@ -64,6 +64,6 @@ jobs:
       - name: Run tests
         run: npm test
 
-      # tsc (the typecheck; there is no separate script) then vite build
+      # tsc (the typecheck) then vite build
       - name: Build page
         run: npm run build
