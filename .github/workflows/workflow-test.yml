@@ -1,4 +1,4 @@
-name: 'Test Frame Data'
+name: 'Test Frame Data and Sprite Viewer'
 
 on:
   workflow_call:
@@ -40,4 +40,30 @@ jobs:
         run: npm test
 
       - name: Build API bundle and page
+        run: npm run build
+
+  test-sprite-viewer:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ./sprite-viewer
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ inputs.node_version }}
+          cache: 'npm'
+          cache-dependency-path: sprite-viewer/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      # Unit tests, names/ check included. The game-data tests (npm run test:data) need
+      # MBAACC_DATA, which CI doesn't have, so they aren't run here.
+      - name: Run tests
+        run: npm test
+
+      # tsc (the typecheck; there is no separate script) then vite build
+      - name: Build page
         run: npm run build

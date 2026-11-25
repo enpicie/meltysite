@@ -1,0 +1,26 @@
+node_modules/
+dist/
+.env*.local
+
+# Game files: never commit (read-only data lives outside the repo)
+*.cg
+*.HA6
+*.ha6
+*.pal
+*.LST
+*.pat
+*.cpf
+*.p
+
+# S1 ruling 55: case variants and .wmt
+*.wmt
+*.CG
+*.Cg
+*.PAL
+*.Pal
+*.lst
+*.Lst
+*.PAT
+*.CPF
+*.P
+*.Ha6
