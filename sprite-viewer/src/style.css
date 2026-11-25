@@ -9,9 +9,7 @@
 :root {
   /* rem base: the panels are sized in rem (16rem, 21rem), as before */
   font-size: 14px;
-  /* the two tones the site has no token for, made from the site's */
-  --hover: color-mix(in srgb, var(--ink) 7%, var(--panel));
-  --sel: color-mix(in srgb, var(--accent) 30%, var(--panel));
+  /* --hover and --sel, the viewer's two tones, are site tokens since 2026-11-25 (site.css). */
 }
 * {
   box-sizing: border-box;
@@ -70,7 +68,8 @@ button,
 select {
   background: var(--stage);
   border: 1px solid var(--edge);
-  border-radius: 4px;
+  /* Square, as every control on the site (2026-11-25, UI touch-up; was 4px). */
+  border-radius: 0;
   padding: 0.2rem 0.55rem;
   cursor: pointer;
 }
@@ -151,10 +150,16 @@ select:disabled {
   min-height: 60px;
   padding: 10px 0.75rem;
 }
+/* Export PNG and Readout: the bar's control height, as the field and the moons beside them. */
+#bar:has(> .tool-title) > button {
+  min-height: var(--control-h);
+  padding: 0 14px;
+}
 .tool-title {
   margin: 0;
   font-size: 15px;
-  font-weight: 600;
+  /* 700: the weight the site loads, and the frame data page's title (600 was drawn as 700 anyway). */
+  font-weight: 700;
   letter-spacing: 0.12em;
   text-transform: uppercase;
   white-space: nowrap;
@@ -178,7 +183,7 @@ select:disabled {
   display: flex;
   align-items: center;
   gap: 6px;
-  min-height: 38px;
+  min-height: var(--control-h);
   padding: 0 12px 0 9px;
   margin-left: -1px;
   background: transparent;
@@ -257,7 +262,7 @@ select:disabled {
   padding: 0.3rem 0.5rem;
   background: var(--stage);
   border: 1px solid var(--edge);
-  border-radius: 4px;
+  border-radius: 0;
 }
 #plist {
   list-style: none;
@@ -396,6 +401,10 @@ select:disabled {
   padding: 0.45rem 0.75rem;
   background: var(--panel);
   border-top: 1px solid var(--line);
+}
+/* The transport and zoom buttons: the bar's control height, so the viewer has one button size. */
+#transport button {
+  min-height: var(--control-h);
 }
 #t-play {
   min-width: 2.6em;
