@@ -78,10 +78,6 @@ describe("SiteNav", () => {
     expect(entry(html, label)).toContain('aria-current="page"');
   });
 
-  it("marks nothing on Get the Game, which isn't a sidebar item", () => {
-    expect(nav("get")).not.toContain("aria-current");
-  });
-
   it("has a Menu button that controls the list, closed to start", () => {
     const html = nav("home");
     expect(html).toMatch(/<button type="button" class="menu" aria-expanded="false" aria-controls="site-links">Menu<\/button>/);

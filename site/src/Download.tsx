@@ -1,16 +1,24 @@
 /**
- * Get the Game (/get/): reached from the home page's button, not from the sidebar.
- * One download button (the single INSTALLER_URL), the Steam version, and the parts
- * to download by hand if the installer doesn't work.
+ * The home page's Download button and its modal (2026-11-24; it replaced the Get the Game
+ * page at /get/). Noah's text (DOWNLOAD in site-shared/config.ts), the one download button
+ * (the single INSTALLER_URL), the Steam version, and the parts to download by hand if the
+ * installer doesn't work. The dialog itself is the site's one modal, Modal.tsx.
  */
-import { INSTALLER_URL, URLS } from "meltysite-site-shared/config";
-import { ExternalLink, Panel, Row } from "../Page.tsx";
+import { DOWNLOAD, INSTALLER_URL, URLS } from "meltysite-site-shared/config";
+import { ModalBody, ModalButton } from "./Modal.tsx";
+import { ExternalLink, Row } from "./Page.tsx";
 
-export function GetTheGame() {
+export function DownloadButton() {
+  return <ModalButton label="Download" className="big fill" titleId="download-title" content={(close) => <DownloadContent onClose={close} />} />;
+}
+
+/** The modal's content: heading and Close, Noah's text, the installer, Steam, the parts. */
+export function DownloadContent({ onClose }: { onClose: () => void }) {
   return (
-    <Panel title="Get the Game">
-      {/* PLACEHOLDER: intro copy */}
-      <p>One or two lines: the free community installer sets up the game and everything needed to play online.</p>
+    <ModalBody titleId="download-title" title="Download Melty Blood" onClose={onClose}>
+      {DOWNLOAD.intro.map((paragraph, index) => (
+        <p key={index}>{paragraph}</p>
+      ))}
       <div>
         {INSTALLER_URL ? (
           <a className="big fill" href={INSTALLER_URL}>Download the installer</a>
@@ -18,8 +26,6 @@ export function GetTheGame() {
           <span className="big fill">Download the installer</span>
         )}
       </div>
-      {/* PLACEHOLDER: what the installer includes */}
-      <p className="small muted">Includes the game, CCCaster (rollback netplay), Concerto (lobbies) and training tools.</p>
       <hr className="rule" />
       <div className="stack">
         {/* PLACEHOLDER: row copy */}
@@ -39,6 +45,6 @@ export function GetTheGame() {
           </div>
         </details>
       </div>
-    </Panel>
+    </ModalBody>
   );
 }

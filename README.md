@@ -9,7 +9,7 @@ site-shared/   what every page shares: the sidebar (SiteNav.tsx), the tokens and
                dropdown, used by both tools), the site config (config.ts: site name, sidebar list, every
                outside URL, the installer link, the home art), and the Vite plugin that fills
                in the site name and font links in each page's <head>. Source only, no build.
-site/          the site shell: Home (/), Get the Game (/get/), Learn Melty (/learn/),
+site/          the site shell: Home (/, with the Download and Discord modals), Learn Melty (/learn/),
                Events (/events/). Vite + React + TypeScript; each view is its own index.html.
 frame-data/    the frame data page (/frame-data/) and its API. See frame-data/README.md.
 sprite-viewer/ the sprite viewer (/sprite-viewer/): plain TypeScript, with the shared sidebar

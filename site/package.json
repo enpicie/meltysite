@@ -2,7 +2,7 @@
   "name": "meltysite-site",
   "private": true,
   "version": "0.1.0",
-  "description": "The site shell: Home, Get the Game, Learn Melty and Events, each its own static page beside the shared sidebar.",
+  "description": "The site shell: Home (with its Download and Discord modals), Learn Melty and Events, each its own static page beside the shared sidebar.",
   "type": "module",
   "engines": {
     "node": ">=22"

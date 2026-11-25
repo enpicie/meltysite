@@ -25,7 +25,7 @@
 a.big, button.big { cursor: pointer; }
 a.big:hover, button.big:hover { border-color: var(--accent); color: var(--accent); }
 .big.fill { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
-a.big.fill:hover { color: var(--accent-ink); }
+a.big.fill:hover, button.big.fill:hover { color: var(--accent-ink); }
 
 /* ---- the Discord modal (native <dialog>), styled as the inner pages' panel ---- */
 .modal {

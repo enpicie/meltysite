@@ -3,7 +3,7 @@
  * decided-and-real or null, the installer stays one versionless link, every sidebar
  * link has a page, and the site name reaches every page title from one place.
  */
-import { DISCORD, GET_THE_GAME_URL, HOME_ART, INSTALLER_URL, NAV_GROUPS, SITE_NAME, URLS } from "meltysite-site-shared/config";
+import { DISCORD, HOME_ART, INSTALLER_URL, NAV_GROUPS, SITE_NAME, URLS } from "meltysite-site-shared/config";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -48,14 +48,18 @@ describe("URLs", () => {
 describe("pages", () => {
   it("builds every page listed in vite.config.ts, and lists every page folder", () => {
     for (const page of PAGES) expect(existsSync(join(SITE, page)), page).toBe(true);
-    for (const folder of ["get", "learn", "events"]) expect(PAGES).toContain(`${folder}/index.html`);
+    for (const folder of ["learn", "events"]) expect(PAGES).toContain(`${folder}/index.html`);
   });
 
-  it("gives every site link in the sidebar, and the home button's target, a page", () => {
+  it("has no Get the Game page any more: /get/ is not built (2026-11-24, the Download modal replaced it)", () => {
+    expect(PAGES.some((page) => page.startsWith("get/"))).toBe(false);
+    expect(existsSync(join(SITE, "get"))).toBe(false);
+  });
+
+  it("gives every site link in the sidebar a page", () => {
     const hrefs = NAV_GROUPS.flat()
       .filter((item) => item.href && !item.external)
-      .map((item) => item.href!)
-      .concat(GET_THE_GAME_URL);
+      .map((item) => item.href!);
     for (const href of hrefs) {
       expect(href).toMatch(/^\/([a-z-]+\/)?$/);
       // The frame-data and sprite-viewer packages' pages, put there by scripts/assemble.mjs.

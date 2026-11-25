@@ -1,61 +1,27 @@
 /**
  * The home page's Discord button and its modal: Noah's text, then one tab per region
  * with that region's servers. Everything shown comes from DISCORD in
- * site-shared/config.ts.
- *
- * A native <dialog> opened with showModal(): the browser holds focus inside, closes it
- * on Escape and makes the page behind inert. It also closes on its Close button and on
- * a click on the backdrop, and focus goes back to the Discord button.
- * The content (and so every invite link) is only rendered while the modal is open.
+ * site-shared/config.ts. The dialog itself (open, close, focus, content mounted only while
+ * open, so no invite link is in the page until then) is the site's one modal, Modal.tsx.
  */
 import { DISCORD, type DiscordRegion } from "meltysite-site-shared/config";
-import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
+import { useRef, useState, type KeyboardEvent } from "react";
+import { ModalBody, ModalButton } from "./Modal.tsx";
 import { Row } from "./Page.tsx";
 
 export function DiscordButton() {
-  const [open, setOpen] = useState(false);
-  const button = useRef<HTMLButtonElement>(null);
-  const dialog = useRef<HTMLDialogElement>(null);
-
-  // Open once the content is mounted, so showModal() can focus inside it.
-  useEffect(() => {
-    if (open && !dialog.current?.open) dialog.current?.showModal();
-  }, [open]);
-
-  const onClose = () => {
-    setOpen(false);
-    button.current?.focus();
-  };
-  // A click on the dialog element itself (not its content) is a click on the backdrop.
-  const onClick = (event: MouseEvent<HTMLDialogElement>) => {
-    if (event.target === event.currentTarget) dialog.current?.close();
-  };
-
-  return (
-    <>
-      <button type="button" className="big" ref={button} aria-haspopup="dialog" onClick={() => setOpen(true)}>
-        Discord
-      </button>
-      <dialog className="modal" ref={dialog} aria-labelledby="discord-title" onClose={onClose} onClick={onClick}>
-        {open && <DiscordContent onClose={() => dialog.current?.close()} />}
-      </dialog>
-    </>
-  );
+  return <ModalButton label="Discord" className="big" titleId="discord-title" content={(close) => <DiscordContent onClose={close} />} />;
 }
 
 /** The modal's content: heading and Close, the text, then the region tabs. */
 export function DiscordContent({ onClose }: { onClose: () => void }) {
   return (
-    <div className="modal-body">
-      <div className="modal-head">
-        <h2 id="discord-title">Discord</h2>
-        <button type="button" className="modal-close" onClick={onClose}>Close</button>
-      </div>
+    <ModalBody titleId="discord-title" title="Discord" onClose={onClose}>
       {DISCORD.intro.map((paragraph, index) => (
         <p key={index}>{paragraph}</p>
       ))}
       <RegionTabs regions={DISCORD.regions} />
-    </div>
+    </ModalBody>
   );
 }
 
