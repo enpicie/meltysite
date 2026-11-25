@@ -17,8 +17,8 @@ sprite-viewer/ the sprite viewer (/sprite-viewer/): plain TypeScript, with the s
 installer/     the game installer build. Not part of the npm workspaces.
 terraform/     the frame data API's infrastructure.
 design/        the wireframe (design/wireframe.html) the layout follows.
-scripts/       assemble.mjs (builds dist/), preview.mjs (serves it) and discord-icons.ts (updates the
-               Discord server icons).
+scripts/       dev.mjs (the whole site from source, with live reload), assemble.mjs (builds dist/),
+               preview.mjs (serves it) and discord-icons.ts (updates the Discord server icons).
 ```
 
 `site-shared`, `site`, `frame-data` and `sprite-viewer` are npm workspaces: one
@@ -26,10 +26,21 @@ scripts/       assemble.mjs (builds dist/), preview.mjs (serves it) and discord-
 
 ## Commands
 
-Needs Node 22 or newer. From the repo root:
+Needs Node 22 or newer. From the repo root.
+
+**While working on the site:** `npm run dev`, then open http://127.0.0.1:5200. It serves the
+whole site on that one address, from source: the site pages at `/`, `/learn/` and `/events/`,
+the frame data page at `/frame-data/` (with its fixture API on 5201), and the sprite viewer at
+`/sprite-viewer/` (reading `MBAACC_DATA` from `sprite-viewer/.env.local`). Saving a file in
+`site/`, `frame-data/`, `sprite-viewer/` or `site-shared/` updates the open page, with no
+rebuild. Ctrl+C stops it. Node 22.18 or later.
+
+**To see the site as it will be deployed:** `npm run build`, then `npm run preview`. That serves
+the built `dist/`, with no live reload; rebuild to see a change.
 
 ```sh
 npm install        # once
+npm run dev        # the whole site from source on http://127.0.0.1:5200, with live reload (above)
 npm run build      # builds every package, then assembles dist/: the site at /, frame data at /frame-data/,
                    # the sprite viewer at /sprite-viewer/ (no game data in it)
 npm run preview    # serves dist/ on http://127.0.0.1:5189, with /api going to frame-data's fixture API (on 5191)
