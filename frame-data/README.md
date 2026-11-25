@@ -55,6 +55,15 @@ real reason in the API's terminal.
   screen readers). Above 720px its controls are the tools' compact height, 30px
   (`--tool-control-h` in `site-shared/site.css`), the same as the sprite viewer's bar; at
   720px and under, where the page is used by touch, they keep the 44px phone height.
+  Above 720px the bar is always one row (2026-11-25): where room runs short, the empty space
+  goes first, then the search box narrows, down to a floor that still shows a typed input like
+  `63214c` whole with the browser's clear button (about 99px in the page font; the floor is
+  set in `ch` and `em`, so it follows the font in use). The character field (wide enough for
+  "Akiha Tohno (Seifuku)") and the moons keep their size. Where the box is narrower than its
+  placeholder, the placeholder is cut off at the box's padding. From an 839px window (with a
+  page scrollbar) every control has the width it had before. At 720px and under the bar wraps
+  as before. The bar is as tall as its contents; it publishes that height as `--toolbar-h`,
+  which only the "Skip to moves" target reads, so the moves land just below the bar.
   **Character**: a field you can type in, and the only way to pick a character. Focus or
   click it (or press its arrow) to open the whole list, alphabetical; type to narrow it to
   names that contain what you typed (case and spaces ignored, names that start with it first);
