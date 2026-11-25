@@ -1,13 +1,14 @@
 /* Layout (phase-2-poc.md §UI, R9; design note 2026-11-21 §Layout): top bar, pattern panel with
-   the overlay toggles under it | stage + transport | readout (hidden by default), status line.
-   The stage takes every pixel the panels don't.
+   the overlay toggles under it | stage + transport, status line. The stage takes every pixel
+   the panels don't. 2026-11-25 (dispatch, readout overlay): the readout is text over the
+   stage's upper right, under an eye button there (hidden by default); it was a third column.
    2026-11-24 (dispatch, sprite viewer into the shell): the page colours and fonts are the site's
    (site-shared/site.css: --stage, --panel, --ink, --muted, --line, --accent, --body, --mono),
    loaded before this file; the viewer's own #1e1e1e / #252526 / #3794ff palette is gone. What
    encodes data is not page colour and stays as it was: the box categories, origin and ground
    (src/view/stage.ts, drawn on the canvas) and the legend swatches. */
 :root {
-  /* rem base: the panels are sized in rem (16rem, 21rem), as before */
+  /* rem base: the pattern panel is sized in rem (16rem), as before */
   font-size: 14px;
   /* --hover and --sel, the viewer's two tones, are site tokens since 2026-11-25 (site.css). */
 }
@@ -93,8 +94,15 @@ select:disabled {
 #char {
   min-width: 12em;
 }
+/* 2026-11-25 (dispatch, bar on one row): a fixed width for the longest text, "Palette 36 / 36"
+   (15 characters of the mono face; 36 is the most palettes any character has), with digits of
+   one width, so stepping the palette moves nothing else in the bar. */
 #palette {
+  flex: none;
+  width: 15ch;
   font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 #palette:empty {
   display: none;
@@ -139,7 +147,7 @@ select:disabled {
   min-height: 60px;
   padding: 10px 0.75rem;
 }
-/* Export PNG and Readout: the bar's control height, as the field and the moons beside them. */
+/* Export PNG: the bar's control height, as the field and the moons beside them. */
 #bar:has(> .tool-title) > button {
   min-height: var(--control-h);
   padding: 0 14px;
@@ -215,6 +223,17 @@ select:disabled {
     flex: 1 1 160px;
   }
 }
+/* 2026-11-25 (dispatch, bar on one row): above that, the field starts from its readable minimum
+   (128px holds the longest name, "b_kohaku_m", with the field's padding) and takes free room
+   first, up to its old 220px; only then does the spacer grow. So as the view narrows the
+   empty space goes first, then the field, and the bar wraps only when even that won't hold
+   (below about 888px of view; what happens there is not decided yet). */
+@container viewer (min-width: 721px) {
+  .char-select {
+    flex: 1000 1 128px;
+    max-width: 220px;
+  }
+}
 @container viewer (max-width: 560px) {
   .tool-title {
     flex-basis: 100%;
@@ -224,18 +243,8 @@ select:disabled {
 /* main grid -------------------------------------------------------------- */
 #app {
   display: grid;
-  grid-template-columns: 16rem minmax(0, 1fr) 21rem;
-  min-height: 0;
-}
-#app.readout-hidden {
   grid-template-columns: 16rem minmax(0, 1fr);
-}
-#app.readout-hidden #side {
-  display: none;
-}
-#readout-toggle[aria-pressed='true'] {
-  background: var(--sel);
-  border-color: var(--accent);
+  min-height: 0;
 }
 
 /* pattern panel */
@@ -350,6 +359,8 @@ select:disabled {
 }
 #stage-msg {
   position: absolute;
+  /* Over the readout text: the message is never covered (2026-11-25). */
+  z-index: 3;
   left: 50%;
   top: 1rem;
   transform: translateX(-50%);
@@ -358,7 +369,9 @@ select:disabled {
   background: rgba(0, 0, 0, 0.6);
   color: #ffd27b;
   width: max-content;
-  max-width: calc(100% - 2rem);
+  /* 44px clear on each side (2026-11-25): centred, it never reaches the eye button in the
+     corner (8px in, 28px wide), so the eye stays clickable while a message shows. */
+  max-width: calc(100% - 88px);
   white-space: pre-line;
   text-align: center;
   line-height: 1.5;
@@ -417,23 +430,45 @@ select:disabled {
   min-width: 2em;
 }
 
-/* readout column */
-#side {
-  display: flex;
-  flex-direction: column;
-  gap: 0.4rem;
-  padding: 0.5rem;
-  min-height: 0;
-  border-left: 1px solid var(--line);
-  background: var(--panel);
+/* readout: the eye button in the stage's upper right, the text under it (2026-11-25) */
+#readout-toggle {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
 }
+/* Shown: filled like the other pressed toggles, and the eye loses its slash. */
+#readout-toggle[aria-pressed='true'] {
+  background: var(--sel);
+  border-color: var(--accent);
+}
+#readout-toggle[aria-pressed='true'] .eye-slash {
+  display: none;
+}
+/* Plain text straight on the stage: no panel. A dark halo keeps it readable over a sprite or a
+   box; --muted is 4.5:1 or more on the stage's #2b2b2b. Clicks, drags and the wheel pass
+   through to the stage. A readout taller or wider than the stage is cut off at its edge. */
 #readout {
+  position: absolute;
+  top: 44px;
+  right: 8px;
+  z-index: 1;
+  max-width: calc(100% - 16px);
+  max-height: calc(100% - 52px);
   margin: 0;
-  overflow: auto;
+  overflow: hidden;
   font-family: var(--mono);
   font-size: 12.5px;
   line-height: 1.45;
   white-space: pre;
+  color: var(--muted);
+  text-shadow: -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000, 0 0 3px #000;
+  pointer-events: none;
 }
 
 /* status line */

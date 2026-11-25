@@ -691,8 +691,7 @@ function run(a: Action): void {
     case 'boxes':
       return overlays.toggleBoxes();
     case 'readout':
-      readout.toggle();
-      return render();
+      return readout.toggle(); // text over the stage: no redraw (the stage doesn't change size)
     case 'search':
       return list.focusSearch();
     case 'escape':

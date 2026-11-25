@@ -23,9 +23,8 @@
       <span class="spacer"></span>
       <button id="export" type="button" title="Save the current frame as a PNG, actual pixel size" disabled>Export PNG</button>
       <label class="field" id="export-boxes-label"><input id="export-boxes" type="checkbox" /> Include boxes</label>
-      <button id="readout-toggle" type="button" title="Show / hide the readout (R)" aria-pressed="false">Readout</button>
     </header>
-    <main id="app" class="readout-hidden">
+    <main id="app">
       <!-- At 720px wide and under, this line shows in place of the viewer (style.css, the end). -->
       <!-- PLACEHOLDER: the narrow-screen notice wording; Noah will supply the real line -->
       <p id="narrow-note" class="narrow-note">The sprite viewer needs a wider screen.</p>
@@ -48,6 +47,16 @@
         <div id="stage-wrap">
           <canvas id="stage"></canvas>
           <div id="stage-msg" hidden></div>
+          <!-- The readout: the eye in the stage's upper right shows and hides it; the text sits
+               under the eye, over the stage, and takes no pointer events (style.css). -->
+          <button id="readout-toggle" type="button" title="Show / hide the readout (R)" aria-label="Readout" aria-pressed="false">
+            <svg class="eye" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false">
+              <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" />
+              <circle cx="12" cy="12" r="3" fill="currentColor" />
+              <line class="eye-slash" x1="3" y1="21" x2="21" y2="3" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+            </svg>
+          </button>
+          <pre id="readout" aria-label="Frame readout" hidden></pre>
         </div>
         <div id="transport">
           <button id="t-first" type="button" title="First frame (Home)" aria-label="First frame">⏮&#xFE0E;</button>
@@ -64,9 +73,6 @@
           </span>
         </div>
       </section>
-      <aside id="side">
-        <pre id="readout" aria-label="Frame readout"></pre>
-      </aside>
     </main>
     <footer id="status" role="status"></footer>
       </div>
