@@ -59,11 +59,7 @@ a.big.fill:hover, button.big.fill:hover { color: var(--accent-ink); background: 
 .modal-body p { max-width: 60ch; }
 .modal-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .modal-head h2 { font-size: 22px; letter-spacing: .12em; text-transform: uppercase; }
-.modal-close {
-  cursor: pointer; background: none; border: 1px solid var(--edge); padding: 4px 10px;
-  font-size: 12px; letter-spacing: .1em; text-transform: uppercase;
-}
-.modal-close:hover { border-color: var(--accent); }
+/* .modal-close is the same small button as the sidebar's Menu: one rule, in site.css. */
 .regions { display: grid; gap: 12px; }
 /* The panels are .stack (display: grid), which would otherwise beat the hidden attribute. */
 .regions [role="tabpanel"][hidden] { display: none; }
@@ -122,8 +118,4 @@ details .stack { padding: 0 14px 10px; }
   .buttons { flex-direction: column; align-items: stretch; width: 100%; gap: 8px; }
   .big { min-width: 0; width: 100%; padding: 12px 14px; }
   .panel, .modal-body { padding: 18px; }
-}
-/* ---- phone: Close is 44px to tap, like the other controls (--control-h) ---- */
-@media (max-width: 720px) {
-  .modal-close { min-height: var(--control-h); padding-inline: 14px; }
 }
