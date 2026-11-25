@@ -1,7 +1,10 @@
-// Character select and moon segmented control (phase-2-poc.md §UI; R3, R4, D6, D20). 2026-11-22
+// Character field and moon segmented control (phase-2-poc.md §UI; R3, R4, D6, D20). 2026-11-22
 // (dispatch, requirement 5): the moon buttons show Noah's moon icons and C / F / H; the full name
-// stays the accessible name and tooltip.
+// stays the accessible name and tooltip. 2026-11-24 (dispatch, tool bar): the character <select> is
+// a typeable combobox (./combobox/), and the moon buttons drop the 1 / 2 / 3 key hint.
 import { moonLabel, type Roster, type RosterEntry } from '../data/roster';
+import { Combobox } from './combobox/combobox';
+import type { ComboGroup } from './combobox/filter';
 import { el, keepFocus } from './dom';
 
 /** Value of the extra option for a `?char` base that isn't in the roster (D18). */
@@ -15,31 +18,29 @@ const MOON_FACES: Record<number, { file: string; letter: string }> = {
 };
 
 /**
- * What a moon button shows: an icon URL (null for an extra moon), its visible text, the key hint
- * (moons 0–2 only), and its accessible name and tooltip (the full moon name). Extra moons keep
- * their number as before (D6).
+ * What a moon button shows: an icon URL (null for an extra moon), its visible text (the letter,
+ * or the number for an extra moon, D6), and its accessible name and tooltip (the full moon name;
+ * the tooltip also names the 1 / 2 / 3 key).
  */
-export function moonButton(index: number, base = import.meta.env.BASE_URL): { icon: string | null; text: string; key: string | null; label: string; title: string | null } {
+export function moonButton(index: number, base = import.meta.env.BASE_URL): { icon: string | null; text: string; label: string; title: string | null } {
   const face = MOON_FACES[index];
   const name = moonLabel(index);
   return {
     icon: face ? `${base}moons/${face.file}` : null,
     text: face ? face.letter : name,
-    key: face ? String(index + 1) : null,
     label: name,
     title: face ? `${name} moon (${index + 1})` : null,
   };
 }
 
 export class Picker {
-  private readonly select = el<HTMLSelectElement>('char');
+  private readonly character: Combobox;
   private readonly moons = el<HTMLElement>('moons');
 
   constructor(onCharacter: (value: string) => void, onMoon: (index: number) => void) {
-    this.select.addEventListener('change', () => {
-      onCharacter(this.select.value);
-      this.select.blur(); // hand the keyboard back to the shortcuts
-    });
+    // After a pick the field lets go of the keyboard, so the page-wide shortcuts work again.
+    this.character = new Combobox(el<HTMLElement>('char-host'), { label: 'Character', onPick: onCharacter, blurAfterPick: true });
+    this.character.setDisabled(true);
     this.moons.addEventListener('click', (e) => {
       const b = (e.target as HTMLElement).closest('button');
       if (b?.dataset.index !== undefined) onMoon(Number(b.dataset.index));
@@ -47,32 +48,23 @@ export class Picker {
   }
 
   /**
-   * Two optgroups (D20), plus an optional single-file entry for a non-roster `?char` (D18).
-   * `display` gives each entry's shown name (edited, else the roster's).
+   * Up to three groups (D20): an optional single-file entry for a non-roster `?char` (D18), then
+   * "Characters" and "Specials & bosses". `display` gives each entry's shown name (edited, else
+   * the roster's); the field lists each group alphabetical by that name.
    */
   setRoster(roster: Roster, fileChar: string | null, display: (e: RosterEntry) => string = (e) => e.display): void {
-    const group = (label: string, entries: { value: string; text: string }[]) => {
-      const g = document.createElement('optgroup');
-      g.label = label;
-      for (const e of entries) {
-        const o = document.createElement('option');
-        o.value = e.value;
-        o.textContent = e.text;
-        g.append(o);
-      }
-      return g;
-    };
-    const groups: HTMLOptGroupElement[] = [];
-    if (fileChar) groups.push(group('From ?char', [{ value: FILE_PREFIX + fileChar, text: `${fileChar} (single file)` }]));
-    if (roster.main.length) groups.push(group('Characters', roster.main.map((e) => ({ value: e.key, text: display(e) }))));
-    if (roster.special.length) groups.push(group('Specials & bosses', roster.special.map((e) => ({ value: e.key, text: display(e) }))));
-    this.select.replaceChildren(...groups);
-    this.select.disabled = groups.length === 0;
+    const entries = (list: RosterEntry[]) => list.map((e) => ({ value: e.key, label: display(e) }));
+    const groups: ComboGroup[] = [];
+    if (fileChar) groups.push({ label: 'From ?char', options: [{ value: FILE_PREFIX + fileChar, label: `${fileChar} (single file)` }] });
+    if (roster.main.length) groups.push({ label: 'Characters', options: entries(roster.main) });
+    if (roster.special.length) groups.push({ label: 'Specials & bosses', options: entries(roster.special) });
+    this.character.setGroups(groups);
+    this.character.setDisabled(groups.length === 0);
   }
 
-  /** Shows `value` as selected without firing a change. */
+  /** Shows `value` as selected without calling back. */
   showCharacter(value: string): void {
-    this.select.value = value;
+    this.character.setValue(value);
   }
 
   /** One segment per index (C / F / H with icons, extras by number); empty hides the control. */
@@ -93,13 +85,6 @@ export class Picker {
         }
         b.append(m.text);
         b.setAttribute('aria-label', m.label);
-        if (m.key) {
-          const k = document.createElement('span');
-          k.className = 'key';
-          k.textContent = m.key;
-          k.setAttribute('aria-hidden', 'true');
-          b.append(k);
-        }
         if (m.title) b.title = m.title;
         keepFocus(b);
         return b;

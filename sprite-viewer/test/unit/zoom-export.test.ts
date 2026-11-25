@@ -349,17 +349,20 @@ describe('no data folder picker (requirement 3)', () => {
 // 5. Moon icons and C / F / H
 // ---------------------------------------------------------------------------
 
+// 2026-11-24 (dispatch, tool bar): the buttons lose the 1 / 2 / 3 key hint, so `key` leaves the
+// shape. Oracle corrected, not weakened: the tooltip still names the key, and the keys themselves
+// are still asserted by the keyboard map tests (ui-logic.test.ts).
 describe('moon buttons: icon + C / F / H, full name as accessible name and tooltip (requirement 5)', () => {
   it('Crescent, Full, Half', () => {
     expect([0, 1, 2].map((i) => moonButton(i, '/'))).toEqual([
-      { icon: '/moons/crescent.png', text: 'C', key: '1', label: 'Crescent', title: 'Crescent moon (1)' },
-      { icon: '/moons/full.png', text: 'F', key: '2', label: 'Full', title: 'Full moon (2)' },
-      { icon: '/moons/half.png', text: 'H', key: '3', label: 'Half', title: 'Half moon (3)' },
+      { icon: '/moons/crescent.png', text: 'C', label: 'Crescent', title: 'Crescent moon (1)' },
+      { icon: '/moons/full.png', text: 'F', label: 'Full', title: 'Full moon (2)' },
+      { icon: '/moons/half.png', text: 'H', label: 'Half', title: 'Half moon (3)' },
     ]);
   });
 
-  it('an extra moon keeps its number, with no icon or key (D6)', () => {
-    expect(moonButton(8, '/')).toEqual({ icon: null, text: '8', key: null, label: '8', title: null });
+  it('an extra moon keeps its number, with no icon (D6)', () => {
+    expect(moonButton(8, '/')).toEqual({ icon: null, text: '8', label: '8', title: null });
   });
 
   it('the icons are in the repo as 130×130 PNGs', () => {

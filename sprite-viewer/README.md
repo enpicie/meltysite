@@ -58,11 +58,16 @@ If `MBAACC_DATA` isn't set, the page says "No game data loaded" and tells you to
 
 ## Using it
 
-- **Character**: the drop-down at the top. Main characters come first, then "Specials &
-  bosses".
-- **Moon**: the moon control next to it: C / F / H with the moon icons (Crescent, Full, Half). Specials show their own variant
-  numbers (for example "9"). Switching moon keeps the pattern and frame when the new moon has
-  them.
+- **Character**: the field at the top, after the title. Click it, focus it or press its arrow
+  to open the whole list, alphabetical by the name shown: "Characters" first, then "Specials &
+  bosses". Type to narrow the list to names that contain what you typed (case and spaces
+  ignored; names that start with it come first) and the first match is highlighted. ↓ / ↑ move
+  the highlight, Enter picks it, a click or tap picks an option, Esc closes the list. The field
+  only ever holds a real character: leaving it (Tab included) without picking puts the current
+  name back. The code is in `src/view/combobox/`, written to be shared with the frame data page.
+- **Moon**: the moon control next to it: C / F / H with the moon icons (Crescent, Full, Half);
+  the tooltip names the 1 / 2 / 3 key. Specials show their own variant numbers (for example
+  "9"). Switching moon keeps the pattern and frame when the new moon has them.
 - **Patterns**: the list on the left (`id · name · frames`). Type in the search box to filter
   by id prefix or by part of the name. Patterns with no frames are hidden; the footer counts
   them. A name in *italics* was borrowed from an earlier file because the pattern that wins has
@@ -108,10 +113,10 @@ If `MBAACC_DATA` isn't set, the page says "No game data loaded" and tells you to
 | / | jump to the pattern search |
 | Esc | leave the search box (or any control) |
 
-Space, Tab / Shift+Tab and + / - work with a button, the slider or the character drop-down
-focused (in the search box, Tab moves focus as usual). The other shortcuts
-don't fire while you're typing in the search box or using a drop-down; press `Esc` to get them
-back.
+Space, Tab / Shift+Tab and + / - work with a button or the slider focused. None of the shortcuts
+fire while you're typing in the search box or the character field (Tab moves focus as usual
+there); press `Esc` to get them back (in the character field, the first `Esc` closes its list
+and the next leaves it). After you pick a character the field lets go of the keyboard.
 
 ## Display names (the editor)
 
