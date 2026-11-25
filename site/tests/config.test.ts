@@ -58,13 +58,14 @@ describe("pages", () => {
       .concat(GET_THE_GAME_URL);
     for (const href of hrefs) {
       expect(href).toMatch(/^\/([a-z-]+\/)?$/);
-      if (href === "/frame-data/") continue; // the frame-data package's page, put there by scripts/assemble.mjs
+      // The frame-data and sprite-viewer packages' pages, put there by scripts/assemble.mjs.
+      if (href === "/frame-data/" || href === "/sprite-viewer/") continue;
       expect(PAGES).toContain(`${href.slice(1)}index.html`);
     }
   });
 
   it("takes every page title's site name from config", () => {
-    const html = [...PAGES.map((page) => join(SITE, page)), join(REPO, "frame-data/web/index.html")];
+    const html = [...PAGES.map((page) => join(SITE, page)), join(REPO, "frame-data/web/index.html"), join(REPO, "sprite-viewer/index.html")];
     for (const file of html) {
       const title = readFileSync(file, "utf8").match(/<title>(.*)<\/title>/)?.[1];
       expect(title, file).toContain("%SITE_NAME%");

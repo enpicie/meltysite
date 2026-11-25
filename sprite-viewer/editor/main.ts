@@ -2,6 +2,8 @@
 // character and a moon, edit the character's name and its moves' names (all moons, or one moon
 // only) and notes, then Save writes names/<key>.json through the local server. Pattern ids and
 // game names come from the game data, composed with the viewer's own code.
+// The site's tokens first: the viewer's style.css, shared with this editor, is built on them.
+import 'meltysite-site-shared/site.css';
 import '../src/style.css';
 import './editor.css';
 import { httpSource } from '../src/data/httpSource';

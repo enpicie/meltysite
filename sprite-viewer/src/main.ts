@@ -8,6 +8,9 @@
 // zoom, export, no data folder): zoom (−, +, Reset and the keys), Export PNG of the current frame,
 // and the 📁 Data folder picker removed: data comes from the dev server only. 2026-11-23 (dispatch,
 // default view): one default scale for every move, ground line low in the stage, in place of the fit.
+// 2026-11-24 (dispatch, sprite viewer into the shell): the page is a page of the site, with the
+// shared sidebar (./site) and the site's tokens; the shortcuts leave the sidebar's own keys alone.
+import './site';
 import './style.css';
 import type { DataSource } from './data/DataSource';
 import { httpSource, siteDataUrl } from './data/httpSource';
@@ -26,7 +29,7 @@ import { PatternList, queryAfter, type ListedPattern } from './view/patternList'
 import { FILE_PREFIX, Picker } from './view/picker';
 import { PlaybackClock } from './view/playback';
 import { spriteRect, Stage, type Rect, type Scene } from './view/stage';
-import { actionFor, Transport, type Action, type KeyTarget } from './view/transport';
+import { actionFor, isSiteChrome, Transport, type Action, type KeyTarget } from './view/transport';
 import { el, keepFocus } from './view/dom';
 import { Zoom } from './view/zoom';
 
@@ -693,6 +696,9 @@ function run(a: Action): void {
 }
 
 window.addEventListener('keydown', (e) => {
+  // In the site's sidebar or on the skip link the browser's own keys apply: Tab moves focus,
+  // Space and Enter press the link or the Menu button.
+  if (isSiteChrome(e.target as Element | null)) return;
   // Space on a focused button, select or slider plays/pauses; preventDefault stops its native press.
   const a = actionFor(e, e.target as KeyTarget | null);
   if (!a) return;

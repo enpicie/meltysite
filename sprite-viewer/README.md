@@ -28,7 +28,9 @@ needs ^22.12, ^24 or ≥26; this was built on 24.14) and the extracted data fold
 
 Every command below runs in this folder, `sprite-viewer/`.
 
-1. Install the dependencies once:
+1. Install the dependencies once. This folder is an npm workspace of meltysite (2026-11-24), so
+   the install happens at the repo root (one `package-lock.json` there, none here); running it
+   here does the same:
 
    ```
    npm install
@@ -186,6 +188,16 @@ root). This page is the `sprite-viewer/` folder in it, next to `frame-data/`:
   somewhere else, set `VITE_DATA_URL` when building (for example
   `VITE_DATA_URL=https://example.com/data npm run build`). The dev server always uses `/__data`.
 - If the data can't be loaded, the page says so in the footer, with the URL it tried.
+- The page is a page of the site (2026-11-24): the site's shared sidebar sits on its left, with
+  Sprite viewer marked, and it takes the site's colours and fonts. The sidebar is the same
+  `SiteNav` every other page renders, from `site-shared/`; it is React, so `src/site.ts`
+  mounts it with React and nothing else on the page uses React. The colours that mean something
+  (box categories, origin, ground, the legend) are the viewer's own, and exports are unchanged.
+  In the sidebar and on its skip link, the keys are the browser's (Tab moves focus); everywhere
+  else on the page the shortcuts below apply as before.
+- `npm run build` at the repo root puts this page at `dist/sprite-viewer/`, and
+  `npm run preview` there serves it with `/sprite-viewer/data/` read from `MBAACC_DATA` in place
+  (never copied), so the built page runs locally against the real data.
 
 **Releases.** Push a tag starting with `v` (or run **Release Pipeline** from the Actions tab).
 CI tests and builds this folder (`npm test`, `npm run build`), applies `terraform/site/`, syncs

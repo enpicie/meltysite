@@ -1,18 +1,17 @@
 /* Layout (phase-2-poc.md §UI, R9; design note 2026-11-21 §Layout): top bar, pattern panel with
    the overlay toggles under it | stage + transport | readout (hidden by default), status line.
-   The stage takes every pixel the panels don't. Dark theme; phase 1's #1e1e1e / #252526 kept. */
+   The stage takes every pixel the panels don't.
+   2026-11-24 (dispatch, sprite viewer into the shell): the page colours and fonts are the site's
+   (site-shared/site.css: --stage, --panel, --ink, --muted, --line, --accent, --body, --mono),
+   loaded before this file; the viewer's own #1e1e1e / #252526 / #3794ff palette is gone. What
+   encodes data is not page colour and stays as it was: the box categories, origin and ground
+   (src/view/stage.ts, drawn on the canvas) and the legend swatches. */
 :root {
-  color-scheme: dark;
-  font-family: system-ui, sans-serif;
+  /* rem base: the panels are sized in rem (16rem, 21rem), as before */
   font-size: 14px;
-  background: #1e1e1e;
-  color: #ddd;
-  --panel: #252526;
-  --line: #333;
-  --muted: #8b8b8b;
-  --accent: #3794ff;
-  --hover: #2e2e30;
-  --sel: #04395e;
+  /* the two tones the site has no token for, made from the site's */
+  --hover: color-mix(in srgb, var(--ink) 7%, var(--panel));
+  --sel: color-mix(in srgb, var(--accent) 30%, var(--panel));
 }
 * {
   box-sizing: border-box;
@@ -28,6 +27,39 @@ body {
   height: 100vh;
   overflow: hidden;
 }
+/* The viewer's text size, as before (the site's body is 15px; the sidebar keeps that). */
+body:not(.site-page),
+.site-page .view {
+  font-size: 1rem;
+}
+/* On the site (index.html): the shared sidebar on the left, the viewer filling the view, which
+   scrolls inside its own panes: no page scrollbar. */
+body.site-page {
+  display: block;
+  height: 100%;
+}
+.site-nav {
+  display: contents;
+}
+.site-page .view {
+  container: viewer / inline-size;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  height: 100vh;
+  height: 100dvh;
+  min-height: 0;
+}
+/* Under 720px the sidebar is a bar on top (site.css): the viewer takes the rest of the screen. */
+@media (max-width: 720px) {
+  .site-page .shell {
+    height: 100vh;
+    height: 100dvh;
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .site-page .view {
+    height: auto;
+  }
+}
 button,
 select,
 input {
@@ -36,30 +68,23 @@ input {
 }
 button,
 select {
-  background: #333337;
-  border: 1px solid #45454a;
+  background: var(--stage);
+  border: 1px solid var(--line);
   border-radius: 4px;
   padding: 0.2rem 0.55rem;
   cursor: pointer;
 }
 button:hover,
 select:hover {
-  background: #3c3c41;
+  background: var(--hover);
 }
 button:disabled,
 select:disabled {
   opacity: 0.45;
   cursor: default;
 }
-:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
-}
-.muted {
-  color: var(--muted);
-}
 .mono {
-  font-family: ui-monospace, Consolas, monospace;
+  font-family: var(--mono);
 }
 .field {
   display: inline-flex;
@@ -95,7 +120,7 @@ select:disabled {
 }
 #moons {
   display: inline-flex;
-  border: 1px solid #45454a;
+  border: 1px solid var(--line);
   border-radius: 6px;
   overflow: hidden;
 }
@@ -111,11 +136,11 @@ select:disabled {
   padding: 0.25rem 0.85rem;
 }
 #moons button + button {
-  border-left: 1px solid #45454a;
+  border-left: 1px solid var(--line);
 }
 #moons button[aria-checked='true'] {
   background: var(--accent);
-  color: #fff;
+  color: var(--accent-ink);
 }
 /* 2026-11-24 (dispatch, tool bar): the viewer's bar (the #bar that holds the .tool-title) takes the structure,
    spacing and control shapes of the frame data page's bar: title, character field, moons, then
@@ -188,13 +213,15 @@ select:disabled {
   width: 20px;
   height: 20px;
 }
-/* Narrow screens: the field takes the row's spare width, and the title gets a row to itself. */
-@media (max-width: 720px) {
+/* Narrow viewer: the field takes the row's spare width, and the title gets a row to itself.
+   2026-11-24 (shell): measured on the viewer's own area (.view), not the window, since the
+   site's 200px sidebar sits beside it on wider screens. */
+@container viewer (max-width: 720px) {
   .char-select {
     flex: 1 1 160px;
   }
 }
-@media (max-width: 560px) {
+@container viewer (max-width: 560px) {
   .tool-title {
     flex-basis: 100%;
   }
@@ -228,8 +255,8 @@ select:disabled {
 #search {
   margin: 0.5rem;
   padding: 0.3rem 0.5rem;
-  background: #1e1e1e;
-  border: 1px solid #45454a;
+  background: var(--stage);
+  border: 1px solid var(--line);
   border-radius: 4px;
 }
 #plist {
@@ -252,15 +279,15 @@ select:disabled {
 }
 #plist li[aria-selected='true'] {
   background: var(--sel);
-  color: #fff;
+  color: var(--ink);
 }
 #plist .pid {
   text-align: right;
-  font-family: ui-monospace, Consolas, monospace;
+  font-family: var(--mono);
   color: var(--muted);
 }
 #plist li[aria-selected='true'] .pid {
-  color: #cfe3ff;
+  color: var(--ink);
 }
 #plist .pname {
   overflow: hidden;
@@ -272,7 +299,7 @@ select:disabled {
 }
 #plist .pframes {
   color: var(--muted);
-  font-family: ui-monospace, Consolas, monospace;
+  font-family: var(--mono);
   font-size: 12px;
 }
 #pcount {
@@ -404,7 +431,7 @@ select:disabled {
 #readout {
   margin: 0;
   overflow: auto;
-  font-family: ui-monospace, Consolas, monospace;
+  font-family: var(--mono);
   font-size: 12.5px;
   line-height: 1.45;
   white-space: pre;
@@ -415,7 +442,7 @@ select:disabled {
   padding: 0.35rem 0.75rem;
   background: var(--panel);
   border-top: 1px solid var(--line);
-  font-family: ui-monospace, Consolas, monospace;
+  font-family: var(--mono);
   font-size: 12px;
   white-space: nowrap;
   overflow: hidden;

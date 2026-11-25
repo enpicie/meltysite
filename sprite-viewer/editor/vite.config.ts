@@ -48,6 +48,10 @@ export default defineConfig(({ mode }) => {
   return {
     root: here,
     envDir: repo,
+    // Its own dependency cache: the viewer's dev server (which pre-bundles React for the site's
+    // sidebar since 2026-11-24) uses node_modules/.vite, and two servers sharing one cache
+    // re-optimize under each other.
+    cacheDir: path.join(repo, 'node_modules', '.vite-editor'),
     plugins: [editorApi(path.join(repo, 'names'), (env.MBAACC_DATA ?? '').trim())],
     server: { host: HOST, port: PORT, strictPort: true },
   };

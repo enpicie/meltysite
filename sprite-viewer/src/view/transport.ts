@@ -87,6 +87,16 @@ export function actionFor(e: { key: string; shiftKey?: boolean; ctrlKey?: boolea
   return action;
 }
 
+/**
+ * Is `t` in the site's own chrome around the viewer: the shared sidebar (`.side`, its links and
+ * Menu button) or the skip link? There the page's shortcuts stand aside and the browser's keys
+ * apply, so Tab moves through the sidebar and Space or Enter presses what is focused (dispatch
+ * 2026-11-24, sprite viewer into the shell).
+ */
+export function isSiteChrome(t: { closest?(selector: string): unknown } | null | undefined): boolean {
+  return Boolean(t?.closest?.('.side, .skip-link'));
+}
+
 export interface TransportHandlers {
   first(): void;
   prev(): void;

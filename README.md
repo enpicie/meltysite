@@ -6,21 +6,22 @@ hosting (S3 + CloudFront) is not set up on `main`.
 ```
 site-shared/   what every page shares: the sidebar (SiteNav.tsx), the tokens and sidebar/shell
                CSS (site.css), the character field (combobox/: a framework-free typeable
-               dropdown, used by the frame data page), the site config (config.ts: site name, sidebar list, every
+               dropdown, used by both tools), the site config (config.ts: site name, sidebar list, every
                outside URL, the installer link, the home art), and the Vite plugin that fills
                in the site name and font links in each page's <head>. Source only, no build.
 site/          the site shell: Home (/), Get the Game (/get/), Learn Melty (/learn/),
                Events (/events/). Vite + React + TypeScript; each view is its own index.html.
 frame-data/    the frame data page (/frame-data/) and its API. See frame-data/README.md.
+sprite-viewer/ the sprite viewer (/sprite-viewer/): plain TypeScript, with the shared sidebar
+               mounted on its page. See sprite-viewer/README.md. Its game data is never in git.
 installer/     the game installer build. Not part of the npm workspaces.
 terraform/     the frame data API's infrastructure.
 design/        the wireframe (design/wireframe.html) the layout follows.
 scripts/       assemble.mjs (builds dist/) and preview.mjs (serves it).
 ```
 
-`site-shared`, `site` and `frame-data` are npm workspaces: one `npm install` at the root,
-one `package-lock.json` at the root. A later `sprite-viewer/` joins by adding it to
-`workspaces` in `package.json` (`/sprite-viewer/` is reserved for it).
+`site-shared`, `site`, `frame-data` and `sprite-viewer` are npm workspaces: one
+`npm install` at the root, one `package-lock.json` at the root.
 
 ## Commands
 
@@ -28,8 +29,11 @@ Needs Node 22 or newer. From the repo root:
 
 ```sh
 npm install        # once
-npm run build      # builds every package, then assembles dist/: the site at /, frame data at /frame-data/
+npm run build      # builds every package, then assembles dist/: the site at /, frame data at /frame-data/,
+                   # the sprite viewer at /sprite-viewer/ (no game data in it)
 npm run preview    # serves dist/ on http://127.0.0.1:5189, with /api going to frame-data's fixture API (on 5191)
+                   # and /sprite-viewer/data/ reading MBAACC_DATA (sprite-viewer/.env.local) in place, read-only.
+                   # Node 22.18 or later. Without MBAACC_DATA the viewer says it has no data; the rest works.
 npm run check      # typecheck, tests and build for every package
 ```
 
