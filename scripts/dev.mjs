@@ -52,23 +52,6 @@ process.env.FRAME_DATA_API_PORT = String(API_PORT);
 const tsxLoader = pathToFileURL(createRequire(join(frameData, "package.json")).resolve("tsx/esm")).href;
 const api = spawn(process.execPath, ["--import", tsxLoader, "api/dev/server.ts"], { cwd: frameData, env: process.env, stdio: "inherit" });
 
-/** A package's own Vite config, run as middleware on the one server, at `base`. */
-const vite = (configFile, viteRoot, base, cacheDir) =>
-  createServer({
-    configFile,
-    root: viteRoot,
-    base,
-    cacheDir,
-    clearScreen: false,
-    server: { middlewareMode: true, ws: { server: http } },
-  });
-
-const [site, frame, sprites] = await Promise.all([
-  vite(join(siteDir, "vite.config.ts"), siteDir, "/", join(siteDir, "node_modules/.vite-dev")),
-  vite(join(frameData, "vite.config.ts"), join(frameData, "web"), "/frame-data/", join(frameData, "node_modules/.vite-dev")),
-  vite(join(spriteViewer, "vite.config.ts"), spriteViewer, "/sprite-viewer/", join(spriteViewer, "node_modules/.vite-dev")),
-]);
-
 // The viewer's game data at /__data (its dev build fetches that path), read in place.
 const dataDir = (loadEnv("development", spriteViewer, "").MBAACC_DATA ?? "").trim();
 const { dataMiddleware } = await import(pathToFileURL(join(spriteViewer, "vite.config.ts")).href);
@@ -80,25 +63,65 @@ try {
 }
 if (!gameData) console.warn("MBAACC_DATA isn't set to a folder (sprite-viewer/.env.local): the sprite viewer will have no data.");
 
-const under = (url, prefix) => url === prefix || url.startsWith(`${prefix}/`) || url.startsWith(`${prefix}?`);
+/**
+ * What this script answers itself (/__data, and /frame-data or /sprite-viewer without the
+ * slash) is mounted inside the site's Vite server, not ahead of it, so Vite's own Host check
+ * (its DNS-rebinding guard, server.allowedHosts) runs first, as it does on every other path.
+ * Vite adds that check before any plugin's configureServer middleware.
+ */
+const ownRoutes = {
+  name: "meltysite-dev-own-routes",
+  configureServer(server) {
+    server.middlewares.use((req, res, next) => {
+      const url = req.url ?? "/";
+      for (const prefix of ["/frame-data", "/sprite-viewer"]) {
+        if (url === prefix || url.startsWith(`${prefix}?`)) {
+          res.statusCode = 302;
+          res.setHeader("Location", `${prefix}/${url.slice(prefix.length)}`);
+          res.end();
+          return;
+        }
+      }
+      if (url === "/__data" || url.startsWith("/__data/") || url.startsWith("/__data?")) {
+        if (gameData) gameData(req, res, next);
+        else {
+          res.statusCode = 404;
+          res.end("Not Found");
+        }
+        return;
+      }
+      next();
+    });
+  },
+};
 
+/** A package's own Vite config, run as middleware on the one server, at `base`. */
+const vite = (configFile, viteRoot, base, cacheDir, plugins = []) =>
+  createServer({
+    configFile,
+    root: viteRoot,
+    base,
+    cacheDir,
+    plugins,
+    clearScreen: false,
+    server: { middlewareMode: true, ws: { server: http } },
+  });
+
+const [site, frame, sprites] = await Promise.all([
+  vite(join(siteDir, "vite.config.ts"), siteDir, "/", join(siteDir, "node_modules/.vite-dev"), [ownRoutes]),
+  vite(join(frameData, "vite.config.ts"), join(frameData, "web"), "/frame-data/", join(frameData, "node_modules/.vite-dev")),
+  vite(join(spriteViewer, "vite.config.ts"), spriteViewer, "/sprite-viewer/", join(spriteViewer, "node_modules/.vite-dev")),
+]);
+
+// Every request goes to one of the three Vite servers, whose host check runs first.
 http.on("request", (req, res) => {
   const url = req.url ?? "/";
   const notFound = () => {
     res.statusCode = 404;
     res.end("Not Found");
   };
-  for (const prefix of ["/frame-data", "/sprite-viewer"]) {
-    if (url === prefix || url.startsWith(`${prefix}?`)) {
-      res.statusCode = 302;
-      res.setHeader("Location", `${prefix}/${url.slice(prefix.length)}`);
-      res.end();
-      return;
-    }
-  }
-  if (under(url, "/frame-data") || under(url, "/api")) frame.middlewares(req, res, notFound);
-  else if (under(url, "/sprite-viewer")) sprites.middlewares(req, res, notFound);
-  else if (under(url, "/__data")) (gameData ?? ((_req, res) => notFound()))(req, res, notFound);
+  if (url.startsWith("/frame-data/") || url === "/api" || url.startsWith("/api/") || url.startsWith("/api?")) frame.middlewares(req, res, notFound);
+  else if (url.startsWith("/sprite-viewer/")) sprites.middlewares(req, res, notFound);
   else site.middlewares(req, res, notFound);
 });
 
