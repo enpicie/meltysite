@@ -187,13 +187,13 @@ repo.
 
 ## On the site
 
-The site is one S3 bucket behind one CloudFront distribution (`terraform/site/` at the repo
-root). This page is the `sprite-viewer/` folder in it, next to `frame-data/`:
+The site is one S3 bucket behind one CloudFront distribution (`terraform/frontend/` at the
+repo root). This page is the `sprite-viewer/` folder in it, next to `frame-data/`:
 
 | URL | What | Put there by |
 |---|---|---|
 | `/sprite-viewer/` | this page (`dist/`) | every release (`.github/workflows/release.yml`) |
-| `/sprite-viewer/data/` | the game data and its `index.json` | you, once, by hand (below) |
+| `/sprite-viewer/data/` | the game data and its `index.json` | nobody yet: undecided (below) |
 
 - `npm run build` builds for `/sprite-viewer/` (Vite `base`). The dev server and the tests
   stay at `/`.
@@ -225,17 +225,31 @@ root). This page is the `sprite-viewer/` folder in it, next to `frame-data/`:
   (never copied), so the built page runs locally against the real data.
 
 **Releases.** Push a tag starting with `v` (or run **Release Pipeline** from the Actions tab).
-CI tests and builds this folder (`npm test`, `npm run build`), applies `terraform/site/`, syncs
-`dist/` to `s3://<bucket>/sprite-viewer/` and invalidates CloudFront. That sync deletes old
-files but excludes `data/`, so the game data is never deleted or overwritten. The release
-stops with an error until `SITE_DOMAIN_NAME` in `.github/deployment.env` is filled in.
+CI tests this folder (`npm test`, `npm run build`); the release then builds the whole site at
+the repo root and uploads it, this page included, to the site's bucket. See "Deploy" in the
+root `README.md`.
 
 ## The game data on the site (once)
 
-The game will never be updated, so the data is copied and uploaded once, by hand. Do it after
-the first release, which creates the bucket. The bucket is `<APP_NAME>-site`, i.e.
-`meltysite-site` with the current `.github/deployment.env`; the release log prints it as
-`bucket_name`.
+**Not handled yet, and where it lives on the deployed site is an open decision.** The game
+will never be updated, so the data only needs copying and uploading once, by hand. But the
+release uploads the whole site to the bucket root with `aws s3 sync --delete` (the shared
+`enpicie/gh-action-workflow-s3-upload` action, as find-my-fgc does): anything in the bucket that
+isn't in the release's build is deleted, on every release. Game data uploaded by hand to the
+site's bucket under `/sprite-viewer/data/` would be gone after the next release, so don't
+upload it there.
+
+Until that's decided, the deployed sprite viewer has no data. On a wide screen it shows its
+"Couldn't load the game data from /sprite-viewer/data: …" line in the footer (the missing
+`index.json` is answered with the home page, by the CloudFront rule that answers every missing
+file with `/index.html`, so the reason given is that `index.json` is not JSON). On a screen
+900px wide or less it shows the narrow-screen line and reads no data, as everywhere.
+
+What doesn't depend on that decision is the copy, step 1 below. Once the data has a home, the
+upload is files first and `index.json` last (so the page never lists a file that isn't there
+yet), with long-lived cache headers and `index.json` sent as `application/json` (the page
+checks it is JSON). If the data ends up anywhere other than `/sprite-viewer/data` on the site,
+build with `VITE_DATA_URL` set to where it is.
 
 1. Copy what the viewer reads (the top-level moon manifests `<base>_<N>.txt`, and the `.HA6`,
    `.cg` and `.pal` files of `MBAACC_DATA`, as set in `.env.local`; other `.txt` files stay out)
@@ -251,17 +265,11 @@ the first release, which creates the bucket. The bucket is `<APP_NAME>-site`, i.
    inside the repo or the data folder, or one that isn't empty, and it only reads the data
    folder.
 
-2. Upload it with long-lived cache headers, files first and `index.json` last, so the page
-   never lists a file that isn't there yet. Use AWS credentials that can write to the bucket.
+2. Upload it: not written yet, because where to is the open decision above. Browsers may
+   keep these files for a year (the cache headers above), which is fine for data that never
+   changes; if it ever does, upload under a new folder and point `VITE_DATA_URL` at it rather
+   than overwriting.
 
-   ```
-   aws s3 sync C:\Users\iknow\Documents\meltysite-sprite-data s3://meltysite-site/sprite-viewer/data/ --exclude index.json --cache-control "public, max-age=31536000, immutable"
-   aws s3 cp C:\Users\iknow\Documents\meltysite-sprite-data\index.json s3://meltysite-site/sprite-viewer/data/index.json --content-type application/json --cache-control "public, max-age=31536000, immutable"
-   ```
-
-   `index.json` gets its content type explicitly because the page checks it is JSON.
-   Browsers keep these files for a year, which is fine for data that never changes; if it ever
-   does, upload under a new folder and point `VITE_DATA_URL` at it rather than overwriting.
-
-3. Open `https://<SITE_DOMAIN_NAME>/sprite-viewer/`; akiha opens in Crescent, and the footer
-   starts with `Site`.
+3. Once it's uploaded and the site is rebuilt if `VITE_DATA_URL` changed, open the site's
+   `/sprite-viewer/` on a wide screen; akiha opens in Crescent, and the footer starts with
+   `Site`.

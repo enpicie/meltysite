@@ -10,6 +10,9 @@ permissions:
   id-token: write
   contents: read
 
+# find-my-fgc's config -> build -> deploy, with two differences: the tests gate the release,
+# and the backend is deployed before the frontend is built. The frame data page needs the
+# API's URL at build time, and API Gateway only gives that URL once the backend is applied.
 jobs:
   config:
     runs-on: ubuntu-latest
@@ -17,13 +20,11 @@ jobs:
       app_name: ${{ steps.vars.outputs.app_name }}
       aws_region: ${{ steps.vars.outputs.aws_region }}
       deployment_env: ${{ steps.vars.outputs.deployment_env }}
-      frame_data_api_name: ${{ steps.vars.outputs.frame_data_api_name }}
       artifact_s3_bucket: ${{ steps.vars.outputs.artifact_s3_bucket }}
       node_runtime: ${{ steps.vars.outputs.node_runtime }}
       lambda_architecture: ${{ steps.vars.outputs.lambda_architecture }}
       frame_data_table_name: ${{ steps.vars.outputs.frame_data_table_name }}
       allowed_origins: ${{ steps.vars.outputs.allowed_origins }}
-      site_domain_name: ${{ steps.vars.outputs.site_domain_name }}
     steps:
       - uses: actions/checkout@v4
       - name: Load deployment config
@@ -33,13 +34,11 @@ jobs:
           echo "app_name=$APP_NAME" >> $GITHUB_OUTPUT
           echo "aws_region=$AWS_REGION" >> $GITHUB_OUTPUT
           echo "deployment_env=$DEPLOYMENT_ENV" >> $GITHUB_OUTPUT
-          echo "frame_data_api_name=$FRAME_DATA_API_NAME" >> $GITHUB_OUTPUT
           echo "artifact_s3_bucket=$ARTIFACT_S3_BUCKET" >> $GITHUB_OUTPUT
           echo "node_runtime=$NODE_RUNTIME" >> $GITHUB_OUTPUT
           echo "lambda_architecture=$LAMBDA_ARCHITECTURE" >> $GITHUB_OUTPUT
           echo "frame_data_table_name=$FRAME_DATA_TABLE_NAME" >> $GITHUB_OUTPUT
           echo "allowed_origins=$ALLOWED_ORIGINS" >> $GITHUB_OUTPUT
-          echo "site_domain_name=$SITE_DOMAIN_NAME" >> $GITHUB_OUTPUT
 
   test:
     needs: config
@@ -47,18 +46,11 @@ jobs:
     with:
       node_version: ${{ needs.config.outputs.node_runtime }}
 
-  build:
+  deploy-backend:
     needs: [config, test]
-    uses: ./.github/workflows/workflow-build.yml
-    with:
-      node_version: ${{ needs.config.outputs.node_runtime }}
-
-  deploy:
-    needs: [config, build]
-    uses: ./.github/workflows/workflow-deploy.yml
+    uses: ./.github/workflows/workflow-deploy-backend.yml
     with:
       aws_region: ${{ needs.config.outputs.aws_region }}
-      frame_data_api_name: ${{ needs.config.outputs.frame_data_api_name }}
       app_name: ${{ needs.config.outputs.app_name }}
       deployment_env: ${{ needs.config.outputs.deployment_env }}
       artifact_s3_bucket: ${{ needs.config.outputs.artifact_s3_bucket }}
@@ -67,8 +59,23 @@ jobs:
       table_name: ${{ needs.config.outputs.frame_data_table_name }}
       allowed_origins: ${{ needs.config.outputs.allowed_origins }}
       app_version: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || '' }}
-      site_domain_name: ${{ needs.config.outputs.site_domain_name }}
     secrets:
       AWS_ROLE_ARN_S3: ${{ secrets.AWS_ROLE_ARN_S3 }}
       AWS_ROLE_ARN_LAMBDA_APIGW_DDB_SQS: ${{ secrets.AWS_ROLE_ARN_LAMBDA_APIGW_DDB_SQS }}
+
+  build:
+    needs: [config, deploy-backend]
+    uses: ./.github/workflows/workflow-build.yml
+    with:
+      node_version: ${{ needs.config.outputs.node_runtime }}
+      api_url: ${{ needs.deploy-backend.outputs.api_url }}
+
+  deploy:
+    needs: [config, build]
+    uses: ./.github/workflows/workflow-deploy.yml
+    with:
+      aws_region: ${{ needs.config.outputs.aws_region }}
+      app_name: ${{ needs.config.outputs.app_name }}
+      deployment_env: ${{ needs.config.outputs.deployment_env }}
+    secrets:
       AWS_ROLE_ARN_S3_CLOUDFRONT: ${{ secrets.AWS_ROLE_ARN_S3_CLOUDFRONT }}

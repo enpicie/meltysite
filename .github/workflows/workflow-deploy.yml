@@ -1,4 +1,10 @@
-name: 'Deploy Frame Data API and Site via Terraform'
+name: 'Deploy Infrastructure via Terraform'
+
+# The frontend half, find-my-fgc's steps: apply terraform/frontend, upload the frontend-dist
+# artifact (the whole built site) to the bucket root with the shared upload action, and
+# invalidate CloudFront. meltysite adds two steps: each page folder's index.html stored under
+# the folder's own key, and the site's URL printed in the job summary.
+# The backend is deployed earlier, by workflow-deploy-backend.yml.
 
 on:
   workflow_call:
@@ -7,199 +13,98 @@ on:
         description: AWS Region to deploy to
         required: true
         type: string
-      frame_data_api_name:
-        description: Name of the frame data API (Lambda name prefix and artifact folder)
-        required: true
-        type: string
       app_name:
-        description: Name of the site (state key prefix)
+        description: Name of the application
         required: true
         type: string
       deployment_env:
         description: Environment to deploy to (e.g., dev, prod)
         required: true
         type: string
-      artifact_s3_bucket:
-        description: S3 bucket name for storing build artifacts
-        required: true
-        type: string
-      node_version:
-        description: Node.js major version (Lambda runtime and page build)
-        required: true
-        type: string
-      lambda_architecture:
-        description: Lambda architecture (x86_64 or arm64)
-        required: true
-        type: string
-      table_name:
-        description: DynamoDB table the API reads
-        required: true
-        type: string
-      allowed_origins:
-        description: Comma-separated CORS origins ("*" for any)
-        required: true
-        type: string
-      app_version:
-        description: Version of the application
-        required: false
-        type: string
-      site_domain_name:
-        description: The site's domain (SITE_DOMAIN_NAME in .github/deployment.env)
-        required: true
-        type: string
     secrets:
-      AWS_ROLE_ARN_S3:
-        required: true
-      AWS_ROLE_ARN_LAMBDA_APIGW_DDB_SQS:
-        required: true
       AWS_ROLE_ARN_S3_CLOUDFRONT:
         required: true
 
 jobs:
   deploy-via-terraform:
     runs-on: ubuntu-latest
+    env:
+      # The site's custom domain (e.g. melty.example.com). Empty: no certificate is requested,
+      # and the site is served at the distribution's *.cloudfront.net address. Setting it is
+      # find-my-fgc's setup: the first apply then waits until the certificate's DNS validation
+      # record is added by hand at the DNS provider, and the domain needs a CNAME to the
+      # distribution.
+      DOMAIN_NAME: ''
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
 
-      # Checked first, so an empty domain stops the release before anything is deployed.
-      - name: Check the site domain is set
-        env:
-          SITE_DOMAIN_NAME: ${{ inputs.site_domain_name }}
-        run: |
-          if [ -z "$SITE_DOMAIN_NAME" ]; then
-            echo "::error file=.github/deployment.env::SITE_DOMAIN_NAME is empty. Set it to the site's domain (e.g. melty.example.com) in .github/deployment.env before deploying."
-            exit 1
-          fi
-
-      # Downloaded outside the workspace on purpose: the upload action runs its own
-      # actions/checkout, which cleans untracked files from the workspace.
-      - name: Download Lambda bundle artifact
-        uses: actions/download-artifact@v4
-        with:
-          name: frame-data-api-dist
-          path: ${{ runner.temp }}/frame-data-api-dist
-
-      - name: Upload Latest Lambda Zip to S3 - Frame Data API
-        uses: enpicie/gh-action-workflow-upload-lambda-zip@v0.3.0
-        with:
-          source_directory: ${{ runner.temp }}/frame-data-api-dist
-          app_name: ${{ inputs.frame_data_api_name }}
-          artifact_name: ${{ inputs.frame_data_api_name }}-latest
-          s3_bucket_name: ${{ inputs.artifact_s3_bucket }}
-          aws_region: ${{ inputs.aws_region }}
-          aws_role_arn: ${{ secrets.AWS_ROLE_ARN_S3 }}
-
-      - name: Upload Version Lambda Zip to S3 - Frame Data API
-        if: ${{ inputs.app_version != '' }}
-        uses: enpicie/gh-action-workflow-upload-lambda-zip@v0.3.0
-        with:
-          source_directory: ${{ runner.temp }}/frame-data-api-dist
-          app_name: ${{ inputs.frame_data_api_name }}
-          artifact_name: ${{ inputs.frame_data_api_name }}-${{ inputs.app_version }}
-          s3_bucket_name: ${{ inputs.artifact_s3_bucket }}
-          aws_region: ${{ inputs.aws_region }}
-          aws_role_arn: ${{ secrets.AWS_ROLE_ARN_S3 }}
-
-      - name: Deploy Frame Data API via Terraform
-        uses: enpicie/gh-action-workflow-terraform-run@v1.0.0
-        with:
-          aws_role_arn: ${{ secrets.AWS_ROLE_ARN_LAMBDA_APIGW_DDB_SQS }}
-          state_key: projects/${{ inputs.app_name }}/${{ inputs.deployment_env }}/frame-data-api.tfstate
-          aws_region: us-east-2 # Terraform state backend region — fixed independently of the deploy region
-          tf_directory: ./terraform/frame-data-api
-          tf_vars: |
-            TF_VAR_app_name=${{ inputs.frame_data_api_name }}
-            TF_VAR_deployment_env=${{ inputs.deployment_env }}
-            TF_VAR_aws_region=${{ inputs.aws_region }}
-            TF_VAR_bucket_name=${{ inputs.artifact_s3_bucket }}
-            TF_VAR_node_runtime=${{ inputs.node_version }}
-            TF_VAR_architecture=${{ inputs.lambda_architecture }}
-            TF_VAR_table_name=${{ inputs.table_name }}
-            TF_VAR_allowed_origins=${{ inputs.allowed_origins }}
-
-      - name: Get API URL
-        id: get-api-url
-        run: |
-          API_URL=$(tofu -chdir=./terraform/frame-data-api output -raw api_url)
-          echo "api_url=$API_URL" >> $GITHUB_OUTPUT
-          echo "[debug] api_url=$API_URL"
-
-      - name: Smoke test API
-        run: |
-          STATUS=$(curl -s -o /dev/null -w '%{http_code}' "${{ steps.get-api-url.outputs.api_url }}")
-          echo "GET ${{ steps.get-api-url.outputs.api_url }} -> $STATUS"
-          test "$STATUS" = "200"
-
-      # Before the frame data page is built: this action runs its own actions/checkout,
-      # which would clean an earlier build out of the workspace.
-      - name: Deploy Site Infrastructure via Terraform
+      - name: Deploy Frontend Infrastructure via Terraform
         uses: enpicie/gh-action-workflow-terraform-run@v1.0.0
         with:
           aws_role_arn: ${{ secrets.AWS_ROLE_ARN_S3_CLOUDFRONT }}
-          state_key: projects/${{ inputs.app_name }}/${{ inputs.deployment_env }}/site.tfstate
+          state_key: projects/${{ inputs.app_name }}/${{ inputs.deployment_env }}/frontend.tfstate
           aws_region: us-east-2 # Terraform state backend region — fixed independently of the deploy region
-          tf_directory: ./terraform/site
+          tf_directory: ./terraform/frontend
           tf_vars: |
-            TF_VAR_app_name=${{ inputs.app_name }}-site
+            TF_VAR_app_name=${{ inputs.app_name }}-frontend
             TF_VAR_deployment_env=${{ inputs.deployment_env }}
             TF_VAR_aws_region=${{ inputs.aws_region }}
-            TF_VAR_domain_name=${{ inputs.site_domain_name }}
+            TF_VAR_domain_name=${{ env.DOMAIN_NAME }}
 
-      - name: Get site bucket and distribution
-        id: get-site
+      - name: Get S3 bucket name
+        id: get-bucket
         run: |
-          BUCKET=$(tofu -chdir=./terraform/site output -raw bucket_name)
-          DISTRIBUTION_ID=$(tofu -chdir=./terraform/site output -raw distribution_id)
+          BUCKET=$(tofu -chdir=./terraform/frontend output -raw bucket_name)
           echo "bucket_name=$BUCKET" >> $GITHUB_OUTPUT
-          echo "distribution_id=$DISTRIBUTION_ID" >> $GITHUB_OUTPUT
-          echo "[debug] bucket_name=$BUCKET distribution_id=$DISTRIBUTION_ID"
-          # Point SITE_DOMAIN_NAME's DNS record (CNAME) at this
-          echo "[debug] cloudfront_domain=$(tofu -chdir=./terraform/site output -raw url)"
+          echo "[debug] bucket_name=$BUCKET"
 
-      # The page needs the API URL at build time, which only exists after the apply.
-      - uses: actions/setup-node@v4
+      # aws s3 sync artifact/ s3://<bucket>/ --delete: anything in the bucket that isn't in
+      # the artifact is deleted, on every release.
+      - name: Upload dist to S3
+        uses: enpicie/gh-action-workflow-s3-upload@v1.0.1
         with:
-          node-version: ${{ inputs.node_version }}
-          cache: 'npm'
-          cache-dependency-path: package-lock.json
+          artifact_name: frontend-dist
+          bucket_name: ${{ steps.get-bucket.outputs.bucket_name }}
+          aws_region: ${{ inputs.aws_region }}
+          aws_role_arn: ${{ secrets.AWS_ROLE_ARN_S3_CLOUDFRONT }}
 
-      - name: Build page against the deployed API
-        working-directory: ./frame-data
-        run: |
-          npm ci
-          npm run build:web
+      # The module's default_root_object answers / only, and CloudFront asks S3 for the key
+      # learn/ when /learn/ is requested. So every folder of the artifact that holds an
+      # index.html (found by walking the artifact the upload step downloaded to artifact/) also
+      # gets that file under the folder's own key. After the upload, whose --delete would remove
+      # these keys. Uses the credentials the upload step configured.
+      - name: Store each page under its folder's key
         env:
-          VITE_API_URL: ${{ steps.get-api-url.outputs.api_url }}
-
-      - name: Download sprite viewer page artifact
-        uses: actions/download-artifact@v4
-        with:
-          name: sprite-viewer-dist
-          path: ${{ runner.temp }}/sprite-viewer-dist
-
-      - name: Configure AWS credentials for the site
-        uses: aws-actions/configure-aws-credentials@v4
-        with:
-          role-to-assume: ${{ secrets.AWS_ROLE_ARN_S3_CLOUDFRONT }}
-          aws-region: ${{ inputs.aws_region }}
-
-      # Each page goes to its own folder. No sync touches the bucket root, and the sprite
-      # viewer's --delete excludes data/: the game data at /sprite-viewer/data/ is uploaded
-      # once by hand (sprite-viewer/README.md) and must never be deleted or overwritten.
-      # Each index.html is also stored under the folder's own key (frame-data/,
-      # sprite-viewer/), so /frame-data/ and /sprite-viewer/ serve the page: the module's
-      # default_root_object only covers /. After the syncs, so a --delete can't remove it.
-      - name: Upload pages to S3
-        env:
-          BUCKET: ${{ steps.get-site.outputs.bucket_name }}
-          SPRITE_VIEWER_DIST: ${{ runner.temp }}/sprite-viewer-dist
+          BUCKET: ${{ steps.get-bucket.outputs.bucket_name }}
         run: |
-          aws s3 sync frame-data/web/dist/ "s3://$BUCKET/frame-data/" --delete
-          aws s3 sync "$SPRITE_VIEWER_DIST/" "s3://$BUCKET/sprite-viewer/" --delete --exclude "data/*"
-          aws s3api put-object --bucket "$BUCKET" --key frame-data/ --body frame-data/web/dist/index.html --content-type "text/html; charset=utf-8"
-          aws s3api put-object --bucket "$BUCKET" --key sprite-viewer/ --body "$SPRITE_VIEWER_DIST/index.html" --content-type "text/html; charset=utf-8"
+          cd artifact
+          COUNT=0
+          while IFS= read -r PAGE; do
+            KEY="${PAGE#./}"
+            KEY="${KEY%index.html}"
+            aws s3api put-object --bucket "$BUCKET" --key "$KEY" --body "$PAGE" --content-type "text/html; charset=utf-8" > /dev/null
+            echo "s3://$BUCKET/$KEY <- ${PAGE#./}"
+            COUNT=$((COUNT + 1))
+          done < <(find . -mindepth 2 -type f -name index.html | sort)
+          if [ "$COUNT" -eq 0 ]; then
+            echo "::error::No page folder (a folder with an index.html) found in the frontend-dist artifact."
+            exit 1
+          fi
 
       - name: Invalidate CloudFront cache
         run: |
-          aws cloudfront create-invalidation --distribution-id "${{ steps.get-site.outputs.distribution_id }}" --paths "/*"
+          DISTRIBUTION_ID=$(tofu -chdir=./terraform/frontend output -raw distribution_id)
+          aws cloudfront create-invalidation \
+            --distribution-id "$DISTRIBUTION_ID" \
+            --paths "/*"
+
+      - name: Print the site's URL
+        run: |
+          if [ -n "$DOMAIN_NAME" ]; then
+            SITE_URL="https://$DOMAIN_NAME/"
+          else
+            SITE_URL="https://$(tofu -chdir=./terraform/frontend output -raw url)/"
+          fi
+          echo "The site: $SITE_URL"
+          echo "## The site: $SITE_URL" >> "$GITHUB_STEP_SUMMARY"

@@ -1,5 +1,5 @@
 variable "app_name" {
-  description = "Name of the frame data API (Lambda zip artifacts live under this prefix in the artifact bucket)"
+  description = "Name of the backend, <APP_NAME>-backend (the Lambda is <app_name>-<env>; its zip artifacts live under this prefix in the artifact bucket)"
   type        = string
 }
 
