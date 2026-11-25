@@ -24,6 +24,7 @@ export type ConfigOverrides = {
   INSTALLER_URL?: string | null;
   URLS?: Urls;
   HOME_ART?: { landscape: string | null; portrait: string | null };
+  HOME_LOGO?: typeof real.HOME_LOGO;
   DISCORD?: typeof real.DISCORD;
   /** In place of the generated DISCORD_ICONS map (site/src/discordIcons.ts). */
   ICONS?: Readonly<Record<string, string>>;
