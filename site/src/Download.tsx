@@ -15,7 +15,7 @@ export function DownloadButton() {
 /** The modal's content: heading and Close, Noah's text, the installer, Steam, the parts. */
 export function DownloadContent({ onClose }: { onClose: () => void }) {
   return (
-    <ModalBody titleId="download-title" title="Download Melty Blood" onClose={onClose}>
+    <ModalBody titleId="download-title" title={DOWNLOAD.title} onClose={onClose}>
       {DOWNLOAD.intro.map((paragraph, index) => (
         <p key={index}>{paragraph}</p>
       ))}
@@ -28,8 +28,7 @@ export function DownloadContent({ onClose }: { onClose: () => void }) {
       </div>
       <hr className="rule" />
       <div className="stack">
-        {/* PLACEHOLDER: row copy */}
-        <Row title="Steam version" sub="Buy the game to support the developer." href={URLS.steam} />
+        <Row title="Steam version" sub={DOWNLOAD.steamLine} href={URLS.steam} />
         <details>
           {/* PLACEHOLDER: disclosure wording */}
           <summary>Installer not working? Download the parts yourself</summary>

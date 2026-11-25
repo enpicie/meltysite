@@ -35,7 +35,7 @@ export const INSTALLER_URL: string | null = null; // PLACEHOLDER: undecided
 export const URLS = {
   watchMelty: "https://watch.meltyblood.org/",
   matchDatabase: "https://mbaacc.melty.games/",
-  steam: null, // PLACEHOLDER: the Steam page URL is undecided
+  steam: "https://store.steampowered.com/app/411370/Melty_Blood_Actress_Again_Current_Code/",
   /** "Installer not working?" fallback in the Download modal. */
   manual: {
     gameFiles: null, // PLACEHOLDER: undecided
@@ -55,14 +55,18 @@ type UrlTree = { readonly [key: string]: string | null | UrlTree };
 
 // ---- the Download modal (home page "Download" button) -------------------------
 /**
- * Noah's text for the Download modal (2026-11-24), as he wrote it: `intro` is the text under
- * the heading, one string per paragraph. The modal's button is INSTALLER_URL (above); the
- * Steam row and the "Installer not working?" downloads are URLS.steam and URLS.manual.
+ * Noah's text for the Download modal (2026-11-24), as he wrote it: `title` is the modal's
+ * heading (and its accessible name); `intro` is the text under
+ * the heading, one string per paragraph; `steamLine` is the line under the "Steam version"
+ * row. The modal's button is INSTALLER_URL (above); the Steam row and the "Installer not
+ * working?" downloads link to URLS.steam and URLS.manual.
  */
-export const DOWNLOAD: { intro: readonly string[] } = {
+export const DOWNLOAD: { title: string; intro: readonly string[]; steamLine: string } = {
+  title: "Download Melty Blood",
   intro: [
     'MBAACC "community edition" is the standard for playing online with rollback netcode through CCCaster or Concerto. The community edition is also the standard for offline play and supports many additional tools such as Extended Training Mode and Replay Takeover.',
   ],
+  steamLine: "Buy the game on Steam to support the developers.",
 };
 
 // ---- the Discord modal (home page "Discord" button) ---------------------------
@@ -76,7 +80,8 @@ export const DOWNLOAD: { intro: readonly string[] } = {
 export type DiscordLink = { label: string; handle?: string; url: string };
 export type DiscordRegion = { name: string; links: readonly DiscordLink[] };
 
-export const DISCORD: { intro: readonly string[]; regions: readonly DiscordRegion[] } = {
+export const DISCORD: { title: string; intro: readonly string[]; regions: readonly DiscordRegion[] } = {
+  title: "Discord Community",
   intro: [
     "As an older fighting game, MBAACC has survived through online play via Discord and its community has changed significantly over the years.",
     "MBAACC Discord servers are the home base for finding online matches and chatting with others who enjoy Melty Blood. Each region has its own main server.",

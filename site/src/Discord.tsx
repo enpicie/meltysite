@@ -16,7 +16,7 @@ export function DiscordButton() {
 /** The modal's content: heading and Close, the text, then the region tabs. */
 export function DiscordContent({ onClose }: { onClose: () => void }) {
   return (
-    <ModalBody titleId="discord-title" title="Discord" onClose={onClose}>
+    <ModalBody titleId="discord-title" title={DISCORD.title} onClose={onClose}>
       {DISCORD.intro.map((paragraph, index) => (
         <p key={index}>{paragraph}</p>
       ))}
