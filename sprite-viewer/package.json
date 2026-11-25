@@ -14,6 +14,9 @@
     "names:check": "vitest run test/unit/names-files.test.ts",
     "data:copy": "node scripts/copy-data.ts"
   },
+  "dependencies": {
+    "meltysite-site-shared": "0.1.0"
+  },
   "devDependencies": {
     "@types/node": "22.20.5",
     "typescript": "7.0.2",
