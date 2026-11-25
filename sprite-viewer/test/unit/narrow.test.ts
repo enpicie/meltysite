@@ -2,6 +2,7 @@
 // shows and the viewer doesn't start; above, the viewer as before. The decision is
 // src/view/narrow.ts; the notice is CSS (src/style.css) and markup (index.html), read as text.
 import * as fs from 'node:fs';
+import * as path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { NARROW_QUERY, NOT_STARTED, viewerGate, type ViewerGate } from '../../src/view/narrow';
 
@@ -36,7 +37,8 @@ describe('the cut-off is the site’s: 720px and under is narrow', () => {
 
   it('is the same query as the sidebar fold in site.css and the notice in style.css', () => {
     expect(NARROW_QUERY).toBe('(max-width: 720px)');
-    expect(read('../../../site-shared/site.css')).toMatch(/@media \(max-width: 720px\) \{\s*\.shell \{ grid-template-columns: minmax\(0, 1fr\)/);
+    // Another package's file: only that it folds at the same query, not how its rules are laid out.
+    expect(read('../../../site-shared/site.css')).toContain(`@media ${NARROW_QUERY}`);
     const css = read('../../src/style.css');
     const at = css.indexOf(`@media ${NARROW_QUERY} {`);
     expect(at).toBeGreaterThan(-1);
@@ -84,17 +86,28 @@ describe('does the viewer start, and are its keys live', () => {
 
 describe('the notice on the page (index.html)', () => {
   const html = read('../../index.html');
+  // The wording is a placeholder Noah will replace (fifth review F1): read it from the markup,
+  // never as a literal, so the tests hold for whatever line is there.
+  const NOTE_RE = /<p id="narrow-note"[^>]*>([\s\S]*?)<\/p>/;
+  const noteText = (s: string) => NOTE_RE.exec(s)?.[1].trim() ?? null;
 
-  it('is in the markup, inside the viewer’s <main> (where the skip link lands), with a PLACEHOLDER mark', () => {
+  it('is in the markup, inside the viewer’s <main> (where the skip link lands), and not empty', () => {
     const main = html.match(/<main id="app"[^>]*>([\s\S]*?)<\/main>/)![1];
-    expect(main).toMatch(/<!-- PLACEHOLDER: [^>]*-->\s*<p id="narrow-note" class="narrow-note">The sprite viewer needs a wider screen\.<\/p>/);
+    expect(noteText(main)).toBeTruthy();
     expect(html).toMatch(/<a class="skip-link" href="#app">/);
   });
 
-  it('the wording is in one place', () => {
-    const src = ['../../src/page.ts', '../../src/main.ts', '../../src/view/narrow.ts', '../../src/style.css'].map(read).join('\n');
-    expect(html.split('needs a wider screen').length - 1).toBe(1);
-    expect(src).not.toContain('needs a wider screen');
+  it('the wording is in one place: once in index.html, in no file under src/', () => {
+    const text = noteText(html)!;
+    expect(text).toBeTruthy();
+    expect(html.split(text).length - 1).toBe(1);
+    const srcDir = new URL('../../src/', import.meta.url);
+    const files = fs.readdirSync(srcDir, { recursive: true, withFileTypes: true }).filter((e) => e.isFile());
+    expect(files.length).toBeGreaterThan(0);
+    for (const f of files) {
+      const p = path.join(f.parentPath, f.name);
+      expect(fs.readFileSync(p, 'utf8').includes(text), p).toBe(false);
+    }
   });
 
   it('the page has one h1, and the entry is page.ts (main.ts is loaded by it)', () => {
