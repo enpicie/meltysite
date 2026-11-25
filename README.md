@@ -13,7 +13,9 @@ site/          the site shell: Home (/, with the Download and Discord modals), L
                Events (/events/). Vite + React + TypeScript; each view is its own index.html.
 frame-data/    the frame data page (/frame-data/) and its API. See frame-data/README.md.
 sprite-viewer/ the sprite viewer (/sprite-viewer/): plain TypeScript, with the shared sidebar
-               mounted on its page. See sprite-viewer/README.md. Its game data is never in git.
+               mounted on its page. On a screen 720px wide or less the page shows a one-line
+               notice in place of the viewer, and the viewer doesn't start. See
+               sprite-viewer/README.md. Its game data is never in git.
 installer/     the game installer build. Not part of the npm workspaces.
 terraform/     the frame data API's infrastructure.
 design/        the wireframe (design/wireframe.html) the layout follows.
