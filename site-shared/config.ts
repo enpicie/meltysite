@@ -16,12 +16,17 @@
  */
 export const SITE_NAME = "Melty Blood AACC";
 /**
- * The home page title, as the wireframe draws it: a small line over the big one, with
- * one letter in the accent colour. Drawn by HomeTitle (site/src/pages/Home.tsx).
- * PLACEHOLDER: ruled 2026-11-24, the full game logo image goes here, on the home title,
- * replacing this text. The image file isn't in the repo yet; swap it in at HomeTitle.
+ * The home page title: the game's full logo, with its drop shadow (Noah, 2026-11-24/25),
+ * drawn by HomeTitle (site/src/pages/Home.tsx) as the page's one <h1>, whose name is `alt`.
+ * The file is site/public/logo.png, used as it is; `width` and `height` are its natural
+ * size, so the page keeps the space while it loads.
  */
-export const HOME_TITLE = { above: "PLAY", before: "MELTY BL", accent: "O", after: "OD" } as const;
+export const HOME_LOGO: { src: string; alt: string; width: number; height: number } = {
+  src: "/logo.png",
+  alt: "Melty Blood Actress Again Current Code",
+  width: 933,
+  height: 332,
+};
 
 // ---- the download --------------------------------------------------------------
 /**

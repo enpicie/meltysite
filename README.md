@@ -7,7 +7,7 @@ hosting (S3 + CloudFront) is not set up on `main`.
 site-shared/   what every page shares: the sidebar (SiteNav.tsx), the tokens and sidebar/shell
                CSS (site.css), the character field (combobox/: a framework-free typeable
                dropdown, used by both tools), the site config (config.ts: site name, sidebar list, every
-               outside URL, the installer link, the home art), and the Vite plugin that fills
+               outside URL, the installer link, the home logo and art), and the Vite plugin that fills
                in the site name and font links in each page's <head>. Source only, no build.
 site/          the site shell: Home (/, with the Download and Discord modals), Learn Melty (/learn/),
                Events (/events/). Vite + React + TypeScript; each view is its own index.html.
@@ -61,7 +61,9 @@ cd frame-data && npm start       # the frame data page on 5184, its fixture API 
 ## Changing things
 
 - **The site name, the sidebar, any outside URL, the installer link, the home art:**
-  `site-shared/config.ts`, then rebuild. An undecided URL is `null`: the element still shows,
+  `site-shared/config.ts`, then rebuild. The home title is the game's logo, `site/public/logo.png`
+  (`HOME_LOGO` in the config: its path, alt text and natural size; replace the file and those
+  values together). An undecided URL is `null`: the element still shows,
   as plain text instead of a link.
 - **Placeholders:** every piece of stand-in copy, URL and art slot is marked with the word
   `PLACEHOLDER`; one search finds them all.

@@ -3,7 +3,7 @@
  * helpers and art slots. Nothing here depends on today's config values; what the views
  * do with a null or a set URL is in configStates.test.tsx.
  */
-import { HOME_TITLE } from "meltysite-site-shared/config";
+import { HOME_LOGO } from "meltysite-site-shared/config";
 import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
@@ -11,6 +11,7 @@ import { ExternalLink, Page, Row } from "../src/Page.tsx";
 import { Events } from "../src/pages/Events.tsx";
 import { Home, StageArt } from "../src/pages/Home.tsx";
 import { Learn } from "../src/pages/Learn.tsx";
+import { escapeHtml } from "./withConfig.ts";
 
 const render = (node: ReactNode) => renderToStaticMarkup(node);
 
@@ -46,9 +47,13 @@ describe("Home", () => {
   const html = render(<Home />);
 
   // The art, null and set, is in configStates.test.tsx; the Discord modal in discord.test.tsx.
-  it("shows the title from config as the wireframe draws it, the small line over the big one", () => {
-    const { above, before, accent, after } = HOME_TITLE;
-    expect(html).toContain(`<span class="play">${above}</span><h1>${before}<span>${accent}</span>${after}</h1>`);
+  it("shows the logo from config as the page's one h1, named by its alt text, with its size set", () => {
+    const { src, alt, width, height } = HOME_LOGO;
+    expect(html).toContain(`<h1 class="home-logo"><img src="${escapeHtml(src)}" alt="${escapeHtml(alt)}" width="${width}" height="${height}"/></h1>`);
+    expect(html.match(/<h1[\s>]/g)).toHaveLength(1);
+    // The text title it replaced is gone (2026-11-25).
+    expect(html).not.toContain('class="title"');
+    expect(html).not.toContain('class="play"');
   });
 
   it("has two buttons, Download (filled) first, then Discord, each opening its own modal", () => {

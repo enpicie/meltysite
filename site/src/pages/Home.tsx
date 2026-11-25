@@ -2,7 +2,7 @@
  * Home (/): a full-area stage with the title and two buttons, then a short
  * "About the game" reached by scrolling. Nothing sits below that.
  */
-import { HOME_ART, HOME_TITLE } from "meltysite-site-shared/config";
+import { HOME_ART, HOME_LOGO } from "meltysite-site-shared/config";
 import { DiscordButton } from "../Discord.tsx";
 import { DownloadButton } from "../Download.tsx";
 
@@ -32,20 +32,15 @@ export function Home() {
 }
 
 /**
- * The title on the stage, from HOME_TITLE in site-shared/config.ts.
- * PLACEHOLDER: text as the wireframe draws it. If the full game logo image replaces it,
- * this component is the one place to change (keep an <h1>, with the image's alt text as its name).
+ * The title on the stage: the game's logo (HOME_LOGO in site-shared/config.ts), the page's
+ * one <h1>, named by the image's alt text. It sits straight on the stage: the image is
+ * transparent and carries its own shadow.
  */
 export function HomeTitle() {
   return (
-    <div className="title">
-      <span className="play">{HOME_TITLE.above}</span>
-      <h1>
-        {HOME_TITLE.before}
-        <span>{HOME_TITLE.accent}</span>
-        {HOME_TITLE.after}
-      </h1>
-    </div>
+    <h1 className="home-logo">
+      <img src={HOME_LOGO.src} alt={HOME_LOGO.alt} width={HOME_LOGO.width} height={HOME_LOGO.height} />
+    </h1>
   );
 }
 

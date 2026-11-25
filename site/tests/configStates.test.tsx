@@ -24,13 +24,28 @@ describe("Home", () => {
     const { Home } = await withConfig({ HOME_ART: { landscape: null, portrait: null } });
     const html = renderToStaticMarkup(<Home />);
     expect(html).not.toContain("<picture");
-    expect(html).not.toContain("<img");
+    // Oracle corrected 2026-11-25: the logo is an <img> now, so "no art" means no decorative
+    // (alt="") image, rather than no image at all.
+    expect(html).not.toContain('alt=""');
+    expect(html.match(/<img[\s>]/g)).toHaveLength(1);
   });
 
   it("puts the art behind the title once it is set", async () => {
     const { Home } = await withConfig({ HOME_ART: { landscape: "/art/wide.jpg", portrait: "/art/tall.jpg" } });
     const html = renderToStaticMarkup(<Home />);
-    expect(html).toMatch(/class="stage home-stage gutter"><picture class="stage-art">.*srcSet="\/art\/tall.jpg".*src="\/art\/wide.jpg".*<\/picture><div class="title">/);
+    expect(html).toMatch(/class="stage home-stage gutter"><picture class="stage-art">.*srcSet="\/art\/tall.jpg".*src="\/art\/wide.jpg".*<\/picture><h1 class="home-logo">/);
+  });
+});
+
+describe("the home logo", () => {
+  it.each([
+    { src: "/logo.png", alt: "Melty Blood Actress Again Current Code", width: 933, height: 332 },
+    { src: "/other/mark.webp", alt: "Tom & Jerry's <Logo>", width: 400, height: 100 },
+  ])("draws $src as the page's one h1, with its alt text and size", async (logo) => {
+    const { Home } = await withConfig({ HOME_LOGO: logo });
+    const html = renderToStaticMarkup(<Home />);
+    expect(html).toContain(`<h1 class="home-logo"><img src="${escapeHtml(logo.src)}" alt="${escapeHtml(logo.alt)}" width="${logo.width}" height="${logo.height}"/></h1>`);
+    expect(html.match(/<h1[\s>]/g)).toHaveLength(1);
   });
 });
 
