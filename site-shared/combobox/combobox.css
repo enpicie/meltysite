@@ -1,6 +1,6 @@
 /* The character field (combobox.ts), in the site's tokens from site.css: --panel, --line, --muted,
-   --accent, --ink, --display. The sprite viewer keeps its own copy of this file with its
-   own colours until it joins the shell; combobox.ts and filter.ts are byte-identical in both.
+   --accent, --ink, --display. One copy, used by the frame data page and the sprite viewer
+   (whose own copy was removed when it joined the shell, 2026-11-24).
    Shapes follow the frame data bar: square, 1px border, 38px tall. */
 .combo {
   position: relative;
