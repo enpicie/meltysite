@@ -53,6 +53,7 @@ a.big.fill:hover, button.big.fill:hover { color: var(--accent-ink); }
 .tabs { display: flex; flex-wrap: wrap; gap: 6px; }
 .tab {
   cursor: pointer; background: var(--stage); border: 1px solid var(--edge); padding: 7px 12px;
+  min-height: var(--control-h); /* 38px; 44px on a phone */
   font-size: 13px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted);
 }
 .tab:hover { color: var(--ink); }
@@ -84,9 +85,10 @@ a.rowlink:hover { border-color: var(--accent); }
   justify-self: start; font-family: var(--mono); font-size: 11px;
   color: var(--accent-text); border: 1px dashed var(--accent-text); padding: 1px 6px;
 }
-details { border: 1px solid var(--edge); padding: 10px 14px; background: var(--stage); }
-summary { cursor: pointer; }
-details .stack { margin-top: 10px; }
+/* The padding is on the summary, not the box, so the whole closed row is what you tap. */
+details { border: 1px solid var(--edge); background: var(--stage); }
+summary { cursor: pointer; padding: 10px 14px; }
+details .stack { padding: 0 14px 10px; }
 
 /* ---- about: the only thing below the home stage ---- */
 .about { padding-block: 40px; border-top: 1px solid var(--line); }
@@ -100,4 +102,8 @@ details .stack { margin-top: 10px; }
   .buttons { flex-direction: column; align-items: stretch; width: 100%; gap: 8px; }
   .big { min-width: 0; width: 100%; padding: 12px 14px; }
   .panel, .modal-body { padding: 18px; }
+}
+/* ---- phone: Close is 44px to tap, like the other controls (--control-h) ---- */
+@media (max-width: 720px) {
+  .modal-close { min-height: var(--control-h); padding-inline: 14px; }
 }

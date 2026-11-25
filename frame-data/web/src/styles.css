@@ -32,7 +32,7 @@
 .char-select { flex: 0 1 220px; min-width: 0; }
 .search input {
   background: var(--panel); border: 1px solid var(--edge); border-radius: 0;
-  padding: 7px 10px; min-height: 38px; width: 100%; min-width: 0;
+  padding: 7px 10px; min-height: var(--control-h); width: 100%; min-width: 0;
 }
 .moons { display: flex; margin: 0; padding: 0; border: 0; min-width: 0; }
 .moon { position: relative; cursor: pointer; }
@@ -40,7 +40,7 @@
 /* Moon buttons: the moon's icon and its letter (C / H / F). */
 .moon-face {
   display: flex; align-items: center; gap: 6px;
-  padding: 0 12px 0 9px; min-height: 38px; border: 1px solid var(--edge); margin-left: -1px;
+  padding: 0 12px 0 9px; min-height: var(--control-h); border: 1px solid var(--edge); margin-left: -1px;
   font-family: var(--display); font-weight: 700; font-size: 14px; letter-spacing: .06em;
   color: var(--muted);
 }
