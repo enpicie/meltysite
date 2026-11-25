@@ -43,8 +43,8 @@ describe("the Discord button on Home", () => {
 describe("the modal's content", () => {
   const html = renderToStaticMarkup(<DiscordContent onClose={noop} />);
 
-  it("is named by its heading, Discord, and has a Close button", () => {
-    expect(html).toContain('<h2 id="discord-title">Discord</h2><button type="button" class="modal-close">Close</button>');
+  it("is named by its heading from config, and has a Close button", () => {
+    expect(html).toContain(`<h2 id="discord-title">${escapeHtml(DISCORD.title)}</h2><button type="button" class="modal-close">Close</button>`);
   });
 
   it("shows the main text from config, paragraph by paragraph, before the tabs", () => {
@@ -88,6 +88,7 @@ describe("the modal's content", () => {
 describe("the modal follows whatever the config holds", () => {
   it("makes a tab and a panel for each region set, with handles only where given", async () => {
     const DISCORD_TEST = {
+      title: "A Heading",
       intro: ["First paragraph.", "Second & last."],
       regions: [
         { name: "Region A", links: [{ label: "Server one", url: "https://a.example/1" }] },
@@ -98,6 +99,7 @@ describe("the modal follows whatever the config holds", () => {
     const html = renderToStaticMarkup(<Content onClose={noop} />);
     expect([...html.matchAll(/role="tab"[^>]*>([^<]*)</g)].map((m) => m[1])).toEqual(["Region A", "Region B"]);
     expect(html).toContain("<p>Second &amp; last.</p>");
+    expect(html).toContain('<h2 id="discord-title">A Heading</h2>');
     expect(html).toContain(`<a class="rowlink" href="https://b.example/2" ${OUT}><strong class="ext">Server two</strong><span class="sub">#chan</span></a>`);
     expect(html).toContain(`<a class="rowlink" href="https://b.example/3" ${OUT}><strong class="ext">Server three</strong></a>`);
     expect(html).toContain(`<a class="rowlink" href="https://a.example/1" ${OUT}><strong class="ext">Server one</strong></a>`);

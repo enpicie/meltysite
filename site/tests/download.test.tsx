@@ -33,8 +33,8 @@ describe("the Download button on Home", () => {
 describe("the Download modal's content", () => {
   const html = renderToStaticMarkup(<DownloadContent onClose={noop} />);
 
-  it('is headed "Download Melty Blood", which names the dialog, with a Close button', () => {
-    expect(html).toContain('<h2 id="download-title">Download Melty Blood</h2><button type="button" class="modal-close">Close</button>');
+  it("is headed by its title from config, which names the dialog, with a Close button", () => {
+    expect(html).toContain(`<h2 id="download-title">${escapeHtml(DOWNLOAD.title)}</h2><button type="button" class="modal-close">Close</button>`);
   });
 
   it("shows the text from config, then the installer, Steam, and the parts, in that order", () => {
@@ -44,6 +44,7 @@ describe("the Download modal's content", () => {
       "Download the installer",
       '<hr class="rule"/>',
       "Steam version",
+      `<span class="sub">${escapeHtml(DOWNLOAD.steamLine)}</span>`,
       "<details><summary>Installer not working? Download the parts yourself</summary>",
       ...["Game files", "CCCaster", "Concerto"].map((part) => `<span class="ext">${part}</span>`),
       "Extract them into the same folder.",
@@ -57,6 +58,7 @@ describe("the Download modal's content", () => {
     expect(html.match(/Download the installer/g)).toHaveLength(1);
     expect(html).not.toContain("One or two lines");
     expect(html).not.toContain("Includes the game");
+    expect(html).not.toContain("Buy the game to support the developer.");
   });
 
   it("shares the modal's frame with the Discord modal: same body, head and Close", () => {
