@@ -117,16 +117,87 @@ select:disabled {
   background: var(--accent);
   color: #fff;
 }
-#moons .key {
-  opacity: 0.6;
-  font-size: 0.8em;
-  margin-left: 0.35em;
+/* 2026-11-24 (dispatch, tool bar): the viewer's bar (the #bar that holds the .tool-title) takes the structure,
+   spacing and control shapes of the frame data page's bar: title, character field, moons, then
+   the tool's own controls. Colours and fonts stay this viewer's own. The names editor shares the
+   rules above and is left as it was. */
+#bar:has(> .tool-title) {
+  gap: 10px 18px;
+  min-height: 60px;
+  padding: 10px 0.75rem;
 }
-/* the icon fits inside the text's line, so the buttons keep their height */
-#moons .icon {
-  height: 1.25em;
-  width: auto;
-  margin-right: 0.3em;
+.tool-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.char-select {
+  flex: 0 1 220px;
+  min-width: 0;
+}
+/* Moons: square segments joined by their borders, the icon and the letter only. */
+#bar:has(> .tool-title) #moons {
+  display: flex;
+  min-width: 0;
+  border: 0;
+  border-radius: 0;
+  overflow: visible;
+}
+#bar:has(> .tool-title) #moons:empty {
+  display: none;
+}
+#bar:has(> .tool-title) #moons button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 0 12px 0 9px;
+  margin-left: -1px;
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 0;
+  color: var(--muted);
+  font-weight: 700;
+  font-size: 14px;
+  letter-spacing: 0.06em;
+}
+#bar:has(> .tool-title) #moons button:first-child {
+  margin-left: 0;
+}
+#bar:has(> .tool-title) #moons button + button {
+  border-left: 1px solid var(--line);
+}
+#bar:has(> .tool-title) #moons button:hover {
+  background: var(--hover);
+  color: inherit;
+}
+/* Selected: an accent outline and underline rather than a fill, so the icons' glow stays readable. */
+#bar:has(> .tool-title) #moons button[aria-checked='true'] {
+  position: relative;
+  background: var(--hover);
+  color: inherit;
+  border-color: var(--accent);
+  box-shadow: inset 0 -3px 0 var(--accent);
+}
+#bar:has(> .tool-title) #moons .icon {
+  display: block;
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+/* Narrow screens: the field takes the row's spare width, and the title gets a row to itself. */
+@media (max-width: 720px) {
+  .char-select {
+    flex: 1 1 160px;
+  }
+}
+@media (max-width: 560px) {
+  .tool-title {
+    flex-basis: 100%;
+  }
 }
 
 /* main grid -------------------------------------------------------------- */
