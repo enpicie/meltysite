@@ -75,7 +75,13 @@ describe('compact controls: one token for both tools (2026-11-25, tool bars comp
     expect(value).toBeGreaterThanOrEqual(28);
     expect(value).toBeLessThanOrEqual(32);
     const phone = (p: string[]) => p.some((a) => /max-width/.test(a));
-    expect(site.get(':root', '--tool-control-h', phone)).toBe(site.get(':root', '--control-h', phone));
+    // Both must be read before they are compared: two missing readings would compare equal
+    // (seventh review F2).
+    const phoneTool = site.get(':root', '--tool-control-h', phone);
+    const phoneSite = site.get(':root', '--control-h', phone);
+    expect(phoneTool, '--tool-control-h on a phone').toBeDefined();
+    expect(phoneSite, '--control-h on a phone').toBeDefined();
+    expect(phoneTool).toBe(phoneSite);
   });
 
   it("sizes every control in both bars and the viewer's other controls by it", () => {
@@ -88,7 +94,9 @@ describe('compact controls: one token for both tools (2026-11-25, tool bars comp
   });
 
   it('leaves the eye as it is: its own fixed size, not the token', () => {
-    expect(css.get('#readout-toggle', 'width')).not.toBe(token);
+    const eyeWidth = css.get('#readout-toggle', 'width');
+    expect(eyeWidth, 'the eye has its own width').toBeDefined();
+    expect(eyeWidth).not.toBe(token);
     expect(css.get('#readout-toggle', 'min-height')).toBeUndefined();
   });
 });
