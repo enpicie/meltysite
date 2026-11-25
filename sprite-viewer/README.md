@@ -93,9 +93,12 @@ If `MBAACC_DATA` isn't set, the page says "No game data loaded" and tells you to
 - **Transport**: first, previous, play/pause, next, last, a scrubber, and the frame position
   and duration. Playback runs at 60 game frames per second using each frame's duration tag,
   and loops.
-- **Readout**: hidden by default; the Readout button or `R` shows it on the right (pattern,
-  game name and note when a display name replaces it, moon, source file, frame, duration,
-  sprite, offset, every box).
+- **Readout**: hidden by default; the eye button in the stage's upper right corner, or `R`,
+  shows it as light text over the stage, under the eye (pattern, game name and note when a
+  display name replaces it, moon, source file, frame, duration, sprite, offset, every box).
+  It is plain text with no panel behind it, and clicks, drags and the wheel go through it to
+  the stage. Showing or hiding it doesn't move or redraw the stage. A readout taller or wider
+  than the stage is cut off at the stage's edge.
 - `?char=<name>` in the URL opens that character directly, for example
   <http://localhost:5173/?char=arc>.
 

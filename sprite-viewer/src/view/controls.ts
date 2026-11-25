@@ -1,6 +1,8 @@
 // Readout, status line and overlay toggles (phase-1.md §Controls and readout, rulings 46–51;
 // phase-2-poc.md §UI Readout, Status line, Boxes; R7, R9, D21; design note 2026-11-21 §Overlay
 // toggles: Boxes, Origin, Ground and All beside the category chips; the readout starts hidden).
+// 2026-11-25 (dispatch, readout overlay): the readout is text over the stage's upper right,
+// shown and hidden by the eye button there; it was a column on the right with a bar button.
 import type { Frame, Pattern } from '../formats/ha6';
 import { el, keepFocus } from './dom';
 import { gameFrames } from './playback';
@@ -37,7 +39,6 @@ export interface ReadoutInfo {
 }
 
 export class Readout {
-  private readonly app = el<HTMLElement>('app');
   private readonly pre = el<HTMLPreElement>('readout');
   private readonly toggleBtn = el<HTMLButtonElement>('readout-toggle');
 
@@ -46,10 +47,13 @@ export class Readout {
     this.toggleBtn.addEventListener('click', () => this.toggle());
   }
 
-  /** Shows or hides the readout column (hidden at start: index.html). */
+  /**
+   * Shows or hides the readout over the stage (hidden at start: index.html). Only the text
+   * changes: the stage keeps its size, so nothing is redrawn.
+   */
   toggle(): void {
-    const hidden = this.app.classList.toggle('readout-hidden');
-    this.toggleBtn.setAttribute('aria-pressed', String(!hidden));
+    this.pre.hidden = !this.pre.hidden;
+    this.toggleBtn.setAttribute('aria-pressed', String(!this.pre.hidden));
   }
 
   clear(): void {
