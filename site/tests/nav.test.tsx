@@ -2,11 +2,12 @@
  * The shared sidebar (site-shared/SiteNav.tsx), rendered to markup: order and groups,
  * the current page, outside links, and the phone menu's wiring.
  */
+import * as fs from "node:fs";
 import { SiteNav } from "meltysite-site-shared/SiteNav";
 import { SITE_NAME, URLS, type PageId } from "meltysite-site-shared/config";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
-import { escapeHtml } from "./withConfig.ts";
+import { afterEach, describe, expect, it } from "vitest";
+import { ALL_SET, escapeHtml, resetConfig, withConfig } from "./withConfig.ts";
 
 const nav = (current: PageId) => renderToStaticMarkup(<SiteNav current={current} />);
 
@@ -35,7 +36,7 @@ describe("SiteNav", () => {
       "---",
       "Frame data", "Sprite viewer",
       "---",
-      "Watch Melty", "Match Database",
+      "Watch Melty", "Match Database", "Wiki",
     ]);
   });
 
@@ -55,7 +56,7 @@ describe("SiteNav", () => {
 
   it("opens outside links in a new tab with the arrow mark and no opener or referrer", () => {
     const html = nav("home");
-    for (const [label, href] of [["Watch Melty", URLS.watchMelty], ["Match Database", URLS.matchDatabase]]) {
+    for (const [label, href] of [["Watch Melty", URLS.watchMelty], ["Match Database", URLS.matchDatabase], ["Wiki", URLS.wiki]]) {
       const attrs = entry(html, label!);
       expect(attrs).toContain('class="navlink ext"');
       expect(attrs).toContain(`href="${href}"`);
@@ -83,5 +84,26 @@ describe("SiteNav", () => {
     expect(html).toMatch(/<button type="button" class="menu" aria-expanded="false" aria-controls="site-links">Menu<\/button>/);
     expect(html).toContain('<nav class="sidelinks" id="site-links" aria-label="Site">');
     expect(html).toContain('<aside class="side">');
+  });
+});
+
+describe("SiteNav's Wiki entry (2026-11-25)", () => {
+  afterEach(resetConfig);
+
+  it("links to whatever URLS.wiki holds, not today's address", async () => {
+    for (const wiki of ["https://wiki.example/", "https://other.example/w/Page?x=1&y=2"]) {
+      const { SiteNav } = await withConfig({ URLS: { ...ALL_SET.URLS, wiki } });
+      const attrs = entry(renderToStaticMarkup(<SiteNav current="home" />), "Wiki");
+      expect(attrs).toBe(`a class="navlink ext" href="${escapeHtml(wiki)}" target="_blank" rel="noopener noreferrer"`);
+      resetConfig();
+    }
+  });
+
+  // withConfig maps sidebar entries to the override by matching today's value, so it can't
+  // tell `href: URLS.wiki` from the same address typed in. This reads config.ts for that.
+  it("takes its href from URLS.wiki, and the address is written once", () => {
+    const config = fs.readFileSync(new URL("../../site-shared/config.ts", import.meta.url), "utf8");
+    expect(config).toMatch(/label:\s*"Wiki",\s*href:\s*URLS\.wiki\b/);
+    expect(config.split(JSON.stringify(URLS.wiki)).length - 1).toBe(1);
   });
 });

@@ -35,6 +35,8 @@ export const INSTALLER_URL: string | null = null; // PLACEHOLDER: undecided
 export const URLS = {
   watchMelty: "https://watch.meltyblood.org/",
   matchDatabase: "https://mbaacc.melty.games/",
+  /** The sidebar's Wiki entry (2026-11-25, Noah's address). */
+  wiki: "https://mizuumi.wiki/w/Melty_Blood/MBAACC",
   steam: "https://store.steampowered.com/app/411370/Melty_Blood_Actress_Again_Current_Code/",
   /** "Installer not working?" fallback in the Download modal. */
   manual: {
@@ -160,6 +162,7 @@ export const NAV_GROUPS: readonly (readonly NavItem[])[] = [
   [
     { label: "Watch Melty", href: URLS.watchMelty, external: true },
     { label: "Match Database", href: URLS.matchDatabase, external: true },
+    { label: "Wiki", href: URLS.wiki, external: true },
   ],
 ];
 
