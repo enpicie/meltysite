@@ -30,14 +30,13 @@ export const HOME_LOGO: { src: string; alt: string; width: number; height: numbe
 
 // ---- the download --------------------------------------------------------------
 /**
- * The ONE installer link (Noah, 2026-11-25): the GitHub release page of the all-in-one
- * installer, which offers MeltyBloodSetup.exe. It is pinned to the v1.0.0 release; a new
- * release won't be picked up until this changes. The address that follows new releases is
- * https://github.com/chzylee/mbaacc-all-in-one/releases/latest; which of the two the site uses
- * is Noah's call. A new game client will replace the installer: repointing is an edit here
- * and nowhere else.
+ * The ONE installer link: the GitHub page of the all-in-one installer's latest release,
+ * which offers MeltyBloodSetup.exe. It follows new releases with no site change (GitHub's
+ * "latest" skips drafts and prereleases); Noah chose this over a link to one release on
+ * 2026-11-25, so the link names no version. A new game client will replace the installer:
+ * repointing is an edit here and nowhere else.
  */
-export const INSTALLER_URL: string | null = "https://github.com/chzylee/mbaacc-all-in-one/releases/tag/v1.0.0";
+export const INSTALLER_URL: string | null = "https://github.com/chzylee/mbaacc-all-in-one/releases/latest";
 
 // ---- every other external URL ------------------------------------------------
 export const URLS = {
