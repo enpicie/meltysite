@@ -1,30 +1,38 @@
-// Character roster and moon variants from the data source's top-level file names
-// (docs/design/phase-2-poc.md §Model: Roster, Moons, Graphics for a manifest; R3, R4, D3–D8).
-// Pure: no DOM, no I/O. Manifests are read only when a character or moon is selected.
+// Characters and moon variants (docs/design/phase-2-poc.md §Model: Roster, Moons, Graphics for a
+// manifest; R4, D3, D4, D6–D8). What the data has comes from its top-level file names; which of
+// those the viewer shows, and under what name, comes from the hand-edited list, src/characters.ts
+// (2026-11-26). Pure: no DOM, no I/O. Manifests are read only when a character or moon is selected.
+import type { ListedCharacter } from '../characters';
 import { isBasename, type Manifest } from '../formats/manifest';
 import { MANIFEST_RE } from './manifestName';
 
+/** A base the data has moon manifests for. */
 export interface RosterEntry {
   /** Lower-cased base. */
   key: string;
   /** The base as written in the lowest-index manifest's file name (no tidying, D4). */
-  display: string;
+  base: string;
   /** Ascending index; `manifest` is the file name as listed. */
   variants: { index: number; manifest: string }[];
-  /** main = has all of 0, 1 and 2; special = everything else (R3, D5). */
-  group: 'main' | 'special';
 }
 
-export interface Roster {
-  main: RosterEntry[];
-  special: RosterEntry[];
+/** The variants the viewer offers: Crescent, Full and Half (2026-11-26; numbered extras such as 9 are not offered). */
+export const MOONS: readonly number[] = [0, 1, 2];
+
+/** A listed character whose data is present: what the viewer shows. `variants` holds only MOONS. */
+export interface Character extends RosterEntry {
+  /** The display name from the list. */
+  name: string;
+  /** Only patterns in which a frame draws a sprite are listed. */
+  drawnOnly: boolean;
 }
 
 /**
- * Builds the roster from top-level names (D3). Bases merge case-insensitively. When two names
- * give the same base and index (only possible with case variants), the first listed is kept.
+ * Every base with moon manifests in the top-level names (D3), sorted by key. Bases merge
+ * case-insensitively. When two names give the same base and index (only possible with case
+ * variants), the first listed is kept.
  */
-export function buildRoster(topLevelNames: string[]): Roster {
+export function buildRoster(topLevelNames: string[]): RosterEntry[] {
   const byKey = new Map<string, { variants: Map<number, { manifest: string; base: string }> }>();
   for (const name of topLevelNames) {
     const m = MANIFEST_RE.exec(name);
@@ -39,37 +47,52 @@ export function buildRoster(topLevelNames: string[]): Roster {
     }
     if (!e.variants.has(index)) e.variants.set(index, { manifest: name, base });
   }
-  const main: RosterEntry[] = [];
-  const special: RosterEntry[] = [];
+  const out: RosterEntry[] = [];
   for (const [key, e] of byKey) {
     const sorted = [...e.variants.entries()].sort((a, b) => a[0] - b[0]);
     const variants = sorted.map(([index, v]) => ({ index, manifest: v.manifest }));
-    const has = (i: number) => e.variants.has(i);
-    const group = has(0) && has(1) && has(2) ? 'main' : 'special';
-    const entry: RosterEntry = { key, display: sorted[0][1].base, variants, group };
-    (group === 'main' ? main : special).push(entry);
+    out.push({ key, base: sorted[0][1].base, variants });
   }
-  const byKeyOrder = (a: RosterEntry, b: RosterEntry) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0);
-  main.sort(byKeyOrder);
-  special.sort(byKeyOrder);
-  return { main, special };
+  return out.sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
 }
 
-/** Finds a roster entry by base, case-insensitively. */
-export function findEntry(roster: Roster, base: string): RosterEntry | undefined {
+/**
+ * The listed characters whose data is present, in list order, each with its display name and
+ * only its MOONS variants; a base in the data but not in the list is left out. `missing` names the
+ * listed bases the data has no Crescent, Full or Half manifest for. A base listed twice (case
+ * ignored) keeps its first line.
+ */
+export function listRoster(data: RosterEntry[], list: readonly ListedCharacter[]): { characters: Character[]; missing: string[] } {
+  const characters: Character[] = [];
+  const missing: string[] = [];
+  const seen = new Set<string>();
+  for (const c of list) {
+    const key = c.base.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const entry = data.find((e) => e.key === key);
+    const variants = entry?.variants.filter((v) => MOONS.includes(v.index)) ?? [];
+    if (entry && variants.length) characters.push({ ...entry, variants, name: c.name, drawnOnly: c.drawnOnly === true });
+    else missing.push(c.base);
+  }
+  return { characters, missing };
+}
+
+/** Finds an entry by base, case-insensitively. */
+export function findEntry<E extends RosterEntry>(entries: E[], base: string): E | undefined {
   const key = base.toLowerCase();
-  return roster.main.find((e) => e.key === key) ?? roster.special.find((e) => e.key === key);
+  return entries.find((e) => e.key === key);
 }
 
 // ---------------------------------------------------------------------------
-// Moons (R4; §Evidence d: _type.txt names Type_0/1/2 Crescent/Full/Half; D6, D7)
+// Moons (R4; §Evidence d: _type.txt names Type_0/1/2 Crescent/Full/Half; D7)
 // ---------------------------------------------------------------------------
 
-const MOON_LABELS: Record<number, string> = { 0: 'Crescent', 1: 'Full', 2: 'Half' };
+const MOON_LABELS: readonly string[] = ['Crescent', 'Full', 'Half'];
 
-/** Crescent / Full / Half for 0 / 1 / 2; any other index is labelled by its number (D6). */
+/** Crescent / Full / Half for 0 / 1 / 2 (the only MOONS offered since 2026-11-26; numbered extras, D6, went). */
 export function moonLabel(index: number): string {
-  return MOON_LABELS[index] ?? String(index);
+  return MOON_LABELS[index];
 }
 
 /** Index 0 if the character has it, otherwise the lowest index (D7). */

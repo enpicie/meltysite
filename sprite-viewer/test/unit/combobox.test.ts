@@ -67,18 +67,18 @@ describe('filterOptions', () => {
 describe('filterGroups', () => {
   const groups: ComboGroup[] = [
     { label: 'Characters', options: [opt('Sion'), opt('Arc'), opt('Aoko')] },
-    { label: 'Specials & bosses', options: [opt('Roa'), opt('Argent'), opt('Mech Arc')] },
+    { label: 'Second group', options: [opt('Roa'), opt('Argent'), opt('Mech Arc')] },
   ];
 
   it('keeps the groups in the order given, each alphabetical', () => {
     const out = filterGroups(groups, '');
-    expect(out.map((g) => g.label)).toEqual(['Characters', 'Specials & bosses']);
+    expect(out.map((g) => g.label)).toEqual(['Characters', 'Second group']);
     expect(out.map((g) => labels(g.options))).toEqual([['Aoko', 'Arc', 'Sion'], ['Argent', 'Mech Arc', 'Roa']]);
   });
 
   it('applies the prefix-first rule inside each group and drops a group left empty', () => {
     const out = filterGroups(groups, 'arc');
-    expect(out.map((g) => g.label)).toEqual(['Characters', 'Specials & bosses']);
+    expect(out.map((g) => g.label)).toEqual(['Characters', 'Second group']);
     expect(out.map((g) => labels(g.options))).toEqual([['Arc'], ['Mech Arc']]);
     expect(filterGroups(groups, 'sion').map((g) => g.label)).toEqual(['Characters']);
     expect(filterGroups(groups, 'nothing')).toEqual([]);

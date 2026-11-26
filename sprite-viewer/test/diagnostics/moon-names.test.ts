@@ -26,13 +26,13 @@ describe.skipIf(!dataDir)('per-moon pattern names', () => {
     let differ = 0; // of those, with 2+ distinct non-empty names
     const examples: string[] = [];
     const perChar: string[] = [];
-    for (const entry of [...roster.main, ...roster.special]) {
+    for (const entry of roster) {
       if (entry.variants.length < 2) continue;
       chars++;
       const byId = new Map<number, Map<number, string>>(); // id → moon → name
       for (const v of entry.variants) {
         const manifest = parseManifest(readFile(dataDir, v.manifest));
-        const files = resolveFiles(manifest, entry.display, names);
+        const files = resolveFiles(manifest, entry.base, names);
         if (files.missing.length) continue;
         const composed = composeLayers(files.layers.map((n) => ({ name: n, data: parseHa6(readFile(dataDir, n)) })));
         for (const p of composed.patterns) {

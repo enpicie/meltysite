@@ -1,29 +1,22 @@
 // Phase 2 acceptance 1 (docs/design/phase-2-poc.md §Test plan 1, §Model: Roster, Moons,
-// Graphics for a manifest; R3, R4, D3–D8): roster building from synthetic file names.
+// Graphics for a manifest; R4, D3, D4, D6–D8): roster building from synthetic file names. Since
+// 2026-11-26 the hand-edited list (src/characters.ts) decides which bases are shown: listRoster.
 import { describe, expect, it } from 'vitest';
 import type { Manifest } from '../../src/formats/manifest';
-import { buildRoster, defaultMoon, findEntry, moonLabel, resolveFiles, resolveName } from '../../src/data/roster';
+import { CHARACTERS } from '../../src/characters';
+import { buildRoster, defaultMoon, findEntry, listRoster, moonLabel, resolveFiles, resolveName } from '../../src/data/roster';
 
 const MAIN3 = (b: string) => [`${b}_0.txt`, `${b}_1.txt`, `${b}_2.txt`];
 
-describe('buildRoster (R3)', () => {
-  it('groups bases with all of 0/1/2 as main; _8/_9-only and _0-only as special', () => {
+describe('buildRoster (D3)', () => {
+  it('lists every base with a moon manifest, whatever its moons', () => {
     const r = buildRoster([...MAIN3('akiha'), 'b_akiha_8.txt', 'b_aoko_9.txt', 'hermes_0.txt']);
-    expect(r.main.map((e) => e.key)).toEqual(['akiha']);
-    expect(r.special.map((e) => e.key)).toEqual(['b_akiha', 'b_aoko', 'hermes']);
-    expect(r.special.every((e) => e.group === 'special')).toBe(true);
-    expect(r.main[0].group).toBe('main');
-  });
-
-  it('a base with only 0 and 1 is special', () => {
-    const r = buildRoster(['x_0.txt', 'x_1.txt']);
-    expect(r.main).toEqual([]);
-    expect(r.special.map((e) => e.key)).toEqual(['x']);
+    expect(r.map((e) => e.key)).toEqual(['akiha', 'b_akiha', 'b_aoko', 'hermes']);
   });
 
   it('extra variants are sorted by index (0, 1, 2, 9) and keep their manifest names', () => {
     const r = buildRoster(['ries_9.txt', 'ries_2.txt', 'ries_0.txt', 'ries_1.txt']);
-    expect(r.main[0].variants).toEqual([
+    expect(r[0].variants).toEqual([
       { index: 0, manifest: 'ries_0.txt' },
       { index: 1, manifest: 'ries_1.txt' },
       { index: 2, manifest: 'ries_2.txt' },
@@ -46,57 +39,144 @@ describe('buildRoster (R3)', () => {
       'akiha.cg',
       'akiha_0.pal',
     ]);
-    expect(r.main.map((e) => e.key)).toEqual(['akiha']);
-    expect(r.main[0].variants.map((v) => v.manifest)).toEqual(MAIN3('akiha'));
-    expect(r.special).toEqual([]);
+    expect(r.map((e) => e.key)).toEqual(['akiha']);
+    expect(r[0].variants.map((v) => v.manifest)).toEqual(MAIN3('akiha'));
   });
 
   it('merges bases case-insensitively (Hermes_0.txt + hermes_1.txt → one entry)', () => {
     const r = buildRoster(['Hermes_0.txt', 'hermes_1.txt']);
-    expect(r.special).toHaveLength(1);
-    expect(r.special[0].key).toBe('hermes');
-    expect(r.special[0].variants.map((v) => v.index)).toEqual([0, 1]);
+    expect(r).toHaveLength(1);
+    expect(r[0].key).toBe('hermes');
+    expect(r[0].variants.map((v) => v.index)).toEqual([0, 1]);
   });
 
-  it('display is the base as written in the lowest-index manifest name, untidied (D4)', () => {
-    expect(buildRoster(['hermes_1.txt', 'Hermes_0.txt']).special[0].display).toBe('Hermes');
-    expect(buildRoster([...MAIN3('m_hisui_p')]).main[0].display).toBe('m_hisui_p');
-    expect(buildRoster([...MAIN3('p_arc_D'), 'p_arc_D_9.txt']).main[0].display).toBe('p_arc_D');
+  it('base is the base as written in the lowest-index manifest name, untidied (D4)', () => {
+    expect(buildRoster(['hermes_1.txt', 'Hermes_0.txt'])[0].base).toBe('Hermes');
+    expect(buildRoster([...MAIN3('m_hisui_p')])[0].base).toBe('m_hisui_p');
+    expect(buildRoster([...MAIN3('p_arc_D'), 'p_arc_D_9.txt'])[0].base).toBe('p_arc_D');
   });
 
   it('a case-variant duplicate of the same index keeps the first listed', () => {
     const r = buildRoster(['akiha_0.txt', 'AKIHA_0.txt']);
-    expect(r.special[0].variants).toEqual([{ index: 0, manifest: 'akiha_0.txt' }]);
+    expect(r[0].variants).toEqual([{ index: 0, manifest: 'akiha_0.txt' }]);
   });
 
-  it('sorts both groups by key', () => {
+  it('sorts by key', () => {
     const r = buildRoster([...MAIN3('ryougi'), ...MAIN3('akiha'), ...MAIN3('Neco'), 'b_wlen_9.txt', 'b_arc_9.txt']);
-    expect(r.main.map((e) => e.key)).toEqual(['akiha', 'neco', 'ryougi']);
-    expect(r.special.map((e) => e.key)).toEqual(['b_arc', 'b_wlen']);
+    expect(r.map((e) => e.key)).toEqual(['akiha', 'b_arc', 'b_wlen', 'neco', 'ryougi']);
   });
 
   it('an empty listing gives an empty roster', () => {
-    expect(buildRoster([])).toEqual({ main: [], special: [] });
+    expect(buildRoster([])).toEqual([]);
   });
 
-  it('findEntry looks up either group case-insensitively', () => {
+  it('findEntry looks up a base case-insensitively', () => {
     const r = buildRoster([...MAIN3('akiha'), 'g_akiha_9.txt']);
     expect(findEntry(r, 'AKIHA')?.key).toBe('akiha');
-    expect(findEntry(r, 'g_akiha')?.group).toBe('special');
+    expect(findEntry(r, 'G_Akiha')?.key).toBe('g_akiha');
     expect(findEntry(r, 'nobody')).toBeUndefined();
   });
 });
 
-describe('moons (R4, D6, D7)', () => {
-  it('labels 0/1/2 Crescent/Full/Half and other indices by number', () => {
-    expect([0, 1, 2, 8, 9].map(moonLabel)).toEqual(['Crescent', 'Full', 'Half', '8', '9']);
+// The list decides the roster (2026-11-26). Made-up bases and names only: nothing here depends on
+// what src/characters.ts holds.
+describe('listRoster: the hand-edited list is the roster', () => {
+  const data = buildRoster([...MAIN3('alpha'), ...MAIN3('Beta'), 'boss_0.txt', 'extra_0.txt']);
+
+  it('offers only the listed bases the data has, each under its display name', () => {
+    const { characters, missing } = listRoster(data, [
+      { base: 'alpha', name: 'Alpha One' },
+      { base: 'boss', name: 'The Boss' },
+    ]);
+    expect(characters.map((c) => [c.key, c.name])).toEqual([
+      ['alpha', 'Alpha One'],
+      ['boss', 'The Boss'],
+    ]);
+    expect(characters.some((c) => c.key === 'beta' || c.key === 'extra')).toBe(false); // in the data, not listed
+    expect(missing).toEqual([]);
   });
 
-  it('defaults to 0 when present, else the lowest index', () => {
-    const r = buildRoster([...MAIN3('akiha'), 'b_akiha_8.txt', 'x_9.txt', 'x_2.txt']);
-    expect(defaultMoon(findEntry(r, 'akiha')!)).toBe(0);
-    expect(defaultMoon(findEntry(r, 'b_akiha')!)).toBe(8);
-    expect(defaultMoon(findEntry(r, 'x')!)).toBe(2);
+  it('a listed base the data lacks is not offered and is reported, without failing', () => {
+    const { characters, missing } = listRoster(data, [
+      { base: 'ghost', name: 'Ghost' },
+      { base: 'alpha', name: 'Alpha' },
+    ]);
+    expect(characters.map((c) => c.key)).toEqual(['alpha']);
+    expect(missing).toEqual(['ghost']);
+  });
+
+  it('matches the base without regard to case, and keeps the data entry (variants, base as written)', () => {
+    const { characters } = listRoster(data, [
+      { base: 'BETA', name: 'Beta' },
+      { base: 'Alpha', name: 'Alpha' },
+    ]);
+    const beta = characters.find((c) => c.name === 'Beta')!;
+    expect(beta.key).toBe('beta');
+    expect(beta.base).toBe('Beta');
+    expect(beta.variants).toEqual(findEntry(data, 'beta')!.variants);
+    expect(characters).toHaveLength(2);
+  });
+
+  it('drawnOnly is on only where the line sets it', () => {
+    const { characters } = listRoster(data, [
+      { base: 'alpha', name: 'A' },
+      { base: 'boss', name: 'B', drawnOnly: true },
+    ]);
+    expect(characters.map((c) => [c.key, c.drawnOnly])).toEqual([
+      ['alpha', false],
+      ['boss', true],
+    ]);
+  });
+
+  it('a base listed twice keeps its first line', () => {
+    const { characters } = listRoster(data, [
+      { base: 'alpha', name: 'First' },
+      { base: 'ALPHA', name: 'Second' },
+    ]);
+    expect(characters.map((c) => c.name)).toEqual(['First']);
+  });
+});
+
+// The real list, checked for shape only (no name or length is locked in).
+describe('src/characters.ts', () => {
+  it('has one line per base (case ignored) and a non-empty, trimmed name on each', () => {
+    const keys = CHARACTERS.map((c) => c.base.toLowerCase());
+    expect(new Set(keys).size).toBe(keys.length);
+    for (const c of CHARACTERS) {
+      expect(c.base, `base of "${c.name}"`).toMatch(/^[A-Za-z0-9_.-]+$/);
+      expect(c.name.trim(), `name of ${c.base}`).toBe(c.name);
+      expect(c.name, `name of ${c.base}`).not.toBe('');
+    }
+  });
+});
+
+describe('moons (R4, D7; Crescent, Full and Half only since 2026-11-26)', () => {
+  it('labels 0/1/2 Crescent/Full/Half', () => {
+    expect([0, 1, 2].map(moonLabel)).toEqual(['Crescent', 'Full', 'Half']);
+  });
+
+  it('defaults to 0 when present, else the lowest offered index', () => {
+    const { characters } = listRoster(buildRoster([...MAIN3('alpha'), 'x_9.txt', 'x_2.txt', 'x_1.txt']), [
+      { base: 'alpha', name: 'A' },
+      { base: 'x', name: 'X' },
+    ]);
+    expect(defaultMoon(findEntry(characters, 'alpha')!)).toBe(0);
+    expect(defaultMoon(findEntry(characters, 'x')!)).toBe(1);
+  });
+
+  it('a listed character offers only its 0, 1 and 2; one with none of them is not offered', () => {
+    const data = buildRoster([...MAIN3('alpha'), 'alpha_9.txt', 'beta_0.txt', 'beta_8.txt', 'boss_9.txt']);
+    const { characters, missing } = listRoster(data, [
+      { base: 'alpha', name: 'A' },
+      { base: 'beta', name: 'B' },
+      { base: 'boss', name: 'Boss' },
+    ]);
+    expect(characters.map((c) => [c.key, c.variants.map((v) => v.index)])).toEqual([
+      ['alpha', [0, 1, 2]],
+      ['beta', [0]],
+    ]);
+    expect(missing).toEqual(['boss']);
+    expect(findEntry(data, 'alpha')!.variants.map((v) => v.index)).toEqual([0, 1, 2, 9]); // the data entry is untouched
   });
 });
 

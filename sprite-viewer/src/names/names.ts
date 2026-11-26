@@ -1,5 +1,6 @@
-// Display-name files (docs/design/2026-11-21-viewer-fixes-and-editor.md §2): names/<key>.json,
-// one per character, edited by editor/ and read by the viewer. Pure: no DOM, no I/O, so the
+// Move-name files (docs/design/2026-11-21-viewer-fixes-and-editor.md §2): names/<key>.json,
+// one per character, edited by editor/ and read by the viewer. The character's own name is in
+// src/characters.ts, not here (2026-11-26). Pure: no DOM, no I/O, so the
 // viewer, the editor, its server and the tests share one parser, check and serialiser.
 
 /** One move's edits. At least one field is set. */
@@ -13,8 +14,6 @@ export interface MoveNames {
 }
 
 export interface NamesFile {
-  /** Character display name. */
-  name?: string;
   /** By pattern id. */
   moves: Record<number, MoveNames>;
 }
@@ -56,8 +55,7 @@ export function validateNames(data: unknown): { file: NamesFile; errors: string[
   const errors: string[] = [];
   const file = emptyNames();
   if (!isObject(data)) return { file, errors: ['top level: must be an object'] };
-  onlyKeys(data, ['name', 'moves'], 'top level', errors);
-  if ('name' in data) file.name = checkString(data.name, 'name', errors);
+  onlyKeys(data, ['moves'], 'top level', errors);
   if (!isObject(data.moves)) {
     errors.push('moves: required, must be an object');
     return { file, errors };
@@ -102,17 +100,16 @@ const byNumber = (a: string, b: string) => Number(a) - Number(b);
 
 /** True when nothing is set: the file can be removed. */
 export function isEmpty(file: NamesFile): boolean {
-  return file.name === undefined && Object.keys(file.moves).length === 0;
+  return Object.keys(file.moves).length === 0;
 }
 
 /**
- * The canonical text: 2-space JSON, fixed key order (name, moves; per move name, moons, note),
+ * The canonical text: 2-space JSON, one key `moves` (per move: name, moons, note, in that order),
  * ids and moon indices ascending, LF at the end. Fields that are unset are left out, and a move
  * with no fields is dropped.
  */
 export function serializeNames(file: NamesFile): string {
   const out: Record<string, unknown> = {};
-  if (file.name !== undefined) out.name = file.name;
   // Integer-like keys enumerate in ascending numeric order, but sort explicitly anyway.
   const moves: [string, Record<string, unknown>][] = [];
   for (const id of Object.keys(file.moves).sort(byNumber)) {
@@ -146,11 +143,6 @@ export function checkNamesText(text: string): { file: NamesFile; errors: string[
 // ---------------------------------------------------------------------------
 // What the viewer shows
 // ---------------------------------------------------------------------------
-
-/** Edited character name, or the fallback (the roster's display name). */
-export function characterName(file: NamesFile | undefined, fallback: string): string {
-  return file?.name ?? fallback;
-}
 
 /** Edited move name for `moon` (its override, then the all-moons name), or undefined. */
 export function editedMoveName(file: NamesFile | undefined, id: number, moon: number | null): string | undefined {

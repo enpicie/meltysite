@@ -9,15 +9,7 @@ export type MoveField = 'name' | 'note' | { moon: number };
 function copy(file: NamesFile): NamesFile {
   const moves: Record<number, MoveNames> = {};
   for (const [id, m] of Object.entries(file.moves)) moves[Number(id)] = { ...m, ...(m.moons ? { moons: { ...m.moons } } : {}) };
-  return file.name === undefined ? { moves } : { name: file.name, moves };
-}
-
-export function setCharacterName(file: NamesFile, value: string): NamesFile {
-  const out = copy(file);
-  const v = value.trim();
-  if (v) out.name = v;
-  else delete out.name;
-  return out;
+  return { moves };
 }
 
 export function setMoveField(file: NamesFile, id: number, field: MoveField, value: string): NamesFile {

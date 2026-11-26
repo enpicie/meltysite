@@ -11,9 +11,14 @@ This folder was the `framedisplay-poc` repo until 2026-11-24. It came into melty
 history (`git subtree add`, no squash): `git log -- sprite-viewer` shows it. The records under
 `docs/` keep that repo's paths.
 
-Display names (character and move names, for readability) are edited with a small local editor
-and kept in git as `names/*.json`; the viewer shows them in place of the game's own names (see
-[Display names](#display-names-the-editor)).
+**The character list is [`src/characters.ts`](src/characters.ts)**: one line per character, the
+game's file base and the name the viewer shows for it. It is the roster: the Character field
+offers exactly the listed characters the data has, and nothing else. Edit it by hand to rename,
+add or remove a character (see [The character list](#the-character-list)).
+
+Move names (for readability) are edited with a small local editor and kept in git as
+`names/*.json`; the viewer shows them in place of the game's own names (see
+[Move names](#move-names-the-editor)).
 
 Design: [`docs/design/phase-2-poc.md`](docs/design/phase-2-poc.md) (builds on
 [`phase-1.md`](docs/design/phase-1.md)), changed by
@@ -61,18 +66,20 @@ If `MBAACC_DATA` isn't set, the page says "No game data loaded" and tells you to
 ## Using it
 
 - **Character**: the field at the top, after the title. Click it, focus it or press its arrow
-  to open the whole list, alphabetical by the name shown: "Characters" first, then "Specials &
-  bosses". Type to narrow the list to names that contain what you typed (case and spaces
+  to open the whole list, the characters in [`src/characters.ts`](src/characters.ts),
+  alphabetical by the name shown. Type to narrow the list to names that contain what you typed (case and spaces
   ignored; names that start with it come first) and the first match is highlighted. ↓ / ↑ move
   the highlight, Enter picks it, a click or tap picks an option, Esc closes the list. The field
   only ever holds a real character: leaving it (Tab included) without picking puts the current
   name back. The code is the site's shared field, `site-shared/combobox/` at the repo root, which the frame data page uses too.
 - **Moon**: the moon control next to it: C / F / H with the moon icons (Crescent, Full, Half);
-  the tooltip names the 1 / 2 / 3 key. Specials show their own variant numbers (for example
-  "9"). Switching moon keeps the pattern and frame when the new moon has them.
+  the tooltip names the 1 / 2 / 3 key. Only these three are offered: a variant with another
+  number in the data (the `9` of p_arc and ries) is not shown. A character with fewer moons shows
+  fewer buttons (Hermes has Crescent only). Switching moon keeps the pattern and frame when the new moon has them.
 - **Patterns**: the list on the left (`id · name · frames`). Type in the search box to filter
   by id prefix or by part of the name. Patterns with no frames are hidden; the footer counts
-  them. A name in *italics* was borrowed from an earlier file because the pattern that wins has
+  them. For a character marked `drawnOnly` in the list (Hermes), only the patterns in which a
+  frame draws a sprite are listed, and the status line says how many were left out. A name in *italics* was borrowed from an earlier file because the pattern that wins has
   none (hover for the file name).
 - **Stage**: the sprite, its boxes, the origin `+` and the ground line. Every move is drawn at
   the same scale, so sizes compare across moves: the stage shows about 320 game pixels of
@@ -107,8 +114,10 @@ If `MBAACC_DATA` isn't set, the page says "No game data loaded" and tells you to
   It is plain text with no panel behind it, and clicks, drags and the wheel go through it to
   the stage. Showing or hiding it doesn't move or redraw the stage. A readout taller or wider
   than the stage is cut off at the stage's edge.
-- `?char=<name>` in the URL opens that character directly, for example
-  <http://localhost:5173/?char=arc>.
+- `?char=<base>` in the URL opens that character directly, by its file base, for example
+  <http://localhost:5173/?char=arc>. A base that isn't in the list opens the developer's
+  single-file way, `<base>.HA6`, `.cg` and `.pal` with no moons, as "<base> (single file)", when
+  those three files exist; otherwise the footer names the missing files.
 
 ### Keyboard shortcuts
 
@@ -134,11 +143,24 @@ Space, like Enter, presses that control. None of the shortcuts fire while you're
 search box or the character field, where Shift+← / Shift+→ select text; press `Esc` to get them back (in the character field, the first `Esc` closes its list
 and the next leaves it). After you pick a character the field lets go of the keyboard.
 
-## Display names (the editor)
+## The character list
 
-`names/<character>.json` holds display names, one file per character (`<character>` is the
+[`src/characters.ts`](src/characters.ts) lists the characters the viewer shows, one per line:
+`base`, the game's file base (`akiha` for `akiha_0.txt`, matched without regard to case), and
+`name`, the name shown in the field and the status line. Delete a line to remove a character,
+add one (with a base the data has) to add it, change `name` to rename it; nothing else needs to
+change, and the dev server reloads the page. A listed base the data doesn't have (no Crescent,
+Full or Half manifest) is skipped with a note in the browser console. The list is FrameDisplay's
+characters plus Hermes. `drawnOnly: true` on a line lists only the patterns in which a
+frame draws a sprite from the `.cg` (on for Hermes, whose other patterns take their sprites from
+its `.pat`, which the viewer doesn't draw).
+
+## Move names (the editor)
+
+`names/<character>.json` holds move names, one file per character (`<character>` is the
 lower-case file base, for example `akiha`). They are plain JSON in git: the truth for what the
-viewer shows. With no files, the viewer shows the game's own names.
+viewer shows. With no files, the viewer shows the game's own names. The character's own name is
+in the list above, not here.
 
 To edit them, start the editor (it needs the same `.env.local` as the viewer):
 
@@ -146,8 +168,8 @@ To edit them, start the editor (it needs the same `.env.local` as the viewer):
 npm run editor
 ```
 
-Open <http://127.0.0.1:5180/>. Pick a character and a moon; type the character's name, and for
-any move a name for **all moons**, a name for **this moon only** (overrides the all-moons name
+Open <http://127.0.0.1:5180/>. Pick a character (the same list as the viewer's) and a moon; for
+any move, type a name for **all moons**, a name for **this moon only** (overrides the all-moons name
 in that moon), and a **note** (shown in the viewer's readout and the pattern's tooltip). Leave a
 field empty to use the game's name. **Save** writes the changed files under `names/`; nothing
 else is written, and the game data is only read. Keep the terminal open while you use it; stop
@@ -157,7 +179,7 @@ The editor's server listens on 127.0.0.1 only and answers only local requests. A
 refused, and nothing is written, if the file changed on disk since the editor loaded it (reload
 and redo the edit) or if the text fails the check.
 
-**Format.** UTF-8 JSON, 2-space indent, an LF at the end; keys `name` then `moves`; moves by
+**Format.** UTF-8 JSON, 2-space indent, an LF at the end; one key, `moves`; moves by
 pattern id in ascending order, each with `name`, `moons` (by moon index: 0 Crescent, 1 Full,
 2 Half) and `note`, in that order, each optional; no empty strings. `npm run names:check` checks
 every file (it is also part of `npm test`). The viewer picks the files up when it is built, and
@@ -165,8 +187,8 @@ the dev server reloads the page when one changes.
 
 ## Not supported yet
 
-`.pat` effect graphics (a `.pat`-only character such as g_akiha shows its patterns and boxes
-with a "no .cg" message), blend/tint/rotation/scale, jump and loop tags during playback (frames
+`.pat` effect graphics (a `.pat`-only character shows its patterns and boxes with a "no .cg"
+message), blend/tint/rotation/scale, jump and loop tags during playback (frames
 play in order) and `.p` archives.
 
 ## Development
@@ -176,11 +198,12 @@ play in order) and `.p` archives.
 | `npm test` | unit tests on synthetic inputs (no game data needed) |
 | `npm run test:data` | tests against the real data; set `MBAACC_DATA` (or `.env.local`), otherwise they are reported as skipped |
 | `npm run build` | type-check and production build into `dist/`, for `/sprite-viewer/` on the site (the dev data server isn't included; `names/` is bundled) |
-| `npm run editor` | the display-name editor on <http://127.0.0.1:5180/> (`npm run editor -- --port <n>` for another port) |
+| `npm run editor` | the move-name editor on <http://127.0.0.1:5180/> (`npm run editor -- --port <n>` for another port) |
 | `npm run names:check` | checks every `names/*.json` is valid and in the canonical format |
 | `npm run data:copy -- <folder>` | the one-time copy of the game data for the site (see [The game data on the site](#the-game-data-on-the-site-once)) |
 | `npx vitest run test/diagnostics/phase2-measure.test.ts` | re-runs the phase 2 measurements behind the design doc (needs `MBAACC_DATA`) |
 | `npx vitest run test/diagnostics/moon-names.test.ts` | re-runs the per-moon name measurement behind the `moons` override (needs `MBAACC_DATA`) |
+| `npx vitest run test/diagnostics/drawn-patterns.test.ts` | counts, per listed character and moon, the patterns that draw a sprite (the `drawnOnly` rule) (needs `MBAACC_DATA`) |
 
 Never commit game files: `.gitignore` excludes them, and the data folder stays outside the
 repo.
@@ -213,7 +236,7 @@ repo root). This page is the `sprite-viewer/` folder in it, next to `frame-data/
   at 720px and under, its top bar with a Menu button), the heading "Sprite viewer" and one line,
   "The sprite viewer needs a wider screen." (a placeholder, marked in `index.html`), in place of
   the viewer. 900px is where the viewer's bar fits on one row: it needs a 898px window for the
-  widest bar (a character with four moons). The cut-off was 720px, the site's sidebar fold,
+  widest bar (measured with a character with four moons; since 2026-11-26 none shows more than three). The cut-off was 720px, the site's sidebar fold,
   until the bars went compact. The viewer doesn't start there: its code isn't loaded and no game
   data is read. It goes by the window's width only, so a phone or tablet turned sideways past
   900px gets the viewer. Widen the window past 900px and the viewer starts then; narrow it again and the line comes
