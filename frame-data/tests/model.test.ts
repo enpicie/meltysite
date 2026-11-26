@@ -8,6 +8,11 @@ import {
   displayValue,
   fieldLabel,
   groupCharacters,
+  HITBOX_RETRY_WAITS_MS,
+  HITBOX_START,
+  hitboxStep,
+  hitboxWait,
+  type HitboxState,
   imageUrl,
   isEmptyValue,
   moonLabel,
@@ -119,6 +124,28 @@ describe("moves", () => {
     expect(imageUrl({})).toBeNull();
   });
 
+  it("asks the wiki's current host for a picture stored on its old host, the rest of the address unchanged", () => {
+    const stored = "https://wiki.gbl.gg/images/thumb/2/29/Fpciel-63214A.png/173px-Fpciel-63214A.png?x=1#y";
+    const current = "https://mizuumi.wiki/images/thumb/2/29/Fpciel-63214A.png/173px-Fpciel-63214A.png";
+    const asked = new URL(imageUrl({ image: stored })!);
+    const before = new URL(stored);
+    // The old host maps to the host the wiki's current addresses already use.
+    expect(asked.host).toBe(new URL(current).host);
+    expect(asked.host).not.toBe(before.host);
+    expect(asked.pathname + asked.search + asked.hash).toBe(before.pathname + before.search + before.hash);
+    expect(asked.protocol).toBe(before.protocol);
+    // An address already on the current host, lookalikes and any other host come back as stored.
+    for (const kept of [
+      current,
+      "https://wiki.gbl.gg.example.com/images/a.png",
+      "https://notwiki.gbl.gg/images/a.png",
+      "https://example.com/wiki.gbl.gg/a.png",
+      "https://user@wiki.gbl.gg/images/a.png",
+    ]) {
+      expect(imageUrl({ image: kept })).toBe(kept);
+    }
+  });
+
   it("searches input and alts, ignoring case and spaces", () => {
     const move = { input: "5[B]~B", alts: ["5[B]B"] };
     expect(moveMatches(move, "")).toBe(true);
@@ -206,5 +233,55 @@ describe("URL state", () => {
     expect(`${sel.character.name}/${sel.item.moon}`).toBe("Len/Half_Moon");
     expect(resolveSelection(characters, { char: null, moon: null, q: "" })!.character.name).toBe("Akiha_Tohno");
     expect(resolveSelection([], { char: null, moon: null, q: "" })).toBeNull();
+  });
+});
+
+describe("hitbox picture retries", () => {
+  const waits = [10, 30, 70];
+  const run = (events: ("load" | "error" | "retry")[], from: HitboxState = HITBOX_START) =>
+    events.reduce((state, event) => hitboxStep(state, event, waits), from);
+  /** Fail `times` times, taking each offered further try. */
+  const failures = (times: number) => {
+    let state = HITBOX_START;
+    for (let i = 0; i < times; i++) {
+      if (i > 0) state = hitboxStep(state, "retry", waits);
+      state = hitboxStep(state, "error", waits);
+    }
+    return state;
+  };
+
+  it("a failure with tries left is not the failed state: it waits, then asks again with a new attempt", () => {
+    for (let failed = 1; failed <= waits.length; failed++) {
+      const state = failures(failed);
+      expect(state.status).toBe("waiting");
+      expect(hitboxWait(state, waits)).toBe(waits[failed - 1]);
+      const again = hitboxStep(state, "retry", waits);
+      expect(again.status).toBe("loading");
+      expect(again.attempt).toBeGreaterThan(state.attempt);
+    }
+  });
+
+  it("the last failure is the failed state, with nothing more to wait for", () => {
+    const state = failures(waits.length + 1);
+    expect(state.status).toBe("failed");
+    expect(state.failures).toBe(waits.length + 1);
+    expect(hitboxWait(state, waits)).toBeNull();
+    expect(hitboxStep(state, "retry", waits)).toBe(state);
+  });
+
+  it("a load after a failure is the loaded state", () => {
+    const loaded = hitboxStep(hitboxStep(failures(1), "retry", waits), "load", waits);
+    expect(loaded.status).toBe("loaded");
+    expect(hitboxWait(loaded, waits)).toBeNull();
+    expect(run(["load"]).status).toBe("loaded");
+  });
+
+  it("with no further tries allowed, the first failure is the failed state", () => {
+    expect(hitboxStep(HITBOX_START, "error", []).status).toBe("failed");
+  });
+
+  it("the page's waits grow from one try to the next", () => {
+    expect(HITBOX_RETRY_WAITS_MS.length).toBeGreaterThan(0);
+    HITBOX_RETRY_WAITS_MS.forEach((wait, i) => expect(wait).toBeGreaterThan(i === 0 ? 0 : HITBOX_RETRY_WAITS_MS[i - 1]!));
   });
 });

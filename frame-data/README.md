@@ -81,8 +81,12 @@ real reason in the API's terminal.
   Back and forward move between views.
 - Every card lists the same fields in the same order. A field the move lacks, or that is
   empty, shows a muted dash.
-- Hitbox images load straight from the Mizuumi wiki (lazily, with no referrer sent). If one
-  fails, the card says so and links to it. An `image` value that isn't an http(s) address
+- Hitbox images load straight from the Mizuumi wiki (lazily, with no referrer sent). A stored
+  address on the wiki's old host, `wiki.gbl.gg`, is requested from `mizuumi.wiki` instead,
+  same path, skipping the old host's redirect (`imageUrl` in `web/src/model.ts`). If a picture
+  fails, it is tried twice more, after 1 s and then 2 s, showing "Loading image…" meanwhile;
+  if the last try fails too, the card says so and links to it (`HITBOX_RETRY_WAITS_MS`,
+  same file). An `image` value that isn't an http(s) address
   is shown as text in the image box (never loaded or linked), so bad data is visible.
 - Keyboard: a "Skip to moves" link comes first, the character field is an ARIA combobox,
   the moons are a radio group (arrow keys), and every control has a label.

@@ -9,7 +9,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { FrameDataItem } from "../shared/types.ts";
 import { MoveCard } from "../web/src/components/MoveCard.tsx";
 import { ToolBar } from "../web/src/components/ToolBar.tsx";
-import { groupCharacters } from "../web/src/model.ts";
+import { groupCharacters, imageUrl } from "../web/src/model.ts";
 
 const items: FrameDataItem[] = ["Crescent_Moon", "Half_Moon", "Full_Moon"].map((moon) => ({
   character_name: "Akiha_Tohno",
@@ -75,6 +75,17 @@ describe("MoveCard", () => {
     const html = card("https://example.com/5a.png");
     expect(html).toContain('src="https://example.com/5a.png"');
     expect(html).toContain('referrerPolicy="no-referrer"');
+  });
+
+  it("loads the picture from the address imageUrl gives, not the stored one", () => {
+    const stored = "https://wiki.gbl.gg/images/a/ab/5a.png";
+    const asked = imageUrl({ image: stored })!;
+    expect(asked).not.toBe(stored);
+    const html = card(stored);
+    expect(html).toContain(`src="${asked}"`);
+    expect(html).not.toContain(stored);
+    expect(html).toContain('loading="lazy"');
+    expect(html).toContain('decoding="async"');
   });
 
   it("shows a non-URL image value as text, never as an img or link", () => {

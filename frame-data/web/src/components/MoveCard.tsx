@@ -1,6 +1,6 @@
-import { memo, useState } from "react";
+import { memo, useEffect, useReducer } from "react";
 import type { Move } from "../../../shared/types.ts";
-import { cardFields, displayValue, fieldLabel, imageUrl, isEmptyValue } from "../model.ts";
+import { HITBOX_START, type HitboxEvent, type HitboxState, cardFields, displayValue, fieldLabel, hitboxStep, hitboxWait, imageUrl, isEmptyValue } from "../model.ts";
 
 /** One move: its hitbox image and every field, known fields in canonical order. */
 export const MoveCard = memo(function MoveCard({ move, label, id }: { move: Move; label: string; id: string }) {
@@ -51,26 +51,37 @@ export const MoveCard = memo(function MoveCard({ move, label, id }: { move: Move
 
 /**
  * The image stays in the layout while it loads (a hidden lazy image would never
- * load), with a note behind it until it arrives or fails. The images are the
- * wiki's; no referrer is sent to it.
+ * load), with a note behind it until it arrives or fails. A failed picture is
+ * tried again (hitboxStep, HITBOX_RETRY_WAITS_MS) as a new <img>, which makes a
+ * new request; until the last try fails the card shows it as loading. The wait
+ * is cleared with the card, so nothing outlives it. The images are the wiki's;
+ * no referrer is sent to it.
  */
 function Hitbox({ src, label }: { src: string; label: string }) {
-  const [state, setState] = useState<"loading" | "loaded" | "failed">("loading");
+  const [state, dispatch] = useReducer((now: HitboxState, event: HitboxEvent) => hitboxStep(now, event), HITBOX_START);
+  const wait = hitboxWait(state);
+  useEffect(() => {
+    if (wait === null) return;
+    const timer = setTimeout(() => dispatch("retry"), wait);
+    return () => clearTimeout(timer);
+  }, [wait, state.failures]);
+  const shown = state.status === "waiting" ? "loading" : state.status;
   return (
-    <div className={`hitbox ${state}`}>
-      {state !== "failed" && (
+    <div className={`hitbox ${shown}`}>
+      {shown !== "failed" && (
         <img
+          key={state.attempt}
           src={src}
           alt={`Hitbox for ${label}`}
           loading="lazy"
           decoding="async"
           referrerPolicy="no-referrer"
-          onLoad={() => setState("loaded")}
-          onError={() => setState("failed")}
+          onLoad={() => dispatch("load")}
+          onError={() => dispatch("error")}
         />
       )}
-      {state === "loading" && <span className="hitbox-note" aria-hidden="true">Loading image…</span>}
-      {state === "failed" && (
+      {shown === "loading" && <span className="hitbox-note" aria-hidden="true">Loading image…</span>}
+      {shown === "failed" && (
         <span className="hitbox-note">
           Image didn't load. <a href={src} target="_blank" rel="noopener noreferrer">Open it</a>
         </span>
