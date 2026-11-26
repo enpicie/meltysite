@@ -131,10 +131,81 @@ export function displayValue(value: Json | undefined): string {
   return JSON.stringify(value);
 }
 
-/** The hitbox image URL, when the move has a usable one. */
+/**
+ * The wiki moved from wiki.gbl.gg to mizuumi.wiki. Most stored picture addresses still name the
+ * old host, which only answers with a redirect to the same path on the new one; asking the new
+ * host directly saves that hop and leaves one server, not two, between the page and a picture.
+ */
+const OLD_WIKI_HOST = "wiki.gbl.gg";
+const WIKI_HOST = "mizuumi.wiki";
+
+/**
+ * The hitbox image URL, when the move has a usable one. An address on exactly the wiki's old
+ * host comes back on its current host, the rest of the address untouched; any other host
+ * (lookalikes included) comes back as stored.
+ */
 export function imageUrl(move: Move): string | null {
   const image = move.image;
-  return typeof image === "string" && /^https?:\/\//i.test(image.trim()) ? image.trim() : null;
+  if (typeof image !== "string") return null;
+  const address = image.trim();
+  const parts = /^(https?:\/\/)([^/?#]*)(.*)$/is.exec(address);
+  if (!parts) return null;
+  let url: URL;
+  try {
+    url = new URL(address);
+  } catch {
+    return address;
+  }
+  // The authority must be the bare host: no user, password or port.
+  const bareOldHost = url.hostname === OLD_WIKI_HOST && parts[2]!.toLowerCase() === OLD_WIKI_HOST;
+  return bareOldHost ? `${parts[1]}${WIKI_HOST}${parts[3]}` : address;
+}
+
+/**
+ * How long a failed hitbox picture waits before each further try, in ms: two more tries, at
+ * 1 s then 2 s. A passing blip gets two chances spread over three seconds; a dead picture
+ * reaches its failed state about three seconds (plus three request times) after its first
+ * failure; and a struggling wiki gets at most three requests per picture from one visitor.
+ */
+export const HITBOX_RETRY_WAITS_MS: readonly number[] = [1000, 2000];
+
+/**
+ * A hitbox picture's life: "loading" (a request is out), "waiting" (it failed and a further try
+ * is due; shown as loading), "loaded", "failed" (no tries left). `failures` counts failed tries;
+ * `attempt` names the current request, so a new one is a new <img>.
+ */
+export interface HitboxState {
+  status: "loading" | "waiting" | "loaded" | "failed";
+  failures: number;
+  attempt: number;
+}
+
+export const HITBOX_START: HitboxState = { status: "loading", failures: 0, attempt: 0 };
+
+/** What the <img> reports ("load", "error"), and the wait running out ("retry"). */
+export type HitboxEvent = "load" | "error" | "retry";
+
+export function hitboxStep(
+  state: HitboxState,
+  event: HitboxEvent,
+  waits: readonly number[] = HITBOX_RETRY_WAITS_MS,
+): HitboxState {
+  switch (event) {
+    case "load":
+      return state.status === "loading" ? { ...state, status: "loaded" } : state;
+    case "error": {
+      if (state.status !== "loading") return state;
+      const failures = state.failures + 1;
+      return { ...state, failures, status: failures > waits.length ? "failed" : "waiting" };
+    }
+    case "retry":
+      return state.status === "waiting" ? { ...state, status: "loading", attempt: state.attempt + 1 } : state;
+  }
+}
+
+/** The wait before the next try, while the picture is waiting for one. */
+export function hitboxWait(state: HitboxState, waits: readonly number[] = HITBOX_RETRY_WAITS_MS): number | null {
+  return state.status === "waiting" ? (waits[state.failures - 1] ?? null) : null;
 }
 
 /**
