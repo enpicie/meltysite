@@ -9,7 +9,7 @@ import '../src/style.css';
 import './editor.css';
 import { httpSource } from '../src/data/httpSource';
 import { CHARACTERS } from '../src/characters';
-import { buildRoster, defaultMoon, findEntry, listRoster, moonLabel, resolveFiles, type Character } from '../src/data/roster';
+import { defaultMoon, findEntry, moonLabel, offeredCharacters, resolveFiles, type Character, type MoonIndex } from '../src/data/roster';
 import { composeLayers } from '../src/formats/compose';
 import { parseHa6, type CharacterData } from '../src/formats/ha6';
 import { parseManifest } from '../src/formats/manifest';
@@ -36,7 +36,7 @@ const broken = new Map<string, string>();
 /** The edited state per character; absent = same as saved. */
 const drafts = new Map<string, NamesFile>();
 let entry: Character | null = null;
-let moon = 0;
+let moon: MoonIndex = 0;
 
 function status(text: string, error = false): void {
   statusEl.textContent = text;
@@ -86,7 +86,7 @@ function ha6(name: string): Promise<CharacterData> {
   return p;
 }
 
-function patternsOf(e: Character, m: number): Promise<{ id: number; name: string }[]> {
+function patternsOf(e: Character, m: MoonIndex): Promise<{ id: number; name: string }[]> {
   const k = `${e.key}:${m}`;
   let p = composed.get(k);
   if (!p) {
@@ -226,8 +226,9 @@ charSel.addEventListener('change', () => {
 
 moonsEl.addEventListener('click', (ev) => {
   const b = (ev.target as HTMLElement).closest('button');
-  if (!b?.dataset.index) return;
-  moon = Number(b.dataset.index);
+  const variant = b?.dataset.index ? entry?.variants.find((v) => v.index === Number(b.dataset.index)) : undefined;
+  if (!variant) return;
+  moon = variant.index;
   void show();
 });
 
@@ -287,9 +288,9 @@ async function start(): Promise<void> {
     status('No game data. Put MBAACC_DATA=<the extracted data folder> in .env.local and restart npm run editor.', true);
     return;
   }
-  const listed = listRoster(buildRoster(fileNames), CHARACTERS);
-  for (const base of listed.missing) console.warn(`characters.ts: ${base} is listed but the game data has no ${base}_<n>.txt; not offered`);
-  roster = listed.characters;
+  const offered = offeredCharacters(fileNames, CHARACTERS);
+  for (const note of offered.notes) console.warn(note);
+  roster = offered.characters;
   const want = new URLSearchParams(location.search).get('char') ?? 'akiha';
   entry = findEntry(roster, want) ?? roster[0] ?? null;
   if (!entry) {

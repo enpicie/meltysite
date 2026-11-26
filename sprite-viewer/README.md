@@ -76,6 +76,9 @@ If `MBAACC_DATA` isn't set, the page says "No game data loaded" and tells you to
   the tooltip names the 1 / 2 / 3 key. Only these three are offered: a variant with another
   number in the data (the `9` of p_arc and ries) is not shown. A character with fewer moons shows
   fewer buttons (Hermes has Crescent only). Switching moon keeps the pattern and frame when the new moon has them.
+  The moons offered, their names, icons and letters are one table, `MOONS` in
+  [`src/data/roster.ts`](src/data/roster.ts); to offer another, add it there, with its icon in
+  `public/moons/`. Its comment says what else covers only the first three (the 1 / 2 / 3 keys).
 - **Patterns**: the list on the left (`id · name · frames`). Type in the search box to filter
   by id prefix or by part of the name. Patterns with no frames are hidden; the footer counts
   them. For a character marked `drawnOnly` in the list (Hermes), only the patterns in which a

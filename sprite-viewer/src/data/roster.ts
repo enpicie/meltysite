@@ -16,11 +16,47 @@ export interface RosterEntry {
   variants: { index: number; manifest: string }[];
 }
 
-/** The variants the viewer offers: Crescent, Full and Half (2026-11-26; numbered extras such as 9 are not offered). */
-export const MOONS: readonly number[] = [0, 1, 2];
+/** What a moon is called, and what its button shows: an icon under public/moons/ and a letter. */
+export interface Moon {
+  label: string;
+  icon: string;
+  letter: string;
+}
+
+/**
+ * The moons the viewer offers, by variant index, and the one place that says so: the moon
+ * buttons, their labels and the console note for a missing character all come from here
+ * (2026-11-26: Crescent, Full and Half only; numbered extras such as 9 are not offered).
+ *
+ * To offer another moon, add its index here with its label, icon and letter (and put the icon
+ * in public/moons/); a line without them fails the type check, and an icon that isn't in
+ * public/moons/ fails a test. Two things outside this table cover 0, 1 and 2 only: the number
+ * keys 1 / 2 / 3 (KEYMAP in src/view/transport.ts, `run` in src/main.ts) and the key number the
+ * button's tooltip names (`moonButton` in src/view/picker.ts, index + 1). A moon beyond them
+ * gets its button but no key until those change. The tests that pin Crescent, Full and Half as
+ * the only moons offered (test/unit/roster.test.ts, and the `odd_9` base in
+ * test/unit/character-list.test.ts) change with it.
+ */
+export const MOONS = {
+  0: { label: 'Crescent', icon: 'crescent.png', letter: 'C' },
+  1: { label: 'Full', icon: 'full.png', letter: 'F' },
+  2: { label: 'Half', icon: 'half.png', letter: 'H' },
+} as const satisfies Record<number, Moon>;
+
+/** A variant index the viewer offers (a key of MOONS). */
+export type MoonIndex = keyof typeof MOONS;
+
+/** The offered moons' indices, ascending. */
+export const MOON_INDICES = Object.keys(MOONS).map(Number) as MoonIndex[];
+
+/** Is this variant index one the viewer offers? */
+export function isMoon(index: number): index is MoonIndex {
+  return Object.hasOwn(MOONS, index);
+}
 
 /** A listed character whose data is present: what the viewer shows. `variants` holds only MOONS. */
 export interface Character extends RosterEntry {
+  variants: { index: MoonIndex; manifest: string }[];
   /** The display name from the list. */
   name: string;
   /** Only patterns in which a frame draws a sprite are listed. */
@@ -71,11 +107,33 @@ export function listRoster(data: RosterEntry[], list: readonly ListedCharacter[]
     if (seen.has(key)) continue;
     seen.add(key);
     const entry = data.find((e) => e.key === key);
-    const variants = entry?.variants.filter((v) => MOONS.includes(v.index)) ?? [];
+    const variants = entry?.variants.filter((v): v is Character['variants'][number] => isMoon(v.index)) ?? [];
     if (entry && variants.length) characters.push({ ...entry, variants, name: c.name, drawnOnly: c.drawnOnly === true });
     else missing.push(c.base);
   }
   return { characters, missing };
+}
+
+/**
+ * The console note for a listed base that isn't offered because the data has none of its
+ * offered moons (MOONS). It may have other variants (a `_9`), so it names what is missing, not
+ * the base. The viewer and the editor both use it.
+ */
+export function missingNote(base: string): string {
+  const or = (items: string[]) => (items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} or ${items[items.length - 1]}`);
+  const labels = or(MOON_INDICES.map((i) => MOONS[i].label));
+  const files = or(MOON_INDICES.map((i) => `${base}_${i}.txt`));
+  return `characters.ts: ${base} is listed but the game data has no ${labels} file for it (${files}); not offered`;
+}
+
+/**
+ * What the page offers, from the data's top-level file names and the hand-edited list: the
+ * listed characters the data has (listRoster), and a console note (missingNote) for each listed
+ * base it doesn't. The viewer and the editor call this once, with src/characters.ts.
+ */
+export function offeredCharacters(topLevelNames: string[], list: readonly ListedCharacter[]): { characters: Character[]; notes: string[] } {
+  const { characters, missing } = listRoster(buildRoster(topLevelNames), list);
+  return { characters, notes: missing.map(missingNote) };
 }
 
 /** Finds an entry by base, case-insensitively. */
@@ -88,16 +146,14 @@ export function findEntry<E extends RosterEntry>(entries: E[], base: string): E 
 // Moons (R4; §Evidence d: _type.txt names Type_0/1/2 Crescent/Full/Half; D7)
 // ---------------------------------------------------------------------------
 
-const MOON_LABELS: readonly string[] = ['Crescent', 'Full', 'Half'];
-
-/** Crescent / Full / Half for 0 / 1 / 2 (the only MOONS offered since 2026-11-26; numbered extras, D6, went). */
-export function moonLabel(index: number): string {
-  return MOON_LABELS[index];
+/** An offered moon's label (MOONS): Crescent / Full / Half for 0 / 1 / 2. */
+export function moonLabel(index: MoonIndex): string {
+  return MOONS[index].label;
 }
 
 /** Index 0 if the character has it, otherwise the lowest index (D7). */
-export function defaultMoon(entry: RosterEntry): number {
-  return entry.variants.some((v) => v.index === 0) ? 0 : entry.variants[0].index;
+export function defaultMoon<V extends { index: number }>(entry: { variants: V[] }): V['index'] {
+  return (entry.variants.find((v) => v.index === 0) ?? entry.variants[0]).index;
 }
 
 // ---------------------------------------------------------------------------

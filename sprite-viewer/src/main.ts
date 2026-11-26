@@ -18,13 +18,13 @@
 import { CHARACTERS } from './characters';
 import type { DataSource } from './data/DataSource';
 import { httpSource, siteDataUrl } from './data/httpSource';
-import { buildRoster, defaultMoon, findEntry, listRoster, moonLabel, resolveFiles, type Character } from './data/roster';
+import { defaultMoon, findEntry, moonLabel, offeredCharacters, resolveFiles, type Character, type MoonIndex } from './data/roster';
 import { carrySelection, type ComposedCharacter } from './formats/compose';
 import type { Frame } from './formats/ha6';
 import { parseManifest } from './formats/manifest';
 import { loadNames } from './names/load';
 import { withNames } from './names/names';
-import type { FromWorker, OpenGraphics, SpriteMeta, ToWorker } from './worker/protocol';
+import { openRequest, type FromWorker, type OpenGraphics, type SpriteMeta, type ToWorker } from './worker/protocol';
 import { BitmapLru } from './view/bitmapLru';
 import { Overlays, Readout, Status, durationText } from './view/controls';
 import { downloadPng, exportBounds, exportCanvas, exportFileName, ExportControls } from './view/exportPng';
@@ -59,7 +59,7 @@ interface Selection {
   kind: 'roster' | 'file';
   /** Roster key, or the file base. */
   key: string;
-  moon: number | null;
+  moon: MoonIndex | null;
   manifest: string | null;
 }
 
@@ -520,7 +520,7 @@ async function readAll(src: DataSource, files: string[]): Promise<ArrayBuffer[] 
  * Opens one moon of a roster character (§Page flow 2). A character change starts a new worker
  * and LRU; a moon change keeps them when the .cg and .pal are the same files (D16).
  */
-async function openMoon(entry: Character, moon: number, characterChange: boolean): Promise<void> {
+async function openMoon(entry: Character, moon: MoonIndex, characterChange: boolean): Promise<void> {
   if (!source) return;
   const src = source;
   const variant = entry.variants.find((v) => v.index === moon);
@@ -588,7 +588,7 @@ async function openMoon(entry: Character, moon: number, characterChange: boolean
     patterns = [];
     patternIndex = -1;
   }
-  sendOpen(token, layers, graphics, want, entry.drawnOnly, { token, label, readMs, carry, resume });
+  sendOpen(token, layers, graphics, want, entry, { token, label, readMs, carry, resume });
 }
 
 /** D18: a `?char` base that isn't a listed character loads phase 1 style: one layer, no moons. */
@@ -616,7 +616,7 @@ async function openFile(base: string): Promise<void> {
   character = null;
   patterns = [];
   patternIndex = -1;
-  sendOpen(token, [{ name: files[0], buffer: bufs[0] }], { cg: bufs[1], pal: bufs[2] }, { cg: files[1], pal: files[2] }, false, {
+  sendOpen(token, [{ name: files[0], buffer: bufs[0] }], { cg: bufs[1], pal: bufs[2] }, { cg: files[1], pal: files[2] }, null, {
     token,
     label: `${base} (single file)`,
     readMs,
@@ -630,13 +630,13 @@ function sendOpen(
   layers: { name: string; buffer: ArrayBuffer }[],
   graphics: OpenGraphics,
   loaded: { cg: string; pal: string } | 'none',
-  drawnOnly: boolean,
+  listed: Character | null,
   ctx: NonNullable<typeof pending>,
 ): void {
   if (!worker) return;
   pending = ctx;
   workerGraphics = loaded; // the worker handles messages in order; an error reply resets this
-  const msg: ToWorker = { kind: 'open', token, layers, graphics, drawnOnly };
+  const msg = openRequest(token, layers, graphics, listed);
   const transfer: Transferable[] = layers.map((l) => l.buffer);
   if (typeof graphics === 'object') transfer.push(graphics.cg, graphics.pal);
   worker.postMessage(msg, transfer);
@@ -651,7 +651,8 @@ async function selectCharacter(value: string): Promise<void> {
 async function switchMoon(index: number): Promise<void> {
   if (sel?.kind !== 'roster' || sel.moon === index) return;
   const entry = findEntry(roster, sel.key);
-  if (entry?.variants.some((v) => v.index === index)) await openMoon(entry, index, false);
+  const variant = entry?.variants.find((v) => v.index === index);
+  if (entry && variant) await openMoon(entry, variant.index, false);
 }
 
 // ---------------------------------------------------------------------------
@@ -739,9 +740,9 @@ async function useSource(src: DataSource): Promise<void> {
     status.set(`${src.label} · ${(e as Error).message}`, true);
     return;
   }
-  const listed = listRoster(buildRoster(fileNames), CHARACTERS);
-  for (const base of listed.missing) console.warn(`characters.ts: ${base} is listed but the game data has no ${base}_<n>.txt; not offered`);
-  roster = listed.characters;
+  const offered = offeredCharacters(fileNames, CHARACTERS);
+  for (const note of offered.notes) console.warn(note);
+  roster = offered.characters;
   const target = charParam ?? 'akiha';
   const entry = findEntry(roster, target);
   const first = roster[0];

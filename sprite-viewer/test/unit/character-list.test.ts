@@ -1,13 +1,19 @@
 // 2026-11-26 (dispatch, character list): the hand-edited list reaches the Character field under
 // its display names, and a list line's `drawnOnly` keeps only the patterns that draw a sprite.
 // Made-up characters and files only: nothing here depends on what src/characters.ts holds.
+// 2026-11-26 (audit F1): what the page does with the list and with `drawnOnly`, through the
+// functions it calls once each: offeredCharacters (the field's characters and the console notes,
+// viewer and editor), openRequest (the `open` the page sends) and openCharacter (the worker's
+// answer to it). F4: the console note for a listed base that isn't offered.
 import { describe, expect, it } from 'vitest';
-import { buildRoster, listRoster } from '../../src/data/roster';
+import { buildRoster, listRoster, missingNote, MOON_INDICES, MOONS, offeredCharacters, type Character } from '../../src/data/roster';
 import { parseCg } from '../../src/formats/cg';
 import { patternsThatDraw } from '../../src/formats/compose';
 import type { Frame, Pattern } from '../../src/formats/ha6';
 import { characterGroups, FILE_PREFIX } from '../../src/view/picker';
-import { block, buildCg } from '../helpers/builders';
+import { NOTHING_HELD, openCharacter } from '../../src/worker/open';
+import { openRequest, type FromWorker, type OpenGraphics } from '../../src/worker/protocol';
+import { block, buildCg, buildHa6, buildPal } from '../helpers/builders';
 
 const MAIN3 = (b: string) => [`${b}_0.txt`, `${b}_1.txt`, `${b}_2.txt`];
 
@@ -89,5 +95,115 @@ describe('.cg emptyReason: what decode would say, without decoding', () => {
     }
     expect(cg.emptyReason(0)).toBeNull();
     expect(cg.emptyReason(1)).not.toBeNull();
+  });
+});
+
+describe('offeredCharacters: what the page offers, from the file names and the list', () => {
+  const names = [...MAIN3('alpha'), ...MAIN3('Beta'), 'unlisted_0.txt', 'odd_9.txt', 'alpha.HA6'];
+
+  it("offers only the listed bases the data has, under the names the list gives, with the list's drawnOnly", () => {
+    const { characters } = offeredCharacters(names, [
+      { base: 'beta', name: 'Beta Prime', drawnOnly: true },
+      { base: 'alpha', name: 'Alpha One' },
+    ]);
+    expect(characters.map((c) => [c.key, c.name, c.drawnOnly])).toEqual([
+      ['beta', 'Beta Prime', true],
+      ['alpha', 'Alpha One', false],
+    ]);
+    expect(characters.some((c) => c.key === 'unlisted')).toBe(false);
+  });
+
+  it('an empty list offers nothing, whatever the data has', () => {
+    expect(offeredCharacters(names, []).characters).toEqual([]);
+  });
+
+  it('a note for each listed base it does not offer, and none for those it does', () => {
+    const { notes } = offeredCharacters(names, [
+      { base: 'alpha', name: 'A' },
+      { base: 'odd', name: 'Odd' },
+      { base: 'ghost', name: 'Ghost' },
+    ]);
+    expect(notes).toEqual([missingNote('odd'), missingNote('ghost')]);
+  });
+});
+
+describe('missingNote: true for a base that has other variants', () => {
+  it('names the base and each moon offered, and does not say the data has no file for the base', () => {
+    const note = missingNote('odd');
+    for (const i of MOON_INDICES) {
+      expect(note).toContain(MOONS[i].label);
+      expect(note).toContain(`odd_${i}.txt`);
+    }
+    expect(note).not.toContain('odd_<n>.txt');
+  });
+});
+
+describe("openRequest: the open the page sends carries the character's drawnOnly", () => {
+  const listed = (drawnOnly: boolean): Character => ({ key: 'x', base: 'x', variants: [{ index: 0, manifest: 'x_0.txt' }], name: 'X', drawnOnly });
+
+  it('on for a character whose line sets it, off for one that does not, off for a single file', () => {
+    expect(openRequest(1, [], 'none', listed(true)).drawnOnly).toBe(true);
+    expect(openRequest(1, [], 'none', listed(false)).drawnOnly).toBe(false);
+    expect(openRequest(1, [], 'none', null).drawnOnly).toBe(false);
+  });
+});
+
+// A one-layer character: pattern 0 draws image 0; pattern 1 shows image 1 (type −1, not drawn);
+// pattern 2 has a box and no image; pattern 3 takes image 0 from the .pat.
+function synthetic(): { layers: { name: string; buffer: ArrayBuffer }[]; graphics: OpenGraphics } {
+  const ha6 = buildHa6((w) => {
+    w.pstr(0).fstr().afst().afgp(0, 0).afed().fend().pend();
+    w.pstr(1).fstr().afst().afgp(0, 1).afed().fend().pend();
+    w.pstr(2).fstr().afst().afgp(0, -1).afed().box('HRNM', 0, [0, 0, 4, 4]).fend().pend();
+    w.pstr(3).fstr().afst().afgp(1, 0).afed().fend().pend();
+  });
+  const cell = { x: 0, y: 0, w: 16, h: 16, sx: 0, sy: 0, page: 0 };
+  const cg = buildCg({
+    pageCount: 1,
+    images: [
+      { type: 0, bpp: 8, bounds: [0, 0, 15, 15], aligns: [cell], blocks: [block(16, 16, () => 1)] },
+      { type: -1, bpp: 8, bounds: [0, 0, 15, 15], aligns: [{ ...cell, copy: true }], blocks: [] },
+    ],
+  });
+  const pal = buildPal(1, () => [255, 0, 0, 1]);
+  return { layers: [{ name: 'x.HA6', buffer: ha6 }], graphics: { cg, pal } };
+}
+
+const listedIds = (reply: FromWorker) => (reply.kind === 'opened' ? reply.character.patterns.map((p) => p.id) : reply);
+
+describe('openCharacter: the worker lists what the request asks for', () => {
+  it('with drawnOnly, only the patterns that draw a sprite; the rest are counted as left out', () => {
+    const { layers, graphics } = synthetic();
+    const { reply } = openCharacter({ kind: 'open', token: 1, layers, graphics, drawnOnly: true }, NOTHING_HELD);
+    expect(listedIds(reply)).toEqual([0]);
+    expect(reply.kind === 'opened' && reply.withoutSprite).toBe(3);
+  });
+
+  it('without it, every pattern', () => {
+    const { layers, graphics } = synthetic();
+    const { reply } = openCharacter({ kind: 'open', token: 1, layers, graphics, drawnOnly: false }, NOTHING_HELD);
+    expect(listedIds(reply)).toEqual([0, 1, 2, 3]);
+    expect(reply.kind === 'opened' && reply.withoutSprite).toBe(0);
+  });
+
+  it('a moon switch that keeps the graphics still applies drawnOnly, with the kept .cg', () => {
+    const first = synthetic();
+    const opened = openCharacter({ kind: 'open', token: 1, ...first, drawnOnly: true }, NOTHING_HELD);
+    const { reply } = openCharacter({ kind: 'open', token: 2, layers: synthetic().layers, graphics: 'keep', drawnOnly: true }, opened.held);
+    expect(listedIds(reply)).toEqual([0]);
+  });
+});
+
+describe('the list to the worker: what a listed character opens with', () => {
+  it('a character whose line sets drawnOnly opens with only its drawing patterns; one whose line does not, with all', () => {
+    const { characters } = offeredCharacters([...MAIN3('alpha'), ...MAIN3('beta')], [
+      { base: 'alpha', name: 'A', drawnOnly: true },
+      { base: 'beta', name: 'B' },
+    ]);
+    const opened = characters.map((c) => {
+      const { layers, graphics } = synthetic();
+      return listedIds(openCharacter(openRequest(1, layers, graphics, c), NOTHING_HELD).reply);
+    });
+    expect(opened).toEqual([[0], [0, 1, 2, 3]]);
   });
 });
