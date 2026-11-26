@@ -1,6 +1,6 @@
 // Move-name files (docs/design/2026-11-21-viewer-fixes-and-editor.md §2): names/<key>.json,
 // one per character, edited by editor/ and read by the viewer. The character's own name is in
-// src/characters.ts, not here (2026-11-26). Pure: no DOM, no I/O, so the
+// site-shared/characters.ts, not here (2026-11-26). Pure: no DOM, no I/O, so the
 // viewer, the editor, its server and the tests share one parser, check and serialiser.
 
 /** One move's edits. At least one field is set. */

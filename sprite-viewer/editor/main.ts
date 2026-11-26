@@ -2,13 +2,13 @@
 // character and a moon, edit its moves' names (all moons, or one moon only) and notes, then Save
 // writes names/<key>.json through the local server. Pattern ids and game names come from the game
 // data, composed with the viewer's own code. The characters, and their names, are the viewer's
-// list, src/characters.ts (2026-11-26); a character's name is edited there, not here.
+// list, site-shared/characters.ts (2026-11-26); a character's name is edited there, not here.
 // The site's tokens first: the viewer's style.css, shared with this editor, is built on them.
 import 'meltysite-site-shared/site.css';
 import '../src/style.css';
 import './editor.css';
 import { httpSource } from '../src/data/httpSource';
-import { CHARACTERS } from '../src/characters';
+import { CHARACTERS } from 'meltysite-site-shared/characters';
 import { defaultMoon, findEntry, moonLabel, offeredCharacters, resolveFiles, type Character, type MoonIndex } from '../src/data/roster';
 import { composeLayers } from '../src/formats/compose';
 import { parseHa6, type CharacterData } from '../src/formats/ha6';
@@ -294,7 +294,7 @@ async function start(): Promise<void> {
   const want = new URLSearchParams(location.search).get('char') ?? 'akiha';
   entry = findEntry(roster, want) ?? roster[0] ?? null;
   if (!entry) {
-    status('None of the characters in src/characters.ts is in the data folder (no <base>_<n>.txt files).', true);
+    status('None of the characters in site-shared/characters.ts is in the data folder (no <base>_<n>.txt files).', true);
     return;
   }
   moon = defaultMoon(entry);
