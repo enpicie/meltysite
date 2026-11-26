@@ -9,8 +9,8 @@
  * - The viewer offers a character's Crescent, Full and Half (variants 0, 1 and 2) that its data
  *   has, and no other variant.
  * - `drawnOnly: true` lists only the patterns in which at least one frame draws a sprite (a
- *   pattern that shows only boxes, or nothing, is left out of the pattern list). Leave it out for
- *   every pattern.
+ *   pattern that shows only boxes, or nothing, is left out of the pattern list). Leave it out to
+ *   list every pattern.
  *
  * To rename a character, change its `name`. To remove one, delete its line. To add one, add a
  * line with a base the data has (a base the data doesn't have is skipped, with a note in the
@@ -60,5 +60,5 @@ export const CHARACTERS: readonly ListedCharacter[] = [
   // { base: 'kohaku_m', name: 'Koha-Mech' }, // name follows FrameDisplay's label; Noah's to reword
   // { base: 'm_hisui_m', name: 'Mech-Hisui M' }, // name follows FrameDisplay's label; Noah's to reword
   // { base: 'm_hisui_p', name: 'Mech-Hisui P' }, // name follows FrameDisplay's label; Noah's to reword
-  { base: 'neco_p', name: 'Neco (Necomech)' }, // name follows FrameDisplay's label; Noah's to reword
+  { base: 'neco_p', name: 'Neco (Necomech)' },
 ];
