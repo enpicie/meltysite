@@ -1,5 +1,6 @@
 // Messages shared by the page and the decoder worker (phase-1.md §Worker; rulings 20–23, 26;
 // phase-2-poc.md §Worker protocol: `open` carries the moon's HA6 layers and the graphics mode).
+import type { Character } from '../data/roster';
 import type { CgEmptyReason, CgWarnings } from '../formats/cg';
 import type { ComposedCharacter } from '../formats/compose';
 
@@ -33,6 +34,20 @@ export type ToWorker =
       drawnOnly: boolean;
     }
   | { kind: 'decode'; image: number; palette: number };
+
+/**
+ * The `open` request for a listed character (its list line's `drawnOnly` goes with it), or for a
+ * single file (D18; null: every pattern is listed). The page builds every `open` here (2026-11-26,
+ * audit F1).
+ */
+export function openRequest(
+  token: number,
+  layers: { name: string; buffer: ArrayBuffer }[],
+  graphics: OpenGraphics,
+  listed: Character | null,
+): Extract<ToWorker, { kind: 'open' }> {
+  return { kind: 'open', token, layers, graphics, drawnOnly: listed?.drawnOnly === true };
+}
 
 /** Image record metadata; absent when no record exists (ruling 23). */
 export interface SpriteMeta {

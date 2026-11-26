@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 import type { Box } from '../../src/formats/ha6';
 import { exportBounds, exportFileName, opaqueBounds, paintExport } from '../../src/view/exportPng';
 import { PaletteCycle } from '../../src/view/palette';
+import { MOON_INDICES } from '../../src/data/roster';
 import { moonButton } from '../../src/view/picker';
 import { paintScene, spriteRect, viewTransform, type PaintContext, type Scene } from '../../src/view/stage';
 import { actionFor, KEYMAP } from '../../src/view/transport';
@@ -354,11 +355,19 @@ describe('no data folder picker (requirement 3)', () => {
 // are still asserted by the keyboard map tests (ui-logic.test.ts).
 describe('moon buttons: icon + C / F / H, full name as accessible name and tooltip (requirement 5)', () => {
   it('Crescent, Full, Half', () => {
-    expect([0, 1, 2].map((i) => moonButton(i, '/'))).toEqual([
+    expect(([0, 1, 2] as const).map((i) => moonButton(i, '/'))).toEqual([
       { icon: '/moons/crescent.png', text: 'C', label: 'Crescent', title: 'Crescent moon (1)' },
       { icon: '/moons/full.png', text: 'F', label: 'Full', title: 'Full moon (2)' },
       { icon: '/moons/half.png', text: 'H', label: 'Half', title: 'Half moon (3)' },
     ]);
+  });
+
+  // 2026-11-26 (audit F3): a moon added to MOONS without its icon in public/moons/ fails here.
+  it('every moon offered (MOONS) has a button whose icon is in public/moons/', () => {
+    for (const i of MOON_INDICES) {
+      const icon = moonButton(i, '/').icon;
+      expect(fs.existsSync(new URL(`../../public${icon}`, import.meta.url)), `moon ${i}: ${icon}`).toBe(true);
+    }
   });
 
   it('the icons are in the repo as 130×130 PNGs', () => {

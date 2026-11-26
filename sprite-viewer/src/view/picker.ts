@@ -2,7 +2,7 @@
 // (dispatch, requirement 5): the moon buttons show Noah's moon icons and C / F / H; the full name
 // stays the accessible name and tooltip. 2026-11-24 (dispatch, tool bar): the character <select> is
 // a typeable combobox (the site's shared one, site-shared/combobox/), and the moon buttons drop the 1 / 2 / 3 key hint.
-import { moonLabel, type Character } from '../data/roster';
+import { MOONS, type Character, type MoonIndex } from '../data/roster';
 import { Combobox } from 'meltysite-site-shared/combobox';
 import type { ComboGroup } from 'meltysite-site-shared/combobox/filter';
 import { el, keepFocus } from './dom';
@@ -10,21 +10,14 @@ import { el, keepFocus } from './dom';
 /** Value of the extra option for a `?char` base that isn't in the roster (D18). */
 export const FILE_PREFIX = 'file:';
 
-/** Icon file under public/moons/ and the one-letter label, for moons 0–2 (the only ones offered). */
-const MOON_FACES: readonly { file: string; letter: string }[] = [
-  { file: 'crescent.png', letter: 'C' },
-  { file: 'full.png', letter: 'F' },
-  { file: 'half.png', letter: 'H' },
-];
-
 /**
- * What a moon button shows: an icon URL, its visible text (the letter), and its accessible name
- * and tooltip (the full moon name; the tooltip also names the 1 / 2 / 3 key).
+ * What a moon button shows, from MOONS (src/data/roster.ts): an icon URL, its visible text (the
+ * letter), and its accessible name and tooltip (the full moon name; the tooltip also names the
+ * key, 1 / 2 / 3 for index 0 / 1 / 2).
  */
-export function moonButton(index: number, base = import.meta.env.BASE_URL): { icon: string; text: string; label: string; title: string } {
-  const face = MOON_FACES[index];
-  const name = moonLabel(index);
-  return { icon: `${base}moons/${face.file}`, text: face.letter, label: name, title: `${name} moon (${index + 1})` };
+export function moonButton(index: MoonIndex, base = import.meta.env.BASE_URL): { icon: string; text: string; label: string; title: string } {
+  const moon = MOONS[index];
+  return { icon: `${base}moons/${moon.icon}`, text: moon.letter, label: moon.label, title: `${moon.label} moon (${index + 1})` };
 }
 
 /**
@@ -67,7 +60,7 @@ export class Picker {
   }
 
   /** One segment per index (C / F / H with icons); empty hides the control. */
-  setMoons(indices: number[], selected: number | null): void {
+  setMoons(indices: MoonIndex[], selected: MoonIndex | null): void {
     this.moons.replaceChildren(
       ...indices.map((i) => {
         const b = document.createElement('button');
@@ -89,7 +82,7 @@ export class Picker {
     this.showMoon(selected);
   }
 
-  showMoon(selected: number | null): void {
+  showMoon(selected: MoonIndex | null): void {
     for (const b of this.moons.querySelectorAll('button')) {
       b.setAttribute('aria-checked', String(Number(b.dataset.index) === selected));
     }

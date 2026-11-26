@@ -152,7 +152,7 @@ describe('src/characters.ts', () => {
 
 describe('moons (R4, D7; Crescent, Full and Half only since 2026-11-26)', () => {
   it('labels 0/1/2 Crescent/Full/Half', () => {
-    expect([0, 1, 2].map(moonLabel)).toEqual(['Crescent', 'Full', 'Half']);
+    expect(([0, 1, 2] as const).map((i) => moonLabel(i))).toEqual(['Crescent', 'Full', 'Half']);
   });
 
   it('defaults to 0 when present, else the lowest offered index', () => {
