@@ -1,3 +1,4 @@
+import type { ListedCharacter } from "meltysite-site-shared/characters";
 import { describe, expect, it } from "vitest";
 import type { FrameDataItem } from "../shared/types.ts";
 import { CHAR_MAPPINGS, shortName } from "../web/src/characters.ts";
@@ -29,6 +30,9 @@ import {
 function item(character_name: string, moon: string): FrameDataItem {
   return { character_name, moon, moves: [] };
 }
+
+/** A character list with no lines: every character is unpaired and keeps the wiki's name. */
+const NO_LIST: readonly ListedCharacter[] = [];
 
 describe("names", () => {
   it("displays wiki names readably", () => {
@@ -66,21 +70,21 @@ describe("names", () => {
 });
 
 describe("groupCharacters", () => {
-  it("groups moons under each character in moon order, characters by display name", () => {
+  it("groups moons under each character in moon order, characters by the wiki's name when the list names none", () => {
     const groups = groupCharacters([
       item("Len", "Full_Moon"),
       item("Hisui_%26_Kohaku", "Half_Moon"),
       item("Len", "Crescent_Moon"),
       item("Akiha_Tohno", "Full_Moon"),
       item("Len", "Half_Moon"),
-    ]);
+    ], NO_LIST);
     expect(groups.map((g) => g.label)).toEqual(["Akiha Tohno", "Hisui & Kohaku", "Len"]);
     expect(groups[2]!.items.map((i) => i.moon)).toEqual(["Crescent_Moon", "Half_Moon", "Full_Moon"]);
     expect(groups[1]!.slug).toBe("maids");
   });
 
   it("shows the bar's moons as C, F, H without changing the character's own order", () => {
-    const len = groupCharacters([item("Len", "Half_Moon"), item("Len", "Full_Moon"), item("Len", "Crescent_Moon")])[0]!;
+    const len = groupCharacters([item("Len", "Half_Moon"), item("Len", "Full_Moon"), item("Len", "Crescent_Moon")], NO_LIST)[0]!;
     expect(len.items.map((i) => i.moon)).toEqual(["Crescent_Moon", "Half_Moon", "Full_Moon"]);
     expect(moonsForBar(len.items).map((i) => i.moon)).toEqual(["Crescent_Moon", "Full_Moon", "Half_Moon"]);
     expect(moonsForBar([item("X", "Half_Moon"), item("X", "Eclipse"), item("X", "Full_Moon"), item("X", "Other")]).map((i) => i.moon)).toEqual([
@@ -89,7 +93,7 @@ describe("groupCharacters", () => {
   });
 
   it("falls back to the full name as the slug when there is no alias", () => {
-    expect(groupCharacters([item("Someone_New", "Full_Moon")])[0]!.slug).toBe("Someone_New");
+    expect(groupCharacters([item("Someone_New", "Full_Moon")], NO_LIST)[0]!.slug).toBe("Someone_New");
   });
 });
 
@@ -178,7 +182,7 @@ describe("URL state", () => {
     item("Akiha_Tohno", "Crescent_Moon"),
     item("Akiha_Tohno", "Full_Moon"),
     item("Len", "Half_Moon"),
-  ]);
+  ], NO_LIST);
 
   it("resolves slugs, full names and any case", () => {
     const pick = (char: string | null, moon: string | null) => {
@@ -190,9 +194,10 @@ describe("URL state", () => {
     expect(pick("LEN", "HALF")).toBe("Len/Half_Moon");
   });
 
-  it("accepts every alias, the stored and decoded full name, and the display name", () => {
+  it("accepts every alias, the stored and decoded full name, and the wiki's name with spaces", () => {
     const all = groupCharacters(
       [...new Set(CHAR_MAPPINGS.map(([, wiki]) => wiki))].map((name) => item(name, "Full_Moon")),
+      NO_LIST,
     );
     const pick = (char: string) => resolveSelection(all, { char, moon: null, q: "" })!.character.name;
     // Every alias, not just the first (arcueid, nrvnqsr, tony, ...), and the space-padded one.
@@ -211,7 +216,7 @@ describe("URL state", () => {
   });
 
   it("never lets one character's lookup keys collide with another's", () => {
-    const all = groupCharacters([...new Set(CHAR_MAPPINGS.map(([, wiki]) => wiki))].map((name) => item(name, "Full_Moon")));
+    const all = groupCharacters([...new Set(CHAR_MAPPINGS.map(([, wiki]) => wiki))].map((name) => item(name, "Full_Moon")), NO_LIST);
     const owner = new Map<string, string>();
     for (const character of all) {
       for (const key of characterKeys(character)) {
@@ -222,7 +227,7 @@ describe("URL state", () => {
   });
 
   it("still writes the canonical short name: the slug is the first alias", () => {
-    const all = groupCharacters([item("Arcueid_Brunestud", "Full_Moon"), item("Nero_Chaos", "Full_Moon")]);
+    const all = groupCharacters([item("Arcueid_Brunestud", "Full_Moon"), item("Nero_Chaos", "Full_Moon")], NO_LIST);
     expect(resolveSelection(all, { char: "arcueid", moon: null, q: "" })!.character.slug).toBe("arc");
     expect(resolveSelection(all, { char: "nrvnqsr", moon: null, q: "" })!.character.slug).toBe("nero");
   });

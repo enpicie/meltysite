@@ -7,6 +7,9 @@ export interface ComboOption {
   value: string;
   /** The name shown, and the name the list is ordered and matched by. */
   label: string;
+  /** Other names the option is also found by when typed, never shown (2026-11-26: frame data's
+   *  wiki names and short names, after the list renamed its characters). */
+  terms?: readonly string[];
 }
 
 export interface ComboGroup {
@@ -29,8 +32,9 @@ function byLabel(a: ComboOption, b: ComboOption): number {
 
 /**
  * One group's options for the typed text. With nothing typed, all of them in alphabetical order.
- * Otherwise only names that contain the text (ignoring case and spaces): the names that start
- * with it first, then the rest, each part alphabetical.
+ * Otherwise only options with a name (the label or one of its terms) that contains the text
+ * (ignoring case and spaces): those with a name that starts with it first, then the rest, each
+ * part alphabetical by label.
  */
 export function filterOptions(options: readonly ComboOption[], typed: string): ComboOption[] {
   const needle = normalize(typed);
@@ -38,9 +42,9 @@ export function filterOptions(options: readonly ComboOption[], typed: string): C
   const starts: ComboOption[] = [];
   const inside: ComboOption[] = [];
   for (const o of options) {
-    const name = normalize(o.label);
-    if (name.startsWith(needle)) starts.push(o);
-    else if (name.includes(needle)) inside.push(o);
+    const names = [o.label, ...(o.terms ?? [])].map(normalize);
+    if (names.some((name) => name.startsWith(needle))) starts.push(o);
+    else if (names.some((name) => name.includes(needle))) inside.push(o);
   }
   return [...starts.sort(byLabel), ...inside.sort(byLabel)];
 }

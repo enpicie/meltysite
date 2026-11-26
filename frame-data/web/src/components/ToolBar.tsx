@@ -1,6 +1,6 @@
 import { Combobox } from "meltysite-site-shared/combobox";
 import { useId, useLayoutEffect, useRef } from "react";
-import { moonLabel, moonsForBar, type Character } from "../model.ts";
+import { characterOptions, moonLabel, moonsForBar, type Character } from "../model.ts";
 import { MOON_ICONS } from "../moonIcons.ts";
 
 /**
@@ -38,7 +38,7 @@ export function ToolBar(props: {
     };
   }, []);
   useLayoutEffect(() => {
-    field.current?.setGroups([{ label: null, options: props.characters.map((c) => ({ value: c.name, label: c.label })) }]);
+    field.current?.setGroups([{ label: null, options: characterOptions(props.characters) }]);
   }, [props.characters]);
   useLayoutEffect(() => {
     field.current?.setValue(props.character.name);
