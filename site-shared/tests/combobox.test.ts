@@ -192,6 +192,49 @@ describe("typing narrows the list", () => {
   });
 });
 
+// 2026-11-26 (dispatch, character names match): an option can carry other names it is found by.
+describe("other names an option is found by (terms)", () => {
+  beforeEach(() => {
+    combo.setGroups([
+      {
+        label: null,
+        options: [
+          { value: "one", label: "Shown One", terms: ["Hidden Alpha", "zz1"] },
+          { value: "two", label: "Another Two", terms: ["Beta Alpha", "xzz"] },
+          { value: "three", label: "Third" },
+        ],
+      },
+    ]);
+  });
+
+  it("finds an option by a term, showing only its label", () => {
+    input().focus();
+    type("hidden");
+    expect(labels()).toEqual(["Shown One"]);
+    type("zz1");
+    expect(labels()).toEqual(["Shown One"]);
+    expect(host.textContent).not.toContain("Hidden Alpha");
+  });
+
+  it("still finds by the label, and a term that starts with the text counts as starting with it", () => {
+    input().focus();
+    type("shown");
+    expect(labels()).toEqual(["Shown One"]);
+    type("alpha"); // inside both options' terms: alphabetical by label
+    expect(labels()).toEqual(["Another Two", "Shown One"]);
+    type("beta");
+    expect(labels()).toEqual(["Another Two"]);
+    type("zz"); // starts a term of "Shown One", only inside one of "Another Two": the start comes first
+    expect(labels()).toEqual(["Shown One", "Another Two"]);
+  });
+
+  it("an option without terms matches by its label only, as before", () => {
+    input().focus();
+    type("hidden");
+    expect(labels()).not.toContain("Third");
+  });
+});
+
 describe("no match", () => {
   it("shows a plain 'No match' line, with no options, and Enter picks nothing", () => {
     input().focus();

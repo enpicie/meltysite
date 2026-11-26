@@ -17,7 +17,7 @@ const items: FrameDataItem[] = ["Crescent_Moon", "Half_Moon", "Full_Moon"].map((
   moves: [{ input: "5A" }],
 }));
 items.push({ character_name: "Len", moon: "Full_Moon", moves: [] });
-const characters = groupCharacters(items);
+const characters = groupCharacters(items, []);
 const akiha = characters[0]!;
 const noop = vi.fn();
 

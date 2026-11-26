@@ -65,8 +65,9 @@ real reason in the API's terminal.
   as before. The bar is as tall as its contents; it publishes that height as `--toolbar-h`,
   which only the "Skip to moves" target reads, so the moves land just below the bar.
   **Character**: a field you can type in, and the only way to pick a character. Focus or
-  click it (or press its arrow) to open the whole list, alphabetical; type to narrow it to
-  names that contain what you typed (case and spaces ignored, names that start with it first);
+  click it (or press its arrow) to open the whole list, alphabetical by the name shown; type to
+  narrow it to characters whose name shown, wiki name or short name contains what you typed
+  (case and spaces ignored, those with a name that starts with it first);
   Up and Down move, Enter picks, Escape closes and puts the current name back. It is the
   shared combobox in `site-shared/combobox/`. **Moon**: a moon icon plus its letter, C
   (Crescent), F (Full), H (Half); the full name is each button's accessible name and tooltip. **Search**: filters
@@ -75,7 +76,8 @@ real reason in the API's terminal.
 - The URL holds the view, so links can be shared: `?char=akiha&moon=crescent&q=236`.
   `char` accepts, in any case: any alias from `web/src/characters.ts` (`arc`, `arcueid`,
   `nero`, `nrvnqsr`, ...), the full wiki name as stored (`Hisui_%26_Kohaku`) or decoded
-  (`Hisui_&_Kohaku`), or the display name (`Hisui & Kohaku`). The page then rewrites the URL
+  (`Hisui_&_Kohaku`), or the wiki name with spaces (`Hisui & Kohaku`), never the name shown
+  from the character list, so a rename doesn't change what a link opens. The page then rewrites the URL
   to the canonical short name (the first alias, e.g. `maids`). An unknown character or moon
   falls back to the first one, and the URL is corrected the same way.
   Back and forward move between views.
@@ -90,6 +92,13 @@ real reason in the API's terminal.
   is shown as text in the image box (never loaded or linked), so bad data is visible.
 - Keyboard: a "Skip to moves" link comes first, the character field is an ARIA combobox,
   the moons are a radio group (arrow keys), and every control has a label.
+
+**Character names** come from the site's one hand-edited list,
+[`site-shared/characters.ts`](../site-shared/characters.ts), which the sprite viewer reads too:
+a line whose `frameData` is a character's `character_name` (as the table stores it) gives the
+name the field, the heading and the page title show, and the field sorts by. A character no
+line names (today the three teams) shows the wiki's name, `Hisui_%26_Kohaku` as
+"Hisui & Kohaku". The wiki link always uses the stored `character_name`.
 
 **Short names** (`akiha`, `maids`, `neco-mech`...) live in `web/src/characters.ts`, a
 copy of `CHAR_MAPPINGS` from `mizuumi-frame-data-scraper/src/data/mizuumi.py`. Every alias

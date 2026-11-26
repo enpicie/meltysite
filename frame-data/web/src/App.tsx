@@ -3,6 +3,7 @@
  * from the URL (?char=akiha&moon=crescent&q=5a) so any view can be linked.
  * Read-only: nothing here writes anywhere.
  */
+import { CHARACTERS } from "meltysite-site-shared/characters";
 import { SITE_NAME } from "meltysite-site-shared/config";
 import { SiteNav } from "meltysite-site-shared/SiteNav";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -11,7 +12,6 @@ import { fetchFrameData } from "./api.ts";
 import { MoveCard } from "./components/MoveCard.tsx";
 import { ToolBar } from "./components/ToolBar.tsx";
 import {
-  displayName,
   groupCharacters,
   moonLabel,
   moonSlug,
@@ -60,7 +60,7 @@ export function App() {
     setView(next);
   }, []);
 
-  const characters = useMemo(() => (load.status === "ready" ? groupCharacters(load.data.items) : []), [load]);
+  const characters = useMemo(() => (load.status === "ready" ? groupCharacters(load.data.items, CHARACTERS) : []), [load]);
   const selection = useMemo(() => resolveSelection(characters, view), [characters, view]);
 
   // Rewrite a missing or unknown char/moon to what is actually shown, so the URL is always shareable.
@@ -122,6 +122,7 @@ export function App() {
           />
           <MovesPane
             characterName={selection.character.name}
+            characterLabel={selection.character.label}
             moon={selection.item.moon}
             moves={selection.item.moves}
             query={view.q}
@@ -135,7 +136,7 @@ export function App() {
   );
 }
 
-function MovesPane(props: { characterName: string; moon: string; moves: FrameDataResponse["items"][number]["moves"]; query: string; generatedAt: string }) {
+function MovesPane(props: { characterName: string; characterLabel: string; moon: string; moves: FrameDataResponse["items"][number]["moves"]; query: string; generatedAt: string }) {
   const { moves, query } = props;
   const labels = useMemo(() => moveLabels(moves), [moves]);
   const shown = useMemo(
@@ -147,7 +148,7 @@ function MovesPane(props: { characterName: string; moon: string; moves: FrameDat
     <section className="moves-pane gutter" id="moves" tabIndex={-1} aria-labelledby="moves-heading">
       <div className="moves-head">
         <h2 id="moves-heading">
-          {displayName(props.characterName)} <span className="moon-name">{moonLabel(props.moon)}</span>
+          {props.characterLabel} <span className="moon-name">{moonLabel(props.moon)}</span>
         </h2>
         <p className="count muted" aria-live="polite">
           {query.trim()

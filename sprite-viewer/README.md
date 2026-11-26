@@ -11,9 +11,10 @@ This folder was the `framedisplay-poc` repo until 2026-11-24. It came into melty
 history (`git subtree add`, no squash): `git log -- sprite-viewer` shows it. The records under
 `docs/` keep that repo's paths.
 
-**The character list is [`src/characters.ts`](src/characters.ts)**: one line per character, the
-game's file base and the name the viewer shows for it. It is the roster: the Character field
-offers exactly the listed characters the data has, and nothing else. Edit it by hand to rename,
+**The character list is [`site-shared/characters.ts`](../site-shared/characters.ts)**: one line per
+character, the game's file base and the name the viewer shows for it. It is the roster: the
+Character field offers exactly the listed characters the data has, and nothing else. The frame
+data page reads the same list for its names (2026-11-26). Edit it by hand to rename,
 add or remove a character (see [The character list](#the-character-list)).
 
 Move names (for readability) are edited with a small local editor and kept in git as
@@ -66,7 +67,7 @@ If `MBAACC_DATA` isn't set, the page says "No game data loaded" and tells you to
 ## Using it
 
 - **Character**: the field at the top, after the title. Click it, focus it or press its arrow
-  to open the whole list, the characters in [`src/characters.ts`](src/characters.ts),
+  to open the whole list, the characters in [`site-shared/characters.ts`](../site-shared/characters.ts),
   alphabetical by the name shown. Type to narrow the list to names that contain what you typed (case and spaces
   ignored; names that start with it come first) and the first match is highlighted. ↓ / ↑ move
   the highlight, Enter picks it, a click or tap picks an option, Esc closes the list. The field
@@ -148,13 +149,14 @@ and the next leaves it). After you pick a character the field lets go of the key
 
 ## The character list
 
-[`src/characters.ts`](src/characters.ts) lists the characters the viewer shows, one per line:
+[`site-shared/characters.ts`](../site-shared/characters.ts) lists the characters the viewer shows, one per line:
 `base`, the game's file base (`akiha` for `akiha_0.txt`, matched without regard to case), and
 `name`, the name shown in the field and the status line. Delete a line to remove a character,
 add one (with a base the data has) to add it, change `name` to rename it; nothing else needs to
 change, and the dev server reloads the page. A listed base the data doesn't have (no Crescent,
-Full or Half manifest) is skipped with a note in the browser console. The list is FrameDisplay's
-characters plus Hermes. `drawnOnly: true` on a line lists only the patterns in which a
+Full or Half manifest) is skipped with a note in the browser console. `frameData` on a line
+names the frame data character it is, so the frame data page shows that character under the
+same `name`; the viewer ignores it. `drawnOnly: true` on a line lists only the patterns in which a
 frame draws a sprite from the `.cg` (on for Hermes, whose other patterns take their sprites from
 its `.pat`, which the viewer doesn't draw).
 

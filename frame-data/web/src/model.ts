@@ -3,6 +3,8 @@
  * the scraper repo's viewer/shared/workspace.ts and dataset.ts, minus editing,
  * diffs and saving.
  */
+import type { ListedCharacter } from "meltysite-site-shared/characters";
+import type { ComboOption } from "meltysite-site-shared/combobox/filter";
 import { moonRank, type FrameDataItem, type Json, type Move } from "../../shared/types.ts";
 import { aliasesFor, shortName } from "./characters.ts";
 
@@ -54,19 +56,36 @@ export interface Character {
   slug: string;
   /** Every CHAR_MAPPINGS alias for this character, first (the short name) first. */
   aliases: string[];
+  /** The wiki's name, from character_name: "Akiha Vermilion". */
+  wikiName: string;
+  /**
+   * The name the page shows (the field, the heading, the title) and sorts by: the name the
+   * site's character list (site-shared/characters.ts) gives the line whose `frameData` is this
+   * character, else the wiki's name.
+   */
   label: string;
   /** This character's moons, Crescent, Half, Full. */
   items: FrameDataItem[];
 }
 
-export function groupCharacters(items: readonly FrameDataItem[]): Character[] {
+/** The list's name for each frame data character a line names; the first line wins. */
+function listedNames(list: readonly ListedCharacter[]): Map<string, string> {
+  const names = new Map<string, string>();
+  for (const line of list) if (line.frameData !== undefined && !names.has(line.frameData)) names.set(line.frameData, line.name);
+  return names;
+}
+
+/** The table's items as characters, each under its name from `list` (the site's character list). */
+export function groupCharacters(items: readonly FrameDataItem[], list: readonly ListedCharacter[]): Character[] {
+  const listed = listedNames(list);
   const groups = new Map<string, Character>();
   for (const item of items) {
     const name = item.character_name;
     let group = groups.get(name);
     if (!group) {
       const short = shortName(name);
-      group = { name, short, slug: short ?? name, aliases: aliasesFor(name), label: displayName(name), items: [] };
+      const wikiName = displayName(name);
+      group = { name, short, slug: short ?? name, aliases: aliasesFor(name), wikiName, label: listed.get(name) ?? wikiName, items: [] };
       groups.set(name, group);
     }
     group.items.push(item);
@@ -75,6 +94,14 @@ export function groupCharacters(items: readonly FrameDataItem[]): Character[] {
     group.items.sort((a, b) => moonRank(a.moon) - moonRank(b.moon) || (a.moon < b.moon ? -1 : a.moon > b.moon ? 1 : 0));
   }
   return [...groups.values()].sort((a, b) => a.label.localeCompare(b.label, "en"));
+}
+
+/**
+ * The character field's options: shown under the label, and also found by the wiki's name and
+ * every alias, so a rename in the list loses none of the ways a character was found.
+ */
+export function characterOptions(characters: readonly Character[]): ComboOption[] {
+  return characters.map((c) => ({ value: c.name, label: c.label, terms: [c.wikiName, ...c.aliases] }));
 }
 
 /**
@@ -265,10 +292,11 @@ function lookupKey(text: string): string {
 /**
  * Everything ?char= may hold for this character: any CHAR_MAPPINGS alias, the
  * full wiki name as stored ("Hisui_%26_Kohaku") or decoded ("Hisui_&_Kohaku",
- * which is what the browser hands back for a typed %26), and the display name.
+ * which is what the browser hands back for a typed %26), and the wiki's name. Not the list's
+ * name: a rename in the list never changes what an address opens.
  */
 export function characterKeys(character: Character): Set<string> {
-  const keys = [character.slug, ...character.aliases, character.name, character.name.replace(/%26/g, "&"), character.label];
+  const keys = [character.slug, ...character.aliases, character.name, character.name.replace(/%26/g, "&"), character.wikiName];
   return new Set(keys.map(lookupKey));
 }
 
