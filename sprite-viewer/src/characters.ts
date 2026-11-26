@@ -28,37 +28,37 @@ export interface ListedCharacter {
 }
 
 export const CHARACTERS: readonly ListedCharacter[] = [
-  { base: 'akaakiha', name: 'Akiha Vermilion' },
+  { base: 'akaakiha', name: 'V. Akiha' },
   { base: 'akiha', name: 'Akiha Tohno' },
-  { base: 'aoko', name: 'Aoko Aozaki' },
-  { base: 'arc', name: 'Arcueid Brunestud' },
+  { base: 'aoko', name: 'Aoko' },
+  { base: 'arc', name: 'Arcueid' },
   { base: 'ciel', name: 'Ciel' },
   { base: 'hisui', name: 'Hisui' },
-  { base: 'kishima', name: 'Kouma Kishima' },
+  { base: 'kishima', name: 'Kouma' },
   { base: 'kohaku', name: 'Kohaku' },
   { base: 'len', name: 'Len' },
-  { base: 'm_hisui', name: 'Mech-Hisui' },
-  { base: 'miyako', name: 'Miyako Arima' },
-  { base: 'nanaya', name: 'Shiki Nanaya' },
-  { base: 'nechaos', name: 'Neco-Arc Chaos' },
-  { base: 'neco', name: 'Neco-Arc' },
-  { base: 'nero', name: 'Nero Chaos' },
-  { base: 'p_arc', name: 'Archetype: Earth' },
+  { base: 'm_hisui', name: 'Mech' },
+  { base: 'miyako', name: 'Miyako' },
+  { base: 'nanaya', name: 'Nanaya' },
+  { base: 'nechaos', name: 'NAC' },
+  { base: 'neco', name: 'Neco' },
+  { base: 'nero', name: 'Nero' },
+  { base: 'p_arc', name: 'Hime' },
   { base: 'p_ciel', name: 'Powered Ciel' },
-  { base: 'ries', name: 'Riesbyfe Stridberg' },
+  { base: 'ries', name: 'Riesbyfe' },
   { base: 'roa', name: 'Roa' },
-  { base: 'ryougi', name: 'Shiki Ryougi' },
-  { base: 's_akiha', name: 'Akiha Tohno (Seifuku)' },
-  { base: 'satsuki', name: 'Satsuki Yumizuka' },
-  { base: 'shiki', name: 'Shiki Tohno' },
-  { base: 'sion', name: 'Sion Eltnam Atlasia' },
-  { base: 'v_sion', name: 'Sion TATARI' },
+  { base: 'ryougi', name: 'Ryougi' },
+  { base: 's_akiha', name: 'Seifuku' },
+  { base: 'satsuki', name: 'Satsuki' },
+  { base: 'shiki', name: 'Tohno' },
+  { base: 'sion', name: 'Sion' },
+  { base: 'v_sion', name: 'V. Sion' },
   { base: 'warakia', name: 'Warachia' },
   { base: 'warc', name: 'Red Arcueid' },
   { base: 'wlen', name: 'White Len' },
   { base: 'hermes', name: 'Dust of Osiris', drawnOnly: true },
-  { base: 'kohaku_m', name: 'Kohaku M' }, // name follows FrameDisplay's label; Noah's to reword
-  { base: 'm_hisui_m', name: 'Mech-Hisui M' }, // name follows FrameDisplay's label; Noah's to reword
-  { base: 'm_hisui_p', name: 'Mech-Hisui P' }, // name follows FrameDisplay's label; Noah's to reword
-  { base: 'neco_p', name: 'Neco-Arc P' }, // name follows FrameDisplay's label; Noah's to reword
+  // { base: 'kohaku_m', name: 'Koha-Mech' }, // name follows FrameDisplay's label; Noah's to reword
+  // { base: 'm_hisui_m', name: 'Mech-Hisui M' }, // name follows FrameDisplay's label; Noah's to reword
+  // { base: 'm_hisui_p', name: 'Mech-Hisui P' }, // name follows FrameDisplay's label; Noah's to reword
+  { base: 'neco_p', name: 'Neco (Necomech)' }, // name follows FrameDisplay's label; Noah's to reword
 ];
