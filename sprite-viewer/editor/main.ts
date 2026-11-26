@@ -1,23 +1,25 @@
-// The display-text editor (docs/design/2026-11-21-viewer-fixes-and-editor.md §Editor): pick a
-// character and a moon, edit the character's name and its moves' names (all moons, or one moon
-// only) and notes, then Save writes names/<key>.json through the local server. Pattern ids and
-// game names come from the game data, composed with the viewer's own code.
+// The move-name editor (docs/design/2026-11-21-viewer-fixes-and-editor.md §Editor): pick a
+// character and a moon, edit its moves' names (all moons, or one moon only) and notes, then Save
+// writes names/<key>.json through the local server. Pattern ids and game names come from the game
+// data, composed with the viewer's own code. The characters, and their names, are the viewer's
+// list, src/characters.ts (2026-11-26); a character's name is edited there, not here.
 // The site's tokens first: the viewer's style.css, shared with this editor, is built on them.
 import 'meltysite-site-shared/site.css';
 import '../src/style.css';
 import './editor.css';
 import { httpSource } from '../src/data/httpSource';
-import { buildRoster, defaultMoon, findEntry, moonLabel, resolveFiles, type Roster, type RosterEntry } from '../src/data/roster';
+import { CHARACTERS } from '../src/characters';
+import { buildRoster, defaultMoon, findEntry, listRoster, moonLabel, resolveFiles, type Character } from '../src/data/roster';
 import { composeLayers } from '../src/formats/compose';
 import { parseHa6, type CharacterData } from '../src/formats/ha6';
 import { parseManifest } from '../src/formats/manifest';
 import { checkNamesText, emptyNames, type NamesFile } from '../src/names/names';
 import { el } from '../src/view/dom';
-import { saveText, setCharacterName, setMoveField, type MoveField } from './draft';
+import { filterOptions } from 'meltysite-site-shared/combobox/filter';
+import { saveText, setMoveField, type MoveField } from './draft';
 import type { LoadedFile, NamesSnapshot, SaveBody } from './namesApi';
 
 const charSel = el<HTMLSelectElement>('char');
-const charName = el<HTMLInputElement>('char-name');
 const moonsEl = el<HTMLElement>('moons');
 const saveBtn = el<HTMLButtonElement>('save');
 const rows = el<HTMLTableSectionElement>('rows');
@@ -25,7 +27,7 @@ const moonCol = el<HTMLElement>('moon-col');
 const statusEl = el<HTMLElement>('status');
 
 const source = httpSource('/__data', 'game data');
-let roster: Roster = { main: [], special: [] };
+let roster: Character[] = [];
 let fileNames: string[] = [];
 /** names/<key>.json as on disk when loaded or last saved. */
 const saved = new Map<string, LoadedFile>();
@@ -33,7 +35,7 @@ const saved = new Map<string, LoadedFile>();
 const broken = new Map<string, string>();
 /** The edited state per character; absent = same as saved. */
 const drafts = new Map<string, NamesFile>();
-let entry: RosterEntry | null = null;
+let entry: Character | null = null;
 let moon = 0;
 
 function status(text: string, error = false): void {
@@ -68,10 +70,6 @@ function syncSave(): void {
   saveBtn.textContent = n ? `Save (${n})` : 'Save';
 }
 
-function shownName(e: RosterEntry): string {
-  return draftFor(e.key).name ?? e.display;
-}
-
 // ---------------------------------------------------------------------------
 // Game data: a moon's patterns, composed as the viewer does (cached per file and per moon)
 // ---------------------------------------------------------------------------
@@ -88,14 +86,14 @@ function ha6(name: string): Promise<CharacterData> {
   return p;
 }
 
-function patternsOf(e: RosterEntry, m: number): Promise<{ id: number; name: string }[]> {
+function patternsOf(e: Character, m: number): Promise<{ id: number; name: string }[]> {
   const k = `${e.key}:${m}`;
   let p = composed.get(k);
   if (!p) {
     p = (async () => {
       const v = e.variants.find((x) => x.index === m);
       if (!v) return [];
-      const files = resolveFiles(parseManifest(await source.read(v.manifest)), e.display, fileNames);
+      const files = resolveFiles(parseManifest(await source.read(v.manifest)), e.base, fileNames);
       if (files.missing.length) throw new Error(`${v.manifest}: missing ${files.missing.join(', ')}`);
       const layers = await Promise.all(files.layers.map(async (name) => ({ name, data: await ha6(name) })));
       return composeLayers(layers).patterns.map((x) => ({ id: x.id, name: x.name }));
@@ -110,19 +108,17 @@ function patternsOf(e: RosterEntry, m: number): Promise<{ id: number; name: stri
 // UI
 // ---------------------------------------------------------------------------
 
+/** The listed characters by display name, alphabetical as the viewer's field lists them. */
 function fillRoster(): void {
-  const group = (label: string, list: RosterEntry[]) => {
-    const g = document.createElement('optgroup');
-    g.label = label;
-    for (const e of list) {
+  const options = filterOptions(roster.map((e) => ({ value: e.key, label: e.name })), '');
+  charSel.replaceChildren(
+    ...options.map(({ value, label }) => {
       const o = document.createElement('option');
-      o.value = e.key;
-      o.textContent = shownName(e);
-      g.append(o);
-    }
-    return g;
-  };
-  charSel.replaceChildren(group('Characters', roster.main), group('Specials & bosses', roster.special));
+      o.value = value;
+      o.textContent = label;
+      return o;
+    }),
+  );
   charSel.disabled = false;
 }
 
@@ -167,15 +163,12 @@ async function show(): Promise<void> {
   fillMoons();
   const err = broken.get(e.key);
   const d = draftFor(e.key);
-  charName.value = d.name ?? '';
-  charName.placeholder = e.display;
-  charName.disabled = err !== undefined;
-  status(`${e.display} ${moonLabel(m)}: loading…`);
+  status(`${e.name} ${moonLabel(m)}: loading…`);
   let list: { id: number; name: string }[];
   try {
     list = await patternsOf(e, m);
   } catch (x) {
-    if (token === showToken) status(`${e.display} ${moonLabel(m)}: ${(x as Error).message}`, true);
+    if (token === showToken) status(`${e.name} ${moonLabel(m)}: ${(x as Error).message}`, true);
     return;
   }
   if (token !== showToken) return;
@@ -208,7 +201,7 @@ async function show(): Promise<void> {
     rows.replaceChildren(tr);
   }
   if (err) status(`names/${e.key}.json fails the check, so it can't be edited here until it is fixed by hand: ${err}`, true);
-  else status(`${shownName(e)} ${moonLabel(m)} · ${list.length} patterns · edits go to names/${e.key}.json`);
+  else status(`${e.name} ${moonLabel(m)} · ${list.length} patterns · edits go to names/${e.key}.json`);
 }
 
 rows.addEventListener('input', (ev) => {
@@ -220,14 +213,6 @@ rows.addEventListener('input', (ev) => {
   const d = setMoveField(draftFor(entry.key), id, field, i.value);
   drafts.set(entry.key, d);
   tr.classList.toggle('edited', d.moves[id] !== undefined);
-  syncSave();
-});
-
-charName.addEventListener('input', () => {
-  if (!entry) return;
-  drafts.set(entry.key, setCharacterName(draftFor(entry.key), charName.value));
-  const o = [...charSel.options].find((x) => x.value === entry!.key);
-  if (o) o.textContent = shownName(entry);
   syncSave();
 });
 
@@ -302,11 +287,13 @@ async function start(): Promise<void> {
     status('No game data. Put MBAACC_DATA=<the extracted data folder> in .env.local and restart npm run editor.', true);
     return;
   }
-  roster = buildRoster(fileNames);
+  const listed = listRoster(buildRoster(fileNames), CHARACTERS);
+  for (const base of listed.missing) console.warn(`characters.ts: ${base} is listed but the game data has no ${base}_<n>.txt; not offered`);
+  roster = listed.characters;
   const want = new URLSearchParams(location.search).get('char') ?? 'akiha';
-  entry = findEntry(roster, want) ?? roster.main[0] ?? roster.special[0] ?? null;
+  entry = findEntry(roster, want) ?? roster[0] ?? null;
   if (!entry) {
-    status('The data folder has no characters (no <name>_<n>.txt files).', true);
+    status('None of the characters in src/characters.ts is in the data folder (no <base>_<n>.txt files).', true);
     return;
   }
   moon = defaultMoon(entry);

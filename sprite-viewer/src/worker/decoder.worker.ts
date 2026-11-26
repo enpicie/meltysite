@@ -1,8 +1,9 @@
 // Decoder worker (phase-1.md §Worker; phase-2-poc.md §Worker protocol): on `open` it parses the
 // moon's HA6 layers and composes them (D1), and parses the .cg and palettes unless told to keep
-// the loaded ones (D16) or that there are none (D17). It decodes one image per `decode` request.
+// the loaded ones (D16) or that there are none (D17); with `drawnOnly` it lists only the patterns
+// that draw a sprite (2026-11-26). It decodes one image per `decode` request.
 import { parseCg, type CgFile, type CgWarnings } from '../formats/cg';
-import { composeLayers } from '../formats/compose';
+import { composeLayers, patternsThatDraw } from '../formats/compose';
 import { parseHa6 } from '../formats/ha6';
 import { paletteCycle, parsePal } from '../formats/pal';
 import type { FromWorker, OpenGraphics, SpriteMeta, ToWorker } from './protocol';
@@ -26,7 +27,7 @@ function post(msg: FromWorker, transfer: Transferable[] = []): void {
   scope.postMessage(msg, transfer);
 }
 
-function open(token: number, layers: { name: string; buffer: ArrayBuffer }[], graphics: OpenGraphics): void {
+function open(token: number, layers: { name: string; buffer: ArrayBuffer }[], graphics: OpenGraphics, drawnOnly: boolean): void {
   try {
     if (graphics === 'keep' && !cg) throw new Error("graphics 'keep' but no .cg is loaded");
     let t = performance.now();
@@ -63,10 +64,14 @@ function open(token: number, layers: { name: string; buffer: ArrayBuffer }[], gr
       noCg = false;
       warnings = file.buildWarnings;
     }
+    // drawnOnly: with no .cg nothing draws, so no pattern is listed.
+    const loaded = cg;
+    const shown = drawnOnly ? patternsThatDraw(character.patterns, (i) => loaded !== null && loaded.emptyReason(i) === null) : character.patterns;
     post({
       kind: 'opened',
       token,
-      character,
+      character: { ...character, patterns: shown },
+      withoutSprite: character.patterns.length - shown.length,
       imageCount: cg?.imageCount ?? 0,
       paletteCount: palettes.length,
       paletteCycle: cycle,
@@ -123,6 +128,6 @@ async function decode(image: number, palette: number): Promise<void> {
 
 scope.onmessage = (e) => {
   const m = e.data;
-  if (m.kind === 'open') open(m.token, m.layers, m.graphics);
+  if (m.kind === 'open') open(m.token, m.layers, m.graphics, m.drawnOnly);
   else void decode(m.image, m.palette);
 };

@@ -46,6 +46,8 @@ export interface CgFile {
   readonly buildWarnings: CgWarnings;
   /** Filename, type and bpp of image `index`, or null when it has no record. */
   info(index: number): CgImageInfo | null;
+  /** Why `decode(index)` would answer empty, or null when it draws; reads no pixels. */
+  emptyReason(index: number): CgEmptyReason | null;
   decode(index: number, palette: Uint32Array): CgDecodeResult;
 }
 
@@ -229,7 +231,8 @@ export function parseCg(buffer: ArrayBuffer): CgFile {
     return pal;
   };
 
-  const decode = (index: number, palette: Uint32Array): CgDecodeResult => {
+  /** The record of a drawable image, or why decode would answer empty (no pixels are read). */
+  const usable = (index: number): { rec: ImageRecord } | CgEmpty => {
     if (!Number.isInteger(index) || index < 0 || index >= imageCount) return { empty: 'out-of-range' };
     const rec = readRecord(index);
     if (!rec) return { empty: 'no-record' };
@@ -243,7 +246,15 @@ export function parseCg(buffer: ArrayBuffer): CgFile {
     // S4-G3: absurd bounds mean no usable record; checked before anything is allocated.
     if (W > MAX_SIDE || H > MAX_SIDE) return { empty: 'no-record' };
     if (rec.offset + RECORD_SIZE + prefixSize(rec.type) > len) return { empty: 'no-record' };
+    return { rec };
+  };
 
+  const decode = (index: number, palette: Uint32Array): CgDecodeResult => {
+    const u = usable(index);
+    if ('empty' in u) return u;
+    const { rec } = u;
+    const W = rec.x2 - rec.x1 + 1;
+    const H = rec.y2 - rec.y1 + 1;
     const type = rec.type;
     const bpp = bytesPerPixel(type);
     const warnings: CgWarnings = { clipped: 0, typeMismatch: 0, skippedAligns: 0 };
@@ -335,5 +346,10 @@ export function parseCg(buffer: ArrayBuffer): CgFile {
     return { rgba, x1: rec.x1, y1: rec.y1, width: W, height: H, warnings };
   };
 
-  return { imageCount, byteLength: len, alignTableEnd, buildWarnings, info, decode };
+  const emptyReason = (index: number): CgEmptyReason | null => {
+    const u = usable(index);
+    return 'empty' in u ? u.empty : null;
+  };
+
+  return { imageCount, byteLength: len, alignTableEnd, buildWarnings, info, emptyReason, decode };
 }

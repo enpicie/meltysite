@@ -1,9 +1,9 @@
-// Display-name files (docs/design/2026-11-21-viewer-fixes-and-editor.md §2): the canonical
-// format and its check, display resolution in the viewer, and the viewer's loader.
+// Move-name files (docs/design/2026-11-21-viewer-fixes-and-editor.md §2): the canonical format
+// and its check, display resolution in the viewer, and the viewer's loader. Since 2026-11-26 the
+// character's own name is in src/characters.ts, and a names file has no `name` of its own.
 import { describe, expect, it } from 'vitest';
 import { loadNames } from '../../src/names/load';
 import {
-  characterName,
   checkNamesText,
   editedMoveName,
   isEmpty,
@@ -15,7 +15,6 @@ import {
 } from '../../src/names/names';
 
 const sample: NamesFile = {
-  name: 'Akiha Tohno',
   moves: {
     12: { note: 'only a note' },
     1: { name: '5A', moons: { 2: '5A (Half)', 1: '5A (elbow)' }, note: 'jab' },
@@ -23,7 +22,6 @@ const sample: NamesFile = {
 };
 
 const canonical = `{
-  "name": "Akiha Tohno",
   "moves": {
     "1": {
       "name": "5A",
@@ -41,7 +39,7 @@ const canonical = `{
 `;
 
 describe('serializeNames: the canonical text', () => {
-  it('fixed key order, ids and moons ascending, 2-space indent, LF at the end', () => {
+  it('one key, moves; fixed key order per move; ids and moons ascending; 2-space indent; LF at the end', () => {
     expect(serializeNames(sample)).toBe(canonical);
   });
 
@@ -63,7 +61,7 @@ describe('serializeNames: the canonical text', () => {
   it('drops a move with no fields, and an empty file is just "moves"', () => {
     expect(serializeNames({ moves: { 3: {} } })).toBe('{\n  "moves": {}\n}\n');
     expect(isEmpty({ moves: {} })).toBe(true);
-    expect(isEmpty({ name: 'x', moves: {} })).toBe(false);
+    expect(isEmpty({ moves: { 1: { note: 'x' } } })).toBe(false);
   });
 });
 
@@ -74,7 +72,7 @@ describe('checkNamesText: valid and byte-for-byte canonical', () => {
     expect(bad(canonical.replace(/\n/g, '\r\n'))[0]).toMatch(/canonical/); // CRLF
     expect(bad(canonical.trimEnd())[0]).toMatch(/canonical/); // no final LF
     expect(bad(JSON.stringify(JSON.parse(canonical)))[0]).toMatch(/canonical/); // one line
-    expect(bad('{\n  "moves": {},\n  "name": "A"\n}\n')[0]).toMatch(/canonical/); // key order
+    expect(bad('{\n  "moves": {\n    "1": {\n      "note": "x",\n      "name": "a"\n    }\n  }\n}\n')[0]).toMatch(/canonical/); // key order
   });
 
   it('rejects invalid JSON', () => {
@@ -85,9 +83,10 @@ describe('checkNamesText: valid and byte-for-byte canonical', () => {
     expect(validateNames([]).errors).toEqual(['top level: must be an object']);
     expect(validateNames({}).errors).toEqual(['moves: required, must be an object']);
     expect(validateNames({ moves: {}, extra: 1 }).errors).toEqual(['top level: unknown key "extra"']);
-    expect(validateNames({ name: '', moves: {} }).errors[0]).toMatch(/^name: must be non-empty/);
-    expect(validateNames({ name: ' A', moves: {} }).errors[0]).toMatch(/leading or trailing/);
-    expect(validateNames({ name: 3, moves: {} }).errors[0]).toBe('name: must be a string');
+    expect(validateNames({ name: 'A', moves: {} }).errors).toEqual(['top level: unknown key "name"']); // the list holds it
+    expect(validateNames({ moves: { 1: { name: '' } } }).errors[0]).toMatch(/^moves\.1\.name: must be non-empty/);
+    expect(validateNames({ moves: { 1: { name: ' A' } } }).errors[0]).toMatch(/leading or trailing/);
+    expect(validateNames({ moves: { 1: { name: 3 } } }).errors[0]).toBe('moves.1.name: must be a string');
     expect(validateNames({ moves: { '01': { name: 'a' } } }).errors[0]).toMatch(/^moves\.01: key must be a pattern id/);
     expect(validateNames({ moves: { '-1': { name: 'a' } } }).errors[0]).toMatch(/key must be a pattern id/);
     expect(validateNames({ moves: { x: { name: 'a' } } }).errors[0]).toMatch(/key must be a pattern id/);
@@ -110,12 +109,6 @@ describe('checkNamesText: valid and byte-for-byte canonical', () => {
 });
 
 describe('what the viewer shows', () => {
-  it('character: edited name, else the roster name', () => {
-    expect(characterName(sample, 'akiha')).toBe('Akiha Tohno');
-    expect(characterName({ moves: {} }, 'akiha')).toBe('akiha');
-    expect(characterName(undefined, 'akiha')).toBe('akiha');
-  });
-
   it('move: the moon override, else the all-moons name, else nothing', () => {
     expect(editedMoveName(sample, 1, 0)).toBe('5A');
     expect(editedMoveName(sample, 1, 1)).toBe('5A (elbow)');

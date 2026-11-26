@@ -4,7 +4,7 @@
 // test is skipped (phase 1 ruling 56). Game files are only listed and read, never written.
 import * as fs from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { buildRoster, findEntry, resolveFiles, type Roster } from '../../src/data/roster';
+import { buildRoster, findEntry, resolveFiles } from '../../src/data/roster';
 import { parseCg } from '../../src/formats/cg';
 import { composeLayers, type ComposedCharacter } from '../../src/formats/compose';
 import { Ha6Stats, parseHa6, type Box, type CharacterData, type Frame } from '../../src/formats/ha6';
@@ -109,12 +109,13 @@ describe.skipIf(!dataDir)('Phase 2: manifests (§Evidence a)', () => {
 });
 
 describe.skipIf(!dataDir)('Phase 2: roster (§Evidence b, R3)', () => {
-  it('45 bases: 33 main, 12 special; g_akiha has no CG; every main entry has 0/1/2', () => {
-    const r: Roster = buildRoster(topLevel());
-    expect(r.main.length + r.special.length).toBe(45);
-    expect(r.main.length).toBe(33);
-    expect(r.special.length).toBe(12);
-    expect(r.special.map((e) => e.key)).toEqual([
+  it('45 bases: 33 with all of 0/1/2, 12 without; g_akiha has no CG', () => {
+    const r = buildRoster(topLevel());
+    const all3 = (e: (typeof r)[number]) => [0, 1, 2].every((i) => e.variants.some((v) => v.index === i));
+    const main = r.filter(all3);
+    expect(r.length).toBe(45);
+    expect(main.length).toBe(33);
+    expect(r.filter((e) => !all3(e)).map((e) => e.key)).toEqual([
       'b_akiha',
       'b_aoko',
       'b_arc',
@@ -131,7 +132,7 @@ describe.skipIf(!dataDir)('Phase 2: roster (§Evidence b, R3)', () => {
     const g = findEntry(r, 'g_akiha')!;
     expect(g.variants.map((v) => v.index)).toEqual([9]);
     expect(parseManifest(readFile(dataDir, g.variants[0].manifest)).cgFiles).toEqual([]);
-    const extras = r.main.filter((e) => e.variants.length > 3).map((e) => `${e.key}:${e.variants.map((v) => v.index).join(',')}`);
+    const extras = main.filter((e) => e.variants.length > 3).map((e) => `${e.key}:${e.variants.map((v) => v.index).join(',')}`);
     expect(extras).toEqual(['p_arc:0,1,2,9', 'p_arc_d:0,1,2,9', 'ries:0,1,2,9']);
   });
 });
@@ -208,12 +209,12 @@ describe.skipIf(!dataDir)('Phase 2: whole roster composition (§Evidence c)', ()
     const failures: string[] = [];
     const outOfRange = new Set<string>();
     let manifests = 0;
-    for (const entry of [...roster.main, ...roster.special]) {
+    for (const entry of roster) {
       for (const v of entry.variants) {
         manifests++;
         let loaded: Loaded;
         try {
-          loaded = loadMoon(names, v.manifest, entry.display);
+          loaded = loadMoon(names, v.manifest, entry.base);
         } catch (e) {
           failures.push(`${v.manifest}: ${(e as Error).message}`);
           continue;

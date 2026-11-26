@@ -361,10 +361,6 @@ describe('moon buttons: icon + C / F / H, full name as accessible name and toolt
     ]);
   });
 
-  it('an extra moon keeps its number, with no icon (D6)', () => {
-    expect(moonButton(8, '/')).toEqual({ icon: null, text: '8', label: '8', title: null });
-  });
-
   it('the icons are in the repo as 130×130 PNGs', () => {
     for (const f of ['crescent', 'full', 'half']) {
       const b = fs.readFileSync(new URL(`../../public/moons/${f}.png`, import.meta.url));

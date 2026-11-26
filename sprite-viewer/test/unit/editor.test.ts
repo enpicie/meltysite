@@ -1,4 +1,4 @@
-// The display-text editor (docs/design/2026-11-21-viewer-fixes-and-editor.md §Editor): the pure
+// The move-name editor (docs/design/2026-11-21-viewer-fixes-and-editor.md §Editor): the pure
 // draft edits, and the names API on a real Node http server over a temp folder (as
 // middleware.test.ts does for the data middleware). Never touches the repo's names/.
 import * as fs from 'node:fs';
@@ -7,17 +7,12 @@ import type { AddressInfo } from 'node:net';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { saveText, setCharacterName, setMoveField } from '../../editor/draft';
+import { saveText, setMoveField } from '../../editor/draft';
 import { isLocalRequest, namesApi, sha256 } from '../../editor/namesApi';
 import { serializeNames, type NamesFile } from '../../src/names/names';
 
 describe('draft edits', () => {
   const empty: NamesFile = { moves: {} };
-
-  it('sets, trims and clears the character name', () => {
-    expect(setCharacterName(empty, '  Akiha ')).toEqual({ name: 'Akiha', moves: {} });
-    expect(setCharacterName({ name: 'A', moves: {} }, '   ')).toEqual({ moves: {} });
-  });
 
   it('sets a move name, a note and a moon override; empty values remove them', () => {
     let f = setMoveField(empty, 1, 'name', ' 5A ');
@@ -32,17 +27,16 @@ describe('draft edits', () => {
   });
 
   it('never changes its input', () => {
-    const f: NamesFile = { name: 'A', moves: { 1: { name: 'x', moons: { 0: 'y' } } } };
+    const f: NamesFile = { moves: { 1: { name: 'x', moons: { 0: 'y' } } } };
     const before = JSON.stringify(f);
     setMoveField(f, 1, { moon: 0 }, '');
     setMoveField(f, 1, 'name', 'z');
-    setCharacterName(f, '');
     expect(JSON.stringify(f)).toBe(before);
   });
 
   it('saveText: canonical text, or null when nothing is left', () => {
     expect(saveText({ moves: {} })).toBeNull();
-    const f = { name: 'A', moves: { 3: { name: 'b' } } };
+    const f = { moves: { 3: { name: 'b' } } };
     expect(saveText(f)).toBe(serializeNames(f));
   });
 });
@@ -90,8 +84,8 @@ function send(method: string, rawPath: string, body?: unknown, headers: Record<s
   });
 }
 
-const fileA = serializeNames({ name: 'Akiha', moves: { 1: { name: '5A' } } });
-const fileB = serializeNames({ name: 'Akiha Tohno', moves: { 1: { name: '5A', moons: { 1: 'elbow' } } } });
+const fileA = serializeNames({ moves: { 1: { name: '5A' } } });
+const fileB = serializeNames({ moves: { 1: { name: '5A', moons: { 1: 'elbow' } } } });
 const onDisk = (key: string) => (fs.existsSync(path.join(dir, `${key}.json`)) ? fs.readFileSync(path.join(dir, `${key}.json`), 'utf8') : null);
 
 beforeAll(async () => {

@@ -29,6 +29,8 @@ export type ToWorker =
       /** HA6 layers in [DataFile] order; buffers transferred. */
       layers: { name: string; buffer: ArrayBuffer }[];
       graphics: OpenGraphics;
+      /** List only the patterns in which a frame draws a sprite (src/characters.ts `drawnOnly`). */
+      drawnOnly: boolean;
     }
   | { kind: 'decode'; image: number; palette: number };
 
@@ -47,7 +49,10 @@ export type FromWorker =
   | {
       kind: 'opened';
       token: number;
+      /** With `drawnOnly`, its patterns are only those that draw a sprite. */
       character: ComposedCharacter;
+      /** Patterns left out by `drawnOnly` (0 without it). */
+      withoutSprite: number;
       /** 0 with graphics 'none'. */
       imageCount: number;
       paletteCount: number;

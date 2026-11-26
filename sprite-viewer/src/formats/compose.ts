@@ -60,6 +60,16 @@ export function composeLayers(layers: { name: string; data: CharacterData }[]): 
 }
 
 /**
+ * The patterns in which at least one frame draws a sprite (2026-11-26, a list line's
+ * `drawnOnly`): a frame that takes its sprite from the .cg (not the .pat), names an image, and
+ * whose image `draws` — the .cg has a usable record for it, so the viewer would not show a
+ * missing-sprite line for it. Order is kept.
+ */
+export function patternsThatDraw<P extends Pattern>(patterns: P[], draws: (image: number) => boolean): P[] {
+  return patterns.filter((p) => p.frames.some((f) => f.usePat === 0 && f.spriteId >= 0 && draws(f.spriteId)));
+}
+
+/**
  * The selection after a moon switch (§Moons): keep the pattern id and frame if the new list has
  * that id; clamp the frame to its last frame if it has fewer; otherwise the first pattern at
  * frame 0. Returns index −1 for an empty list.

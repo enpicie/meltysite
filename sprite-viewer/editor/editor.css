@@ -1,7 +1,4 @@
 /* Editor additions on top of the viewer's src/style.css (same bar, status line and theme). */
-#char-name {
-  width: 14em;
-}
 input[type='text'] {
   background: var(--stage);
   border: 1px solid var(--line);
