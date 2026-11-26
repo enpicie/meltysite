@@ -1,8 +1,8 @@
 // Characters and moon variants (docs/design/phase-2-poc.md §Model: Roster, Moons, Graphics for a
 // manifest; R4, D3, D4, D6–D8). What the data has comes from its top-level file names; which of
-// those the viewer shows, and under what name, comes from the hand-edited list, src/characters.ts
+// those the viewer shows, and under what name, comes from the hand-edited list, site-shared/characters.ts
 // (2026-11-26). Pure: no DOM, no I/O. Manifests are read only when a character or moon is selected.
-import type { ListedCharacter } from '../characters';
+import type { ListedCharacter } from 'meltysite-site-shared/characters';
 import { isBasename, type Manifest } from '../formats/manifest';
 import { MANIFEST_RE } from './manifestName';
 
@@ -129,7 +129,7 @@ export function missingNote(base: string): string {
 /**
  * What the page offers, from the data's top-level file names and the hand-edited list: the
  * listed characters the data has (listRoster), and a console note (missingNote) for each listed
- * base it doesn't. The viewer and the editor call this once, with src/characters.ts.
+ * base it doesn't. The viewer and the editor call this once, with site-shared/characters.ts.
  */
 export function offeredCharacters(topLevelNames: string[], list: readonly ListedCharacter[]): { characters: Character[]; notes: string[] } {
   const { characters, missing } = listRoster(buildRoster(topLevelNames), list);

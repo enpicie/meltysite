@@ -1,4 +1,4 @@
-// 2026-11-26 measurement behind src/characters.ts `drawnOnly` (dispatch: the sprite viewer shows
+// 2026-11-26 measurement behind site-shared/characters.ts `drawnOnly` (dispatch: the sprite viewer shows
 // one hand-edited list of characters, requirement 5): for every listed character's moons, how
 // many patterns the pattern list has, and how many of them have a frame that draws a sprite by
 // the viewer's rule (compose.ts patternsThatDraw with the .cg's emptyReason, as the worker uses
@@ -10,7 +10,7 @@
 // Read-only over MBAACC_DATA.
 import * as fs from 'node:fs';
 import { describe, it } from 'vitest';
-import { CHARACTERS } from '../../src/characters';
+import { CHARACTERS } from 'meltysite-site-shared/characters';
 import { buildRoster, listRoster, resolveFiles } from '../../src/data/roster';
 import { parseCg, type CgFile } from '../../src/formats/cg';
 import { composeLayers, patternsThatDraw, type ComposedPattern } from '../../src/formats/compose';

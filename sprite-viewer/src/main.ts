@@ -14,8 +14,8 @@
 // 2026-11-25 (dispatch, narrow-screen notice): ./page is the entry now (sidebar, CSS) and imports
 // this module only when the screen is wider than 900px (./view/narrow); setLive turns the viewer off and on as
 // the screen crosses that width. 2026-11-26 (dispatch, character list): the characters, and the
-// name each is shown under, come from the hand-edited list src/characters.ts.
-import { CHARACTERS } from './characters';
+// name each is shown under, come from the hand-edited list site-shared/characters.ts.
+import { CHARACTERS } from 'meltysite-site-shared/characters';
 import type { DataSource } from './data/DataSource';
 import { httpSource, siteDataUrl } from './data/httpSource';
 import { defaultMoon, findEntry, moonLabel, offeredCharacters, resolveFiles, type Character, type MoonIndex } from './data/roster';
@@ -98,7 +98,7 @@ let source: DataSource | null = null;
 /** True once startup has found no data source (A1). */
 let noSource = false;
 let fileNames: string[] = [];
-/** The listed characters the data has (src/characters.ts). */
+/** The listed characters the data has (site-shared/characters.ts). */
 let roster: Character[] = [];
 let sel: Selection | null = null;
 

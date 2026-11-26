@@ -1,6 +1,6 @@
 // 2026-11-26 (dispatch, character list): the hand-edited list reaches the Character field under
 // its display names, and a list line's `drawnOnly` keeps only the patterns that draw a sprite.
-// Made-up characters and files only: nothing here depends on what src/characters.ts holds.
+// Made-up characters and files only: nothing here depends on what site-shared/characters.ts holds.
 // 2026-11-26 (audit F1): what the page does with the list and with `drawnOnly`, through the
 // functions it calls once each: offeredCharacters (the field's characters and the console notes,
 // viewer and editor), openRequest (the `open` the page sends) and openCharacter (the worker's

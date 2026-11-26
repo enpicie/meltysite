@@ -30,7 +30,7 @@ export type ToWorker =
       /** HA6 layers in [DataFile] order; buffers transferred. */
       layers: { name: string; buffer: ArrayBuffer }[];
       graphics: OpenGraphics;
-      /** List only the patterns in which a frame draws a sprite (src/characters.ts `drawnOnly`). */
+      /** List only the patterns in which a frame draws a sprite (site-shared/characters.ts `drawnOnly`). */
       drawnOnly: boolean;
     }
   | { kind: 'decode'; image: number; palette: number };

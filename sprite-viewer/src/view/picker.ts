@@ -22,7 +22,7 @@ export function moonButton(index: MoonIndex, base = import.meta.env.BASE_URL): {
 
 /**
  * The field's groups: an optional single-file entry for a `?char` that isn't a listed character
- * (D18), then one group, "Characters": the listed characters (src/characters.ts), valued by key and
+ * (D18), then one group, "Characters": the listed characters (site-shared/characters.ts), valued by key and
  * shown under their display names; the field lists it alphabetical by that name (2026-11-26; it
  * was "Characters" and "Specials & bosses", D20).
  */

@@ -1,9 +1,9 @@
 // Phase 2 acceptance 1 (docs/design/phase-2-poc.md §Test plan 1, §Model: Roster, Moons,
 // Graphics for a manifest; R4, D3, D4, D6–D8): roster building from synthetic file names. Since
-// 2026-11-26 the hand-edited list (src/characters.ts) decides which bases are shown: listRoster.
+// 2026-11-26 the hand-edited list (site-shared/characters.ts) decides which bases are shown: listRoster.
 import { describe, expect, it } from 'vitest';
 import type { Manifest } from '../../src/formats/manifest';
-import { CHARACTERS } from '../../src/characters';
+import { CHARACTERS } from 'meltysite-site-shared/characters';
 import { buildRoster, defaultMoon, findEntry, listRoster, moonLabel, resolveFiles, resolveName } from '../../src/data/roster';
 
 const MAIN3 = (b: string) => [`${b}_0.txt`, `${b}_1.txt`, `${b}_2.txt`];
@@ -79,7 +79,7 @@ describe('buildRoster (D3)', () => {
 });
 
 // The list decides the roster (2026-11-26). Made-up bases and names only: nothing here depends on
-// what src/characters.ts holds.
+// what site-shared/characters.ts holds.
 describe('listRoster: the hand-edited list is the roster', () => {
   const data = buildRoster([...MAIN3('alpha'), ...MAIN3('Beta'), 'boss_0.txt', 'extra_0.txt']);
 
@@ -138,7 +138,7 @@ describe('listRoster: the hand-edited list is the roster', () => {
 });
 
 // The real list, checked for shape only (no name or length is locked in).
-describe('src/characters.ts', () => {
+describe('site-shared/characters.ts', () => {
   it('has one line per base (case ignored) and a non-empty, trimmed name on each', () => {
     const keys = CHARACTERS.map((c) => c.base.toLowerCase());
     expect(new Set(keys).size).toBe(keys.length);
