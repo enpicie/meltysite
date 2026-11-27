@@ -19,7 +19,6 @@ sprite-viewer/ the sprite viewer (/sprite-viewer/): plain TypeScript, with the s
                one row) the page shows a one-line notice in place of the viewer, and the
                viewer doesn't start. See
                sprite-viewer/README.md. Its game data is never in git.
-installer/     the game installer build. Not part of the npm workspaces.
 terraform/     frontend/ (the site: an S3 bucket behind CloudFront) and backend/ (the frame data
                API: Lambda + API Gateway). See Deploy below.
 design/        the wireframe (design/wireframe.html) the layout follows.
