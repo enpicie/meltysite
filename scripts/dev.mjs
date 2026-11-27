@@ -9,7 +9,9 @@
 //   /frame-data/     the frame data page (frame-data/web/), /api going to its fixture API,
 //                    started here as a child process on 5201
 //   /sprite-viewer/  the sprite viewer, with /__data reading MBAACC_DATA
-//                    (sprite-viewer/.env.local) in place, read-only, as its own dev server does
+//                    (sprite-viewer/.env.local) in place, read-only, as its own dev server does:
+//                    only the files the characters in site-shared/characters.ts read, worked
+//                    out when this script starts (restart it after editing that list)
 // Each Vite server's hot-reload socket is on the same address, at its own base.
 //
 // Only this script sets the bases (/frame-data/, /sprite-viewer/), the roots and a separate

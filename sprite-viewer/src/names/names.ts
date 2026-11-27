@@ -145,10 +145,10 @@ export function checkNamesText(text: string): { file: NamesFile; errors: string[
 // ---------------------------------------------------------------------------
 
 /** Edited move name for `moon` (its override, then the all-moons name), or undefined. */
-export function editedMoveName(file: NamesFile | undefined, id: number, moon: number | null): string | undefined {
+export function editedMoveName(file: NamesFile | undefined, id: number, moon: number): string | undefined {
   const m = file?.moves[id];
   if (!m) return undefined;
-  return (moon !== null ? m.moons?.[moon] : undefined) ?? m.name;
+  return m.moons?.[moon] ?? m.name;
 }
 
 /**
@@ -158,7 +158,7 @@ export function editedMoveName(file: NamesFile | undefined, id: number, moon: nu
 export function withNames<P extends { id: number; name: string; nameLayer?: number }>(
   patterns: P[],
   file: NamesFile | undefined,
-  moon: number | null,
+  moon: number,
 ): (P & { gameName: string; note?: string })[] {
   return patterns.map((p) => {
     const edited = editedMoveName(file, p.id, moon);

@@ -24,8 +24,8 @@ export function durationText(frame: Frame | null): string {
 export interface ReadoutInfo {
   /** `name` is what the viewer shows; `gameName` the game's own (src/names/names.ts withNames). */
   pattern: Pattern & { gameName?: string; note?: string };
-  /** e.g. "Full (akiha_1.txt)"; null for a single-file character. */
-  moon: string | null;
+  /** e.g. "Full (akiha_1.txt)". */
+  moon: string;
   /** The HA6 file the pattern came from. */
   layer: string;
   /** Set when the name was borrowed from an earlier layer (D10). */
@@ -66,7 +66,7 @@ export class Readout {
     const lines = [`pattern  ${patternLabel(pattern)}${info.nameFrom ? `  (name from ${info.nameFrom})` : ''}`];
     if (pattern.gameName !== undefined && pattern.gameName !== pattern.name) lines.push(`game     ${pattern.gameName || '(no name)'}`);
     if (pattern.note) lines.push(`note     ${pattern.note}`);
-    if (info.moon) lines.push(`moon     ${info.moon}`);
+    lines.push(`moon     ${info.moon}`);
     lines.push(`layer    ${info.layer}`);
     if (!frame) {
       lines.push('frame    no frames');

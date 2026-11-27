@@ -6,24 +6,20 @@
 // then upload the folder with the README's `aws s3 sync` command. Read-only on the game data:
 // the only write and copy calls below target the output folder. Needs Node 22.18 or later (it
 // runs this TypeScript file directly).
+//
+// What it copies is the served set (servedSet in vite.config.ts, 2026-11-27): the files the
+// characters listed in site-shared/characters.ts read, and nothing else. For each listed
+// character, at each of its Crescent, Full and Half, that is the moon's manifest
+// (`<base>_<N>.txt`), the .HA6 files the manifest names, its .cg sprite sheet and the .pal
+// palette the viewer picks. A file no listed character reads (a boss's, an unlisted partner's,
+// a moon the viewer doesn't offer, `*_SeList.txt` and other .txt files) stays out, so after
+// editing the list, run the copy again into an empty folder.
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadEnv } from 'vite';
-import { MANIFEST_RE } from '../src/data/manifestName.ts';
-import { listing } from '../vite.config.ts';
-
-/**
- * What the viewer reads (src/data/roster.ts): the moon manifests (`<base>_<N>.txt`, MANIFEST_RE;
- * they name the .HA6 files), the .HA6 files, the .cg sprite sheets and the .pal palettes.
- * Extensions match ignoring case. Other .txt files (`*_SeList.txt`, `*_0_c.txt`, ...) stay out.
- */
-const BINARY_EXTS = new Set(['.ha6', '.cg', '.pal']);
-
-/** The upload list: the dev index (vite.config.ts listing) narrowed to what the viewer reads. */
-export async function uploadNames(dataDir: string): Promise<string[]> {
-  return (await listing(dataDir)).filter((n) => MANIFEST_RE.test(n) || BINARY_EXTS.has(path.extname(n).toLowerCase()));
-}
+import type { ListedCharacter } from '../../site-shared/characters.ts';
+import { servedSet } from '../vite.config.ts';
 
 function within(parent: string, child: string): boolean {
   const rel = path.relative(parent, child);
@@ -31,11 +27,12 @@ function within(parent: string, child: string): boolean {
 }
 
 /**
- * Copies the upload list from `dataDir` to `outDir` (created; it must not exist yet or be empty)
- * and writes `outDir/index.json`: the list as a JSON array, the same format as the dev server's.
- * Returns the names and the total bytes written, index.json included.
+ * Copies the served set of `dataDir` for the characters in `list` (site-shared/characters.ts
+ * unless given) to `outDir` (created; it must not exist yet or be empty) and writes
+ * `outDir/index.json`: the set as a JSON array, the same format as the dev server's. Returns the
+ * names and the total bytes written, index.json included.
  */
-export async function copyData(dataDir: string, outDir: string): Promise<{ names: string[]; bytes: number }> {
+export async function copyData(dataDir: string, outDir: string, list?: readonly ListedCharacter[]): Promise<{ names: string[]; bytes: number }> {
   const src = fs.realpathSync(dataDir);
   const out = path.resolve(outDir);
   if (within(src, out) || within(out, src)) {
@@ -44,7 +41,7 @@ export async function copyData(dataDir: string, outDir: string): Promise<{ names
   if (fs.existsSync(out) && fs.readdirSync(out).length > 0) {
     throw new Error(`The output folder is not empty: ${out}`);
   }
-  const names = await uploadNames(src);
+  const names = servedSet(src, list);
   fs.mkdirSync(out, { recursive: true });
   let bytes = 0;
   for (const name of names) {

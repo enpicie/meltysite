@@ -32,10 +32,10 @@ export function exportBounds(sprite: Rect | null, boxes: [number, Box][], catego
 }
 
 export interface ExportNameParts {
-  /** Roster key (or the single file's base), e.g. "akiha". */
+  /** Roster key, e.g. "akiha". */
   character: string;
-  /** Full moon name, e.g. "Crescent"; null for a single-file character (no moons). */
-  moon: string | null;
+  /** Full moon name, e.g. "Crescent". */
+  moon: string;
   patternId: number;
   /** As shown on screen (from 0). */
   frame: number;
@@ -46,7 +46,7 @@ export interface ExportNameParts {
 
 /**
  * `<character>_<moon>_<pattern id>_f<frame>_p<palette>.png`, lower case, `_boxes` before `.png`
- * when the boxes are included. A part that doesn't exist (no moon, no palette) is left out.
+ * when the boxes are included. With no palette cycle the palette part is left out.
  */
 export function exportFileName(n: ExportNameParts): string {
   const parts = [n.character, n.moon, String(n.patternId), `f${n.frame}`, n.palette === null ? null : `p${n.palette}`];

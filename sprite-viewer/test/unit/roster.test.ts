@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Manifest } from '../../src/formats/manifest';
 import { CHARACTERS } from 'meltysite-site-shared/characters';
-import { buildRoster, defaultMoon, findEntry, listRoster, moonLabel, resolveFiles, resolveName } from '../../src/data/roster';
+import { buildRoster, defaultMoon, findEntry, firstCharacter, listRoster, moonLabel, offeredCharacters, resolveFiles, resolveName, servedNames } from '../../src/data/roster';
 
 const MAIN3 = (b: string) => [`${b}_0.txt`, `${b}_1.txt`, `${b}_2.txt`];
 
@@ -225,5 +225,117 @@ describe('resolveFiles (§Graphics for a manifest, D8)', () => {
     expect(resolveName(names, '..\\akiha.HA6')).toBeUndefined();
     const r = resolveFiles(manifest({ dataFiles: ['..¥akiha.HA6'] }), 'akiha', names);
     expect(r.missing).toEqual(['..¥akiha.HA6']);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// 2026-11-27 (dispatch, unlisted data not served): the served set and the first character
+// ---------------------------------------------------------------------------
+
+describe('servedNames: only what a listed character reads', () => {
+  // alpha: moons 0, 1, 2 and 9; beta shares alpha's .cg and has its own .pal; boss is unlisted.
+  const names = [
+    'alpha.HA6', 'alpha_0.HA6', 'alpha_1.HA6', 'alpha_2.HA6', 'alpha_9.HA6', 'alpha.cg', 'alpha.pal',
+    'alpha_0.txt', 'alpha_1.txt', 'alpha_2.txt', 'alpha_9.txt', 'alpha_SeList.txt',
+    'beta.HA6', 'beta.cg', 'beta.pal', 'beta_0.txt',
+    'boss.HA6', 'boss.cg', 'boss.pal', 'boss_0.txt',
+  ].sort();
+  const manifests: Record<string, Manifest> = {
+    'alpha_0.txt': manifest({ dataFiles: ['ALPHA.ha6', 'alpha_0.HA6'], cgFiles: ['alpha.CG'] }),
+    'alpha_1.txt': manifest({ dataFiles: ['alpha.HA6', 'alpha_1.HA6'], cgFiles: ['alpha.cg'] }),
+    'alpha_2.txt': manifest({ dataFiles: ['alpha.HA6', 'alpha_2.HA6'], cgFiles: ['alpha.cg'] }),
+    'alpha_9.txt': manifest({ dataFiles: ['alpha.HA6', 'alpha_9.HA6'], cgFiles: ['alpha.cg'] }),
+    'beta_0.txt': manifest({ dataFiles: ['beta.HA6'], cgFiles: ['alpha.cg'] }),
+    'boss_0.txt': manifest({ dataFiles: ['boss.HA6'], cgFiles: ['boss.cg'] }),
+  };
+  const read = (n: string) => manifests[n] ?? null;
+  const LIST = [
+    { base: 'ALPHA', name: 'Alpha' },
+    { base: 'beta', name: 'Beta' },
+  ];
+
+  it("is each listed character's offered moons' manifests, the layers they name, the .cg and the .pal, by their names in the data", () => {
+    expect(servedNames(names, LIST, read)).toEqual(
+      ['alpha.HA6', 'alpha.cg', 'alpha.pal', 'alpha_0.HA6', 'alpha_0.txt', 'alpha_1.HA6', 'alpha_1.txt', 'alpha_2.HA6', 'alpha_2.txt', 'beta.HA6', 'beta.pal', 'beta_0.txt'].sort(),
+    );
+  });
+
+  it("leaves out an unlisted base's files, a moon the viewer doesn't offer, and files no manifest names", () => {
+    const served = servedNames(names, LIST, read);
+    for (const n of ['boss.HA6', 'boss.cg', 'boss.pal', 'boss_0.txt', 'alpha_9.txt', 'alpha_9.HA6', 'alpha_SeList.txt', 'beta.cg']) expect(served, n).not.toContain(n);
+  });
+
+  it('a file two characters read is in it once', () => {
+    const served = servedNames(names, LIST, read);
+    expect(served.filter((n) => n === 'alpha.cg')).toHaveLength(1);
+  });
+
+  it('a commented-out or deleted line serves nothing: the list decides', () => {
+    // beta alone still reads alpha's .cg (its manifest names it), and only that of alpha's files
+    expect(servedNames(names, [{ base: 'beta', name: 'Beta' }], read)).toEqual(['alpha.cg', 'beta.HA6', 'beta.pal', 'beta_0.txt']);
+    expect(servedNames(names, [], read)).toEqual([]);
+  });
+
+  it("a manifest that can't be read is served alone, so the page can say what is wrong with it", () => {
+    expect(servedNames(names, [{ base: 'beta', name: 'Beta' }], () => null)).toEqual(['beta_0.txt']);
+  });
+
+  it('the page finds every file it needs among the served names alone, for the same characters and moons', () => {
+    const served = servedNames(names, LIST, read);
+    const full = offeredCharacters(names, LIST).characters;
+    const fromServed = offeredCharacters(served, LIST).characters;
+    expect(fromServed).toEqual(full);
+    for (const c of fromServed) {
+      for (const v of c.variants) {
+        const onServed = resolveFiles(read(v.manifest)!, c.base, served);
+        expect(onServed.missing, v.manifest).toEqual([]);
+        expect(onServed).toEqual(resolveFiles(read(v.manifest)!, c.base, names));
+      }
+    }
+  });
+});
+
+describe('firstCharacter: what the viewer opens first, and ?char', () => {
+  const data = buildRoster([...MAIN3('alpha'), ...MAIN3('akiha'), 'ghost_9.txt', ...MAIN3('boss')]);
+  const { characters } = listRoster(data, [
+    { base: 'alpha', name: 'Alpha' },
+    { base: 'akiha', name: 'Akiha' },
+    { base: 'ghost', name: 'Ghost' }, // listed, but the data has no offered moon for it
+  ]);
+
+  it('no ?char: akiha, without a note', () => {
+    expect(firstCharacter(characters, null)).toEqual({ entry: findEntry(characters, 'akiha'), note: null });
+  });
+
+  it('a ?char naming an offered character opens it, in any case, without a note', () => {
+    expect(firstCharacter(characters, 'ALPHA')).toEqual({ entry: findEntry(characters, 'alpha'), note: null });
+  });
+
+  for (const [why, char] of [
+    ['unlisted (in the data)', 'boss'],
+    ['unknown', 'nosuchthing'],
+    ['listed but not in the data', 'ghost'],
+    ['not a file base at all', '../etc'],
+  ]) {
+    it(`a ?char that is ${why} opens the default, with a note naming it`, () => {
+      const { entry, note } = firstCharacter(characters, char);
+      expect(entry?.key).toBe('akiha');
+      expect(note).toContain(`?char=${char}`);
+      expect(note).toContain('opening Akiha');
+    });
+  }
+
+  it('with akiha not offered, the first offered character in list order', () => {
+    const { characters: noAkiha } = listRoster(data, [
+      { base: 'boss', name: 'Boss' },
+      { base: 'alpha', name: 'Alpha' },
+    ]);
+    expect(firstCharacter(noAkiha, null).entry?.key).toBe('boss');
+    expect(firstCharacter(noAkiha, 'nosuchthing').entry?.key).toBe('boss');
+  });
+
+  it('nothing offered: no entry', () => {
+    expect(firstCharacter([], null)).toEqual({ entry: undefined, note: null });
+    expect(firstCharacter([], 'boss').entry).toBeUndefined();
   });
 });

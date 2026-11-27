@@ -2,12 +2,19 @@
 // absolute paths and non-GET requests (a test covers this)". Behavior per doc §Data source and
 // S1 rulings 14 (generated index.json), 15 (405 / 400 / 404), 60 (real Node http server over a
 // temp dir, raw request paths). Never touches the game data folder.
+//
+// 2026-11-27 (dispatch, unlisted data not served): the middleware serves only the files a listed
+// character reads (servedSet). Each temp folder below therefore holds a made-up moon manifest
+// naming the files a test serves, and each middleware is given a made-up list with that
+// character; the files and requests each test checks are as before. The served set itself is
+// tested at the end of this file and in roster.test.ts (servedNames).
 import * as fs from 'node:fs';
 import * as http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { ListedCharacter } from 'meltysite-site-shared/characters';
 import { dataMiddleware } from '../../vite.config';
 
 interface Reply {
@@ -24,6 +31,14 @@ let port = 0;
 
 const SECRET = 'outside-the-data-folder';
 const HELLO = Buffer.from([0x00, 0x01, 0xfe, 0xff, 0x42]);
+
+/** A made-up list with one character, `t`; its moon manifest is `t_0.txt` (manifest below). */
+const LIST: readonly ListedCharacter[] = [{ base: 't', name: 'T' }];
+
+/** A moon manifest naming `files` as its layers ([DataFile]); the served set takes them all. */
+function manifest(files: string[]): string {
+  return ['[DataFile]', `FileNum=${files.length}`, ...files.map((f, i) => `File${String(i).padStart(2, '0')}=${f}`), ''].join('\r\n');
+}
 
 /** Sends `path` exactly as given (no client-side normalization of `..` or `%2F`). */
 function send(method: string, rawPath: string, toPort = port): Promise<Reply> {
@@ -44,6 +59,7 @@ beforeAll(async () => {
   fs.mkdirSync(root);
   fs.writeFileSync(path.join(root, 'hello.bin'), HELLO);
   fs.writeFileSync(path.join(root, 'Mixed_Case-1.txt'), 'mixed');
+  fs.writeFileSync(path.join(root, 't_0.txt'), manifest(['hello.bin', 'Mixed_Case-1.txt', 'has space.txt']));
   fs.writeFileSync(path.join(root, 'has space.txt'), 'bad name'); // fails ^[A-Za-z0-9_.\-]+$
   fs.mkdirSync(path.join(root, 'nested'));
   fs.writeFileSync(path.join(root, 'nested', 'inner.bin'), 'nested');
@@ -54,7 +70,7 @@ beforeAll(async () => {
   // instead of the whole file failing in beforeAll.
   let handler: ReturnType<typeof dataMiddleware>;
   try {
-    handler = dataMiddleware(root);
+    handler = dataMiddleware(root, LIST);
   } catch (e) {
     handler = () => {
       throw e;
@@ -94,7 +110,7 @@ describe('dev data middleware: serving (doc §Data source)', () => {
     expect(String(r.headers['content-type'])).toMatch(/application\/json/);
     const list = JSON.parse(r.body.toString('utf8')) as unknown;
     expect(Array.isArray(list)).toBe(true);
-    expect([...(list as string[])].sort()).toEqual(['Mixed_Case-1.txt', 'hello.bin']);
+    expect([...(list as string[])].sort()).toEqual(['Mixed_Case-1.txt', 'hello.bin', 't_0.txt']);
   });
 
   it('answers a missing file with 404 (ruling 15)', async () => {
@@ -183,10 +199,12 @@ describe('dev data middleware: index.json is generated per request and never sha
   beforeAll(async () => {
     root2 = fs.mkdtempSync(path.join(os.tmpdir(), 'framedisplay-mw2-'));
     fs.writeFileSync(path.join(root2, 'before.bin'), 'b');
+    fs.writeFileSync(path.join(root2, 'gone.bin'), 'g');
+    fs.writeFileSync(path.join(root2, 't_0.txt'), manifest(['before.bin', 'gone.bin', 'after.bin']));
     fs.writeFileSync(path.join(root2, 'index.json'), REAL_INDEX); // a real index.json in the folder
     let handler: ReturnType<typeof dataMiddleware>;
     try {
-      handler = dataMiddleware(root2); // constructed BEFORE after.bin exists
+      handler = dataMiddleware(root2, LIST); // constructed BEFORE after.bin exists
     } catch (e) {
       handler = () => {
         throw e;
@@ -212,15 +230,20 @@ describe('dev data middleware: index.json is generated per request and never sha
     if (root2) fs.rmSync(root2, { recursive: true, force: true });
   });
 
-  it('lists a file created after the middleware was constructed, and serves the generated listing, not the real index.json', async () => {
+  // 2026-11-27: the served set is worked out when the middleware is constructed (the server
+  // starts), so a file created after that is not listed, even one a listed manifest names; the
+  // listing is still generated per request from the folder, so a served file removed since drops out.
+  it('lists the served files still in the folder, not one created after the middleware was constructed, and serves the generated listing, not the real index.json', async () => {
     fs.writeFileSync(path.join(root2, 'after.bin'), 'a');
+    fs.rmSync(path.join(root2, 'gone.bin'));
     const r = await send('GET', '/__data/index.json', port2);
     expect(r.status).toBe(200);
     expect(r.body.toString('utf8')).not.toBe(REAL_INDEX);
     const list = JSON.parse(r.body.toString('utf8')) as unknown;
     expect(Array.isArray(list)).toBe(true);
-    expect(list).toEqual(expect.arrayContaining(['after.bin', 'before.bin']));
+    expect(list).toEqual(['before.bin', 't_0.txt']);
     expect(list).not.toContain('SHADOW-real-index-file');
+    expect((await send('GET', '/__data/after.bin', port2)).status).toBe(404);
   });
 });
 
@@ -230,11 +253,11 @@ describe('dev data middleware: index.json is generated per request and never sha
 // existing fixture and its index.json expectation are untouched.
 // ---------------------------------------------------------------------------
 
-/** Starts a raw http server around dataMiddleware(dir) with the same next() signal (599). */
-async function startMiddleware(dir: string): Promise<{ port: number; server: http.Server }> {
+/** Starts a raw http server around dataMiddleware(dir, list) with the same next() signal (599). */
+async function startMiddleware(dir: string, list: readonly ListedCharacter[] = LIST): Promise<{ port: number; server: http.Server }> {
   let handler: ReturnType<typeof dataMiddleware>;
   try {
-    handler = dataMiddleware(dir);
+    handler = dataMiddleware(dir, list);
   } catch (e) {
     handler = () => {
       throw e;
@@ -264,6 +287,7 @@ describe('S5 T5 (F6): dev data middleware edge paths (doc §Data source; rulings
   beforeAll(async () => {
     root5 = fs.mkdtempSync(path.join(os.tmpdir(), 'framedisplay-mw5-'));
     fs.writeFileSync(path.join(root5, 'a.bin'), A_BIN);
+    fs.writeFileSync(path.join(root5, 't_0.txt'), manifest(['a.bin']));
     ({ port: port5, server: server5 } = await startMiddleware(root5));
   });
 
@@ -310,6 +334,7 @@ describe('S5 T6 (Q2-3): every name the middleware lists is readable (doc §Data 
     fs.writeFileSync(path.join(root6, 'a.bin'), 'a');
     fs.writeFileSync(path.join(root6, 'B.CG'), 'b');
     fs.writeFileSync(path.join(root6, 'bad name.txt'), 'space'); // fails the name rule
+    fs.writeFileSync(path.join(root6, 't_0.txt'), manifest(['a.bin', 'B.CG', 'bad name.txt']));
     fs.mkdirSync(path.join(root6, 'sub'));
     fs.writeFileSync(path.join(root6, 'index.json'), JSON.stringify(['real-index-json'])); // a real index.json
     ({ port: port6, server: server6 } = await startMiddleware(root6));
@@ -320,15 +345,81 @@ describe('S5 T6 (Q2-3): every name the middleware lists is readable (doc §Data 
     if (root6) fs.rmSync(root6, { recursive: true, force: true });
   });
 
-  it('T6 (Q2-3): index.json lists exactly {B.CG, a.bin}, and GET of each listed name → 200', async () => {
+  it('T6 (Q2-3): index.json lists exactly {B.CG, a.bin, t_0.txt}, and GET of each listed name → 200', async () => {
     const r = await send('GET', '/__data/index.json', port6);
     expect(r.status).toBe(200);
     const list = JSON.parse(r.body.toString('utf8')) as unknown;
     expect(Array.isArray(list)).toBe(true);
-    expect([...new Set(list as string[])].sort()).toEqual(['B.CG', 'a.bin']); // equal as a set
+    expect([...new Set(list as string[])].sort()).toEqual(['B.CG', 'a.bin', 't_0.txt']); // equal as a set
     for (const name of list as string[]) {
       const g = await send('GET', `/__data/${encodeURIComponent(name)}`, port6);
       expect(g.status, name).toBe(200);
     }
+  });
+});
+
+// ---------------------------------------------------------------------------
+// 2026-11-27 (dispatch, unlisted data not served): only the served set is served
+// ---------------------------------------------------------------------------
+
+describe('dev data middleware: a file no listed character reads is not served', () => {
+  let root7 = '';
+  let server7: http.Server | undefined;
+  let port7 = 0;
+  const CG = Buffer.from([0x63, 0x67, 0x00, 0xff]);
+  /** A moon manifest with layers and a .cg. */
+  const moon = (layers: string[], cg: string) => `${manifest(layers)}[BmpcutFile]\r\nFileNum=1\r\nFile00=${cg}\r\n`;
+  // A listed character (its base written in another case in the list) with moons 0 and 9, and
+  // an unlisted boss with everything the old single-file route read.
+  const files: Record<string, string | Buffer> = {
+    'alpha_0.txt': moon(['alpha.HA6', 'alpha_0.HA6'], 'ALPHA.cg'),
+    'alpha_9.txt': moon(['alpha.HA6', 'alpha_9.HA6'], 'alpha.cg'),
+    'alpha.HA6': 'a',
+    'alpha_0.HA6': 'a0',
+    'alpha_9.HA6': 'a9',
+    'alpha.cg': CG,
+    'alpha.pal': 'p',
+    'alpha_SeList.txt': 'se',
+    'boss_9.txt': moon(['boss.HA6'], 'boss.cg'),
+    'boss.HA6': 'b',
+    'boss.cg': 'bc',
+    'boss.pal': 'bp',
+  };
+  const SERVED = ['alpha.HA6', 'alpha.cg', 'alpha.pal', 'alpha_0.HA6', 'alpha_0.txt'];
+
+  beforeAll(async () => {
+    root7 = fs.mkdtempSync(path.join(os.tmpdir(), 'framedisplay-mw7-'));
+    for (const [n, body] of Object.entries(files)) fs.writeFileSync(path.join(root7, n), body);
+    ({ port: port7, server: server7 } = await startMiddleware(root7, [{ base: 'ALPHA', name: 'Alpha' }]));
+  });
+
+  afterAll(async () => {
+    if (server7) await new Promise<void>((r) => server7!.close(() => r()));
+    if (root7) fs.rmSync(root7, { recursive: true, force: true });
+  });
+
+  it("index.json lists exactly the listed character's files for its offered moons", async () => {
+    const r = await send('GET', '/__data/index.json', port7);
+    expect(r.status).toBe(200);
+    expect(JSON.parse(r.body.toString('utf8'))).toEqual(SERVED);
+  });
+
+  it('every other file in the folder gets the same answer as a missing file', async () => {
+    const missing = await send('GET', '/__data/no_such_file.HA6', port7);
+    expect(missing.status).toBe(404);
+    const others = Object.keys(files).filter((n) => !SERVED.includes(n));
+    expect(others).toEqual(expect.arrayContaining(['boss.HA6', 'boss.cg', 'boss.pal', 'alpha_9.txt', 'alpha_9.HA6', 'alpha_SeList.txt']));
+    for (const n of others) {
+      const r = await send('GET', `/__data/${n}`, port7);
+      expect(r.status, n).toBe(missing.status);
+      expect(r.body.toString('utf8'), n).toBe(missing.body.toString('utf8'));
+      expect(r.headers['content-type'], n).toBe(missing.headers['content-type']);
+    }
+  });
+
+  it('a served file is found without regard to case, as the page looks names up', async () => {
+    const r = await send('GET', '/__data/ALPHA.CG', port7);
+    expect(r.status).toBe(200);
+    expect(r.body.equals(CG)).toBe(true);
   });
 });

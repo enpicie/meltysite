@@ -113,7 +113,6 @@ describe('what the viewer shows', () => {
     expect(editedMoveName(sample, 1, 0)).toBe('5A');
     expect(editedMoveName(sample, 1, 1)).toBe('5A (elbow)');
     expect(editedMoveName(sample, 1, 2)).toBe('5A (Half)');
-    expect(editedMoveName(sample, 1, null)).toBe('5A'); // single-file mode has no moon
     expect(editedMoveName(sample, 12, 0)).toBeUndefined(); // a note alone renames nothing
     expect(editedMoveName(sample, 99, 0)).toBeUndefined();
     expect(editedMoveName(undefined, 1, 0)).toBeUndefined();

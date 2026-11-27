@@ -6,8 +6,13 @@ publishes it to S3 + CloudFront (see [Deploy](#deploy)); nothing is deployed yet
 ```
 site-shared/   what every page shares: the sidebar (SiteNav.tsx), the tokens and sidebar/shell
                CSS (site.css), the character field (combobox/: a framework-free typeable
-               dropdown, used by both tools), the character list (characters.ts: every character
-               both tools show and the name each is shown under), the site config (config.ts: site
+               dropdown, used by both tools), the character list (characters.ts: the sprite
+               viewer's characters and the name each is shown under, which frame data uses for
+               the characters it shares; frame data also shows three teams no line names, Koha &
+               Mech, Hisui & Kohaku and Neco & Mech, under the wiki's names, and Dust of Osiris
+               (hermes) and Neco (Necomech) (neco_p) are in the sprite viewer only; the list also
+               decides which game files the sprite viewer's data server and data copy serve:
+               only those its characters read), the site config (config.ts: site
                name, sidebar list, every outside URL, the installer link, the home logo and art),
                and the Vite plugin that fills
                in the site name and font links in each page's <head>. Source only, no build.
@@ -38,7 +43,9 @@ whole site on that one address, from source: the site pages at `/`, `/learn/` an
 the frame data page at `/frame-data/` (with its fixture API on 5201), and the sprite viewer at
 `/sprite-viewer/` (reading `MBAACC_DATA` from `sprite-viewer/.env.local`). Saving a file in
 `site/`, `frame-data/`, `sprite-viewer/` or `site-shared/` updates the open page, with no
-rebuild. Ctrl+C stops it. Node 22.18 or later.
+rebuild. Ctrl+C stops it. Node 22.18 or later. One exception: the sprite viewer's data server
+works out which game files to serve from `site-shared/characters.ts` when it starts, so after
+editing that list, restart `npm run dev` (see "The character list" in `sprite-viewer/README.md`).
 
 **To see the site as it will be deployed:** `npm run build`, then `npm run preview`. That serves
 the built `dist/`, with no live reload; rebuild to see a change.
@@ -49,7 +56,8 @@ npm run dev        # the whole site from source on http://127.0.0.1:5200, with l
 npm run build      # builds every package, then assembles dist/: the site at /, frame data at /frame-data/,
                    # the sprite viewer at /sprite-viewer/ (no game data in it)
 npm run preview    # serves dist/ on http://127.0.0.1:5189, with /api going to frame-data's fixture API (on 5191)
-                   # and /sprite-viewer/data/ reading MBAACC_DATA (sprite-viewer/.env.local) in place, read-only.
+                   # and /sprite-viewer/data/ reading MBAACC_DATA (sprite-viewer/.env.local) in place, read-only:
+                   # only the files the characters in site-shared/characters.ts read.
                    # Node 22.18 or later. Without MBAACC_DATA the viewer says it has no data; the rest works.
 npm run check      # typecheck, tests and build for every package
 ```
