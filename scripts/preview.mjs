@@ -3,8 +3,10 @@
 // fallback. /api goes to frame-data's local fixture API, started here on its own port,
 // so the frame data page loads its data. /sprite-viewer/data/ is the game data folder named
 // by MBAACC_DATA (sprite-viewer/.env.local), read in place, read-only, through the viewer's
-// own dev middleware: nothing is copied and no game file is in dist/. With MBAACC_DATA unset
-// that path is a 404 and the viewer shows its "couldn't load the game data" state.
+// own dev middleware: nothing is copied and no game file is in dist/. Like the dev server, it
+// serves only the files the characters in site-shared/characters.ts read, worked out when this
+// script starts (restart it after editing that list). With MBAACC_DATA unset that path is a 404
+// and the viewer shows its "couldn't load the game data" state.
 //
 //   npm run preview      http://127.0.0.1:5189   (SITE_PREVIEW_PORT / PREVIEW_API_PORT to change)
 //

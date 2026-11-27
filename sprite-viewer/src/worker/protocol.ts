@@ -36,17 +36,16 @@ export type ToWorker =
   | { kind: 'decode'; image: number; palette: number };
 
 /**
- * The `open` request for a listed character (its list line's `drawnOnly` goes with it), or for a
- * single file (D18; null: every pattern is listed). The page builds every `open` here (2026-11-26,
- * audit F1).
+ * The `open` request for a listed character: its list line's `drawnOnly` goes with it. The page
+ * builds every `open` here (2026-11-26, audit F1).
  */
 export function openRequest(
   token: number,
   layers: { name: string; buffer: ArrayBuffer }[],
   graphics: OpenGraphics,
-  listed: Character | null,
+  listed: Character,
 ): Extract<ToWorker, { kind: 'open' }> {
-  return { kind: 'open', token, layers, graphics, drawnOnly: listed?.drawnOnly === true };
+  return { kind: 'open', token, layers, graphics, drawnOnly: listed.drawnOnly };
 }
 
 /** Image record metadata; absent when no record exists (ruling 23). */

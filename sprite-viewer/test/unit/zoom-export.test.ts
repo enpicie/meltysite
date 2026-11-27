@@ -315,8 +315,7 @@ describe('exportFileName: <character>_<moon>_<pattern id>_f<frame>_p<palette>.pn
     expect(exportFileName({ ...base, moon: 'Half', patternId: 122, frame: 7, palette: 36 })).toBe('akiha_half_122_f7_p36.png');
   });
 
-  it('leaves out a part that does not exist: no moon (single file), no palette cycle', () => {
-    expect(exportFileName({ ...base, character: 'akiha', moon: null })).toBe('akiha_0_f0_p1.png');
+  it('leaves out a part that does not exist: no palette cycle', () => {
     expect(exportFileName({ ...base, palette: null })).toBe('akiha_crescent_0_f0.png');
   });
 

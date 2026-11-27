@@ -14,11 +14,13 @@
 // 2026-11-25 (dispatch, narrow-screen notice): ./page is the entry now (sidebar, CSS) and imports
 // this module only when the screen is wider than 900px (./view/narrow); setLive turns the viewer off and on as
 // the screen crosses that width. 2026-11-26 (dispatch, character list): the characters, and the
-// name each is shown under, come from the hand-edited list site-shared/characters.ts.
+// name each is shown under, come from the hand-edited list site-shared/characters.ts. 2026-11-27
+// (dispatch, unlisted data not served): the single-file `?char` route (D18) is gone; a `?char`
+// that names no offered character opens the default one, with a console note.
 import { CHARACTERS } from 'meltysite-site-shared/characters';
 import type { DataSource } from './data/DataSource';
 import { httpSource, siteDataUrl } from './data/httpSource';
-import { defaultMoon, findEntry, moonLabel, offeredCharacters, resolveFiles, type Character, type MoonIndex } from './data/roster';
+import { defaultMoon, findEntry, firstCharacter, moonLabel, offeredCharacters, resolveFiles, type Character, type MoonIndex } from './data/roster';
 import { carrySelection, type ComposedCharacter } from './formats/compose';
 import type { Frame } from './formats/ha6';
 import { parseManifest } from './formats/manifest';
@@ -30,14 +32,13 @@ import { Overlays, Readout, Status, durationText } from './view/controls';
 import { downloadPng, exportBounds, exportCanvas, exportFileName, ExportControls } from './view/exportPng';
 import { PaletteCycle } from './view/palette';
 import { PatternList, queryAfter, type ListedPattern } from './view/patternList';
-import { FILE_PREFIX, Picker } from './view/picker';
+import { Picker } from './view/picker';
 import { PlaybackClock } from './view/playback';
 import { spriteRect, Stage, type Rect, type Scene } from './view/stage';
 import { actionFor, isSiteChrome, Transport, type Action, type KeyTarget } from './view/transport';
 import { el, keepFocus } from './view/dom';
 import { Zoom } from './view/zoom';
 
-const NAME_RE = /^[A-Za-z0-9_.\-]+$/;
 const LRU_SIZE = 256;
 const NO_CG_TEXT = 'no .cg for this character (.pat graphics not supported)';
 /**
@@ -52,15 +53,13 @@ const SETUP_TEXT = 'No game data loaded.\nPut MBAACC_DATA=<the extracted data fo
 
 const params = new URLSearchParams(location.search);
 const charParam = params.get('char');
-const charValid = charParam === null || NAME_RE.test(charParam);
 
-/** What is selected: a listed character at one moon, or a phase 1 style single file (D18). */
+/** What is selected: a listed character at one moon. */
 interface Selection {
-  kind: 'roster' | 'file';
-  /** Roster key, or the file base. */
+  /** Roster key. */
   key: string;
-  moon: MoonIndex | null;
-  manifest: string | null;
+  moon: MoonIndex;
+  manifest: string;
 }
 
 /** Move names from names/*.json (bundled; empty when there are none). */
@@ -264,7 +263,7 @@ async function exportFrame(): Promise<void> {
   if (!t || !p || !sel) return;
   const name = exportFileName({
     character: sel.key,
-    moon: sel.moon === null ? null : moonLabel(sel.moon),
+    moon: moonLabel(sel.moon),
     patternId: p.id,
     frame,
     palette: palettes.shown,
@@ -286,14 +285,14 @@ function render(): void {
   stageMsg.hidden = msg === null;
   stageMsg.textContent = msg ?? '';
   paletteEl.textContent = character ? palettes.text : '';
-  if (!p || !character) {
+  if (!p || !character || !sel) {
     stage.draw(null, overlays.flags);
     readout.clear();
     transport.update({ frame: 0, count: 0, durationText: '', playing: false });
     return;
   }
   const f = p.frames[frame] ?? null;
-  const moon = sel?.moon !== null && sel?.moon !== undefined ? `${moonLabel(sel.moon)} (${sel.manifest})` : null;
+  const moon = `${moonLabel(sel.moon)} (${sel.manifest})`;
   const base = { pattern: p, moon, layer: character.layers[p.layer], nameFrom: p.nameLayer !== undefined ? character.layers[p.nameLayer] : null, frameIndex: frame };
   if (!f) {
     stage.draw({ offsetX: 0, offsetY: 0, sprite: null, boxes: [] }, overlays.flags, zoom.factor);
@@ -416,7 +415,7 @@ function tick(now: number): void {
 }
 
 // ---------------------------------------------------------------------------
-// Opening: worker lifecycle, character, moon, single file (§Page flow; §Worker protocol)
+// Opening: worker lifecycle, character, moon (§Page flow; §Worker protocol)
 // ---------------------------------------------------------------------------
 
 function resetWorker(): Worker {
@@ -449,11 +448,11 @@ let pending: {
 
 function onWorkerMessage(m: FromWorker): void {
   if (m.kind === 'opened') {
-    if (!pending || m.token !== pending.token || m.token !== openToken) return;
+    if (!pending || !sel || m.token !== pending.token || m.token !== openToken) return;
     const ctx = pending;
     pending = null;
     character = m.character;
-    patterns = withNames(character.patterns, sel ? names.byKey.get(sel.key.toLowerCase()) : undefined, sel?.moon ?? null);
+    patterns = withNames(character.patterns, names.byKey.get(sel.key.toLowerCase()), sel.moon);
     imageCount = m.imageCount;
     palettes.setSlots(m.paletteCycle);
     const parseMs = m.timings.ha6Ms + m.timings.composeMs + m.timings.palMs + m.timings.cgIndexMs;
@@ -529,7 +528,7 @@ async function openMoon(entry: Character, moon: MoonIndex, characterChange: bool
   const carry = characterChange ? null : { id: currentPattern()?.id ?? null, frame };
   const resume = !characterChange && clock.playing;
   pause();
-  sel = { kind: 'roster', key: entry.key, moon, manifest: variant.manifest };
+  sel = { key: entry.key, moon, manifest: variant.manifest };
   list.setQuery(queryAfter(characterChange ? 'character' : 'moon', list.query));
   picker.showCharacter(entry.key);
   if (characterChange) picker.setMoons(entry.variants.map((v) => v.index), moon);
@@ -591,46 +590,12 @@ async function openMoon(entry: Character, moon: MoonIndex, characterChange: bool
   sendOpen(token, layers, graphics, want, entry, { token, label, readMs, carry, resume });
 }
 
-/** D18: a `?char` base that isn't a listed character loads phase 1 style: one layer, no moons. */
-async function openFile(base: string): Promise<void> {
-  if (!source) return;
-  const src = source;
-  const token = ++openToken;
-  pause();
-  sel = { kind: 'file', key: base, moon: null, manifest: null };
-  list.setQuery(queryAfter('character', list.query));
-  picker.showCharacter(FILE_PREFIX + base);
-  picker.setMoons([], null);
-  manifestWarnings = [];
-  status.set(`${src.label} · loading ${base}…`);
-  const t0 = performance.now();
-  const files = [`${base}.HA6`, `${base}.cg`, `${base}.pal`];
-  const bufs = await readAll(src, files);
-  if (token !== openToken) return;
-  if (!bufs) {
-    clearView();
-    return;
-  }
-  const readMs = performance.now() - t0;
-  resetWorker();
-  character = null;
-  patterns = [];
-  patternIndex = -1;
-  sendOpen(token, [{ name: files[0], buffer: bufs[0] }], { cg: bufs[1], pal: bufs[2] }, { cg: files[1], pal: files[2] }, null, {
-    token,
-    label: `${base} (single file)`,
-    readMs,
-    carry: null,
-    resume: false,
-  });
-}
-
 function sendOpen(
   token: number,
   layers: { name: string; buffer: ArrayBuffer }[],
   graphics: OpenGraphics,
   loaded: { cg: string; pal: string } | 'none',
-  listed: Character | null,
+  listed: Character,
   ctx: NonNullable<typeof pending>,
 ): void {
   if (!worker) return;
@@ -643,13 +608,12 @@ function sendOpen(
 }
 
 async function selectCharacter(value: string): Promise<void> {
-  if (value.startsWith(FILE_PREFIX)) return openFile(value.slice(FILE_PREFIX.length));
   const entry = findEntry(roster, value);
   if (entry) return openMoon(entry, defaultMoon(entry), true);
 }
 
 async function switchMoon(index: number): Promise<void> {
-  if (sel?.kind !== 'roster' || sel.moon === index) return;
+  if (!sel || sel.moon === index) return;
   const entry = findEntry(roster, sel.key);
   const variant = entry?.variants.find((v) => v.index === index);
   if (entry && variant) await openMoon(entry, variant.index, false);
@@ -743,24 +707,18 @@ async function useSource(src: DataSource): Promise<void> {
   const offered = offeredCharacters(fileNames, CHARACTERS);
   for (const note of offered.notes) console.warn(note);
   roster = offered.characters;
-  const target = charParam ?? 'akiha';
-  const entry = findEntry(roster, target);
-  const first = roster[0];
-  // D18: an explicit ?char that isn't a listed character, or no listed character in the data at
-  // all, loads the phase 1 way (<char>.HA6/.cg/.pal).
-  const fileChar = !entry && (charParam !== null || !first) ? target : null;
-  picker.setRoster(roster, fileChar);
-  if (entry) await openMoon(entry, defaultMoon(entry), true);
-  else if (fileChar) await openFile(fileChar);
-  else await openMoon(first, defaultMoon(first), true);
+  picker.setRoster(roster);
+  const { entry, note } = firstCharacter(roster, charParam);
+  if (note) console.warn(note);
+  if (!entry) {
+    status.set(`${src.label} · none of the characters in site-shared/characters.ts is in the game data`, true);
+    return;
+  }
+  await openMoon(entry, defaultMoon(entry), true);
 }
 
 async function start(): Promise<void> {
   render();
-  if (!charValid) {
-    status.set(`Invalid ?char "${charParam}": must match ${NAME_RE}`, true);
-    return;
-  }
   if (import.meta.env.DEV) {
     const dev = httpSource('/__data');
     try {

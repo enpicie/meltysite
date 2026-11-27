@@ -10,7 +10,7 @@ import { buildRoster, listRoster, missingNote, MOON_INDICES, MOONS, offeredChara
 import { parseCg } from '../../src/formats/cg';
 import { patternsThatDraw } from '../../src/formats/compose';
 import type { Frame, Pattern } from '../../src/formats/ha6';
-import { characterGroups, FILE_PREFIX } from '../../src/view/picker';
+import { characterGroups } from '../../src/view/picker';
 import { NOTHING_HELD, openCharacter } from '../../src/worker/open';
 import { openRequest, type FromWorker, type OpenGraphics } from '../../src/worker/protocol';
 import { block, buildCg, buildHa6, buildPal } from '../helpers/builders';
@@ -26,7 +26,7 @@ describe('the Character field follows the list', () => {
       { base: 'alpha', name: 'Alpha One' },
       { base: 'ghost', name: 'Not In The Data' },
     ]);
-    const groups = characterGroups(characters, null);
+    const groups = characterGroups(characters);
     expect(groups).toHaveLength(1);
     expect(groups[0].options).toEqual([
       { value: 'beta', label: 'Beta Prime' },
@@ -36,14 +36,8 @@ describe('the Character field follows the list', () => {
 
   it('a base in the data but not in the list is in no group', () => {
     const { characters } = listRoster(data, [{ base: 'alpha', name: 'Alpha' }]);
-    const values = characterGroups(characters, null).flatMap((g) => g.options.map((o) => o.value));
+    const values = characterGroups(characters).flatMap((g) => g.options.map((o) => o.value));
     expect(values).toEqual(['alpha']);
-  });
-
-  it('a ?char that is not listed gets only its own single-file entry, ahead of the list', () => {
-    const { characters } = listRoster(data, [{ base: 'alpha', name: 'Alpha' }]);
-    const groups = characterGroups(characters, 'boss');
-    expect(groups.map((g) => g.options.map((o) => o.value))).toEqual([[`${FILE_PREFIX}boss`], ['alpha']]);
   });
 });
 
@@ -141,10 +135,9 @@ describe('missingNote: true for a base that has other variants', () => {
 describe("openRequest: the open the page sends carries the character's drawnOnly", () => {
   const listed = (drawnOnly: boolean): Character => ({ key: 'x', base: 'x', variants: [{ index: 0, manifest: 'x_0.txt' }], name: 'X', drawnOnly });
 
-  it('on for a character whose line sets it, off for one that does not, off for a single file', () => {
+  it('on for a character whose line sets it, off for one that does not', () => {
     expect(openRequest(1, [], 'none', listed(true)).drawnOnly).toBe(true);
     expect(openRequest(1, [], 'none', listed(false)).drawnOnly).toBe(false);
-    expect(openRequest(1, [], 'none', null).drawnOnly).toBe(false);
   });
 });
 

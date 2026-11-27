@@ -13,9 +13,11 @@ history (`git subtree add`, no squash): `git log -- sprite-viewer` shows it. The
 
 **The character list is [`site-shared/characters.ts`](../site-shared/characters.ts)**: one line per
 character, the game's file base and the name the viewer shows for it. It is the roster: the
-Character field offers exactly the listed characters the data has, and nothing else. The frame
-data page reads the same list for its names (2026-11-26). Edit it by hand to rename,
-add or remove a character (see [The character list](#the-character-list)).
+Character field offers exactly the listed characters the data has, and nothing else. It also
+decides which game files are served at all (2026-11-27): the dev server and the site's copy hold
+only the files the listed characters read. The frame data page reads the same list for its
+names (2026-11-26). Edit it by hand to rename, add or remove a character (see
+[The character list](#the-character-list)).
 
 Move names (for readability) are edited with a small local editor and kept in git as
 `names/*.json`; the viewer shows them in place of the game's own names (see
@@ -118,10 +120,12 @@ If `MBAACC_DATA` isn't set, the page says "No game data loaded" and tells you to
   It is plain text with no panel behind it, and clicks, drags and the wheel go through it to
   the stage. Showing or hiding it doesn't move or redraw the stage. A readout taller or wider
   than the stage is cut off at the stage's edge.
-- `?char=<base>` in the URL opens that character directly, by its file base, for example
-  <http://localhost:5173/?char=arc>. A base that isn't in the list opens the developer's
-  single-file way, `<base>.HA6`, `.cg` and `.pal` with no moons, as "<base> (single file)", when
-  those three files exist; otherwise the footer names the missing files.
+- `?char=<base>` in the URL opens that character directly, by its file base (any case), for
+  example <http://localhost:5173/?char=arc>. A `?char` that names no character the viewer offers
+  (a base not in the list, an unknown one, or a listed one the data doesn't have) opens the
+  default character as if there were no `?char`, with a note in the browser console naming it.
+  (Until 2026-11-27 a base not in the list opened the developer's single-file way,
+  `<base>.HA6`, `.cg` and `.pal`; those files are no longer served, so that route is gone.)
 
 ### Keyboard shortcuts
 
@@ -153,12 +157,35 @@ and the next leaves it). After you pick a character the field lets go of the key
 `base`, the game's file base (`akiha` for `akiha_0.txt`, matched without regard to case), and
 `name`, the name shown in the field and the status line. Delete a line to remove a character,
 add one (with a base the data has) to add it, change `name` to rename it; nothing else needs to
-change, and the dev server reloads the page. A listed base the data doesn't have (no Crescent,
-Full or Half manifest) is skipped with a note in the browser console. `frameData` on a line
+change. A listed base the data doesn't have (no Crescent, Full or Half manifest) is skipped with
+a note in the browser console. `frameData` on a line
 names the frame data character it is, so the frame data page shows that character under the
 same `name`; the viewer ignores it. `drawnOnly: true` on a line lists only the patterns in which a
 frame draws a sprite from the `.cg` (on for Hermes, whose other patterns take their sprites from
 its `.pat`, which the viewer doesn't draw).
+
+**The list decides what is served** (2026-11-27). The data server (`npm run dev`, `npm run
+editor`, and the repo root's `npm run dev` and `npm run preview`) and the site's copy
+(`npm run data:copy`) hold only the **served set**: for each listed character the data has, at
+each of its Crescent, Full and Half, the moon's manifest (`<base>_<N>.txt`), the `.HA6` files it
+names, its `.cg` and the `.pal` the viewer picks (`<base>.pal`, else the one named after the
+`.cg`). A file several characters read is in it once. Every other file in the data folder
+(bosses, the commented-out partner lines, moons the viewer doesn't offer such as `_9`, `.txt`
+files other than the moon manifests) is answered as missing, the same 404 as a file that isn't
+there, and is not in `index.json`. The set is worked out from the list when the server starts
+(`servedSet` in `vite.config.ts`, from `servedNames` in `src/data/roster.ts`):
+- `npm run dev` and `npm run editor` restart themselves when `site-shared/characters.ts`
+  changes (Vite restarts a dev server when a file its config imports changes), so an edited
+  list is served at once.
+- The repo root's `npm run dev` and `npm run preview` don't: restart them after editing the
+  list. Until then a newly listed character is reported missing in the browser console, and a
+  removed one is still served.
+- Restart any of them after changing the data folder itself.
+- After editing the list, run `npm run data:copy` again into an empty folder for the site.
+
+One listed character reads a file outside its own base: `neco_p` (Neco (Necomech)) uses
+`neco.cg`, the same sheet as `neco`; its moon manifests name it, so it is served once, for both.
+The data's own `neco_p.cg` is named by no manifest and is not served.
 
 ## Move names (the editor)
 
@@ -205,7 +232,7 @@ play in order) and `.p` archives.
 | `npm run build` | type-check and production build into `dist/`, for `/sprite-viewer/` on the site (the dev data server isn't included; `names/` is bundled) |
 | `npm run editor` | the move-name editor on <http://127.0.0.1:5180/> (`npm run editor -- --port <n>` for another port) |
 | `npm run names:check` | checks every `names/*.json` is valid and in the canonical format |
-| `npm run data:copy -- <folder>` | the one-time copy of the game data for the site (see [The game data on the site](#the-game-data-on-the-site-once)) |
+| `npm run data:copy -- <folder>` | the one-time copy of the game data for the site, the served set only (see [The game data on the site](#the-game-data-on-the-site-once)) |
 | `npx vitest run test/diagnostics/phase2-measure.test.ts` | re-runs the phase 2 measurements behind the design doc (needs `MBAACC_DATA`) |
 | `npx vitest run test/diagnostics/moon-names.test.ts` | re-runs the per-moon name measurement behind the `moons` override (needs `MBAACC_DATA`) |
 | `npx vitest run test/diagnostics/drawn-patterns.test.ts` | counts, per listed character and moon, the patterns that draw a sprite (the `drawnOnly` rule) (needs `MBAACC_DATA`) |
@@ -250,7 +277,8 @@ repo root). This page is the `sprite-viewer/` folder in it, next to `frame-data/
   `src/page.ts` is the page's entry and loads the viewer (`src/main.ts`) when the screen is wide.
 - `npm run build` at the repo root puts this page at `dist/sprite-viewer/`, and
   `npm run preview` there serves it with `/sprite-viewer/data/` read from `MBAACC_DATA` in place
-  (never copied), so the built page runs locally against the real data.
+  (never copied), so the built page runs locally against the real data. It serves the served
+  set only, as the dev server does (see [The character list](#the-character-list)).
 
 **Releases.** Push a tag starting with `v` (or run **Release Pipeline** from the Actions tab).
 CI tests this folder (`npm test`, `npm run build`); the release then builds the whole site at
@@ -279,11 +307,14 @@ yet), with long-lived cache headers and `index.json` sent as `application/json` 
 checks it is JSON). If the data ends up anywhere other than `/sprite-viewer/data` on the site,
 build with `VITE_DATA_URL` set to where it is.
 
-1. Copy what the viewer reads (the top-level moon manifests `<base>_<N>.txt`, and the `.HA6`,
-   `.cg` and `.pal` files of `MBAACC_DATA`, as set in `.env.local`; other `.txt` files stay out)
-   to a new folder **outside the repo** and outside the game install, with its `index.json`.
-   Nothing is compressed. On 2026-11-24 this was 469 files plus `index.json`, 859,495,484 bytes
-   (820 MiB).
+1. Copy what the listed characters read (the served set, see
+   [The character list](#the-character-list), from `MBAACC_DATA` as set in `.env.local`) to a
+   new folder **outside the repo** and outside the game install, with its `index.json`. Nothing
+   is compressed. On 2026-11-27, with the list as it was then, this was 372 files plus
+   `index.json`, 708,592,326 bytes (676 MiB). Before that date the copy took every top-level
+   moon manifest and every `.HA6`, `.cg` and `.pal`, listed or not: 469 files plus `index.json`,
+   859,495,484 bytes (820 MiB) on 2026-11-24. A copy made then holds 97 files the page no longer
+   reads; make a fresh one into an empty folder.
 
    ```
    npm run data:copy -- C:\Users\iknow\Documents\meltysite-sprite-data

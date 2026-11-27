@@ -7,9 +7,6 @@ import { Combobox } from 'meltysite-site-shared/combobox';
 import type { ComboGroup } from 'meltysite-site-shared/combobox/filter';
 import { el, keepFocus } from './dom';
 
-/** Value of the extra option for a `?char` base that isn't in the roster (D18). */
-export const FILE_PREFIX = 'file:';
-
 /**
  * What a moon button shows, from MOONS (src/data/roster.ts): an icon URL, its visible text (the
  * letter), and its accessible name and tooltip (the full moon name; the tooltip also names the
@@ -21,16 +18,14 @@ export function moonButton(index: MoonIndex, base = import.meta.env.BASE_URL): {
 }
 
 /**
- * The field's groups: an optional single-file entry for a `?char` that isn't a listed character
- * (D18), then one group, "Characters": the listed characters (site-shared/characters.ts), valued by key and
- * shown under their display names; the field lists it alphabetical by that name (2026-11-26; it
- * was "Characters" and "Specials & bosses", D20).
+ * The field's groups: one group, "Characters": the listed characters (site-shared/characters.ts),
+ * valued by key and shown under their display names; the field lists it alphabetical by that
+ * name (2026-11-26; it was "Characters" and "Specials & bosses", D20). None when there are no
+ * characters. (Until 2026-11-27 a "From ?char" single-file entry could come first, D18.)
  */
-export function characterGroups(characters: Character[], fileChar: string | null): ComboGroup[] {
-  const groups: ComboGroup[] = [];
-  if (fileChar) groups.push({ label: 'From ?char', options: [{ value: FILE_PREFIX + fileChar, label: `${fileChar} (single file)` }] });
-  if (characters.length) groups.push({ label: 'Characters', options: characters.map((e) => ({ value: e.key, label: e.name })) });
-  return groups;
+export function characterGroups(characters: Character[]): ComboGroup[] {
+  if (!characters.length) return [];
+  return [{ label: 'Characters', options: characters.map((e) => ({ value: e.key, label: e.name })) }];
 }
 
 export class Picker {
@@ -48,8 +43,8 @@ export class Picker {
   }
 
   /** Fills the field (characterGroups). */
-  setRoster(characters: Character[], fileChar: string | null): void {
-    const groups = characterGroups(characters, fileChar);
+  setRoster(characters: Character[]): void {
+    const groups = characterGroups(characters);
     this.character.setGroups(groups);
     this.character.setDisabled(groups.length === 0);
   }

@@ -2,9 +2,13 @@
 // manifest; R4, D3, D4, D6–D8). What the data has comes from its top-level file names; which of
 // those the viewer shows, and under what name, comes from the hand-edited list, site-shared/characters.ts
 // (2026-11-26). Pure: no DOM, no I/O. Manifests are read only when a character or moon is selected.
+// The same list decides which game files are served at all (servedNames, 2026-11-27).
+// The two local imports name their `.ts` files: vite.config.ts loads this module for the data
+// server, and scripts/copy-data.ts and the root dev and preview scripts load that config under
+// plain `node`, which needs explicit file extensions.
 import type { ListedCharacter } from 'meltysite-site-shared/characters';
-import { isBasename, type Manifest } from '../formats/manifest';
-import { MANIFEST_RE } from './manifestName';
+import { isBasename, type Manifest } from '../formats/manifest.ts';
+import { MANIFEST_RE } from './manifestName.ts';
 
 /** A base the data has moon manifests for. */
 export interface RosterEntry {
@@ -142,6 +146,21 @@ export function findEntry<E extends RosterEntry>(entries: E[], base: string): E 
   return entries.find((e) => e.key === key);
 }
 
+/**
+ * The character the viewer opens first: the one `?char=<base>` names (any case), else akiha,
+ * else the first offered (list order). A `?char` that names no offered character (not listed,
+ * unknown, or listed but not in the data) is treated as absent, and `note` says so for the
+ * console (2026-11-27; the single-file route that opened such a base, D18, is gone).
+ * `entry` is undefined only when nothing is offered.
+ */
+export function firstCharacter(offered: Character[], charParam: string | null): { entry: Character | undefined; note: string | null } {
+  const asked = charParam === null ? undefined : findEntry(offered, charParam);
+  const entry = asked ?? findEntry(offered, 'akiha') ?? offered[0];
+  if (charParam === null || asked) return { entry, note: null };
+  const opening = entry ? `opening ${entry.name}` : 'nothing to open';
+  return { entry, note: `?char=${charParam}: the viewer offers no character with that base (site-shared/characters.ts); ${opening}` };
+}
+
 // ---------------------------------------------------------------------------
 // Moons (R4; §Evidence d: _type.txt names Type_0/1/2 Crescent/Full/Half; D7)
 // ---------------------------------------------------------------------------
@@ -197,4 +216,32 @@ export function resolveFiles(manifest: Manifest, base: string, topLevelNames: st
     if (!pal) missing.push(`${base}.pal`);
   }
   return { layers, cg, pal, missing };
+}
+
+// ---------------------------------------------------------------------------
+// What is served (2026-11-27: unlisted game files are not served)
+// ---------------------------------------------------------------------------
+
+/**
+ * Every game file a listed character reads, from the data's top-level file names and the list:
+ * for each character the page offers (offeredCharacters) and each of its offered moons, the
+ * moon's manifest, the .HA6 layers it names, its .cg and the .pal resolveFiles picks. This is
+ * exactly what the page and the editor read (openMoon in src/main.ts, patternsOf in
+ * editor/main.ts), so it is all the data server lists and serves and all the data copy uploads.
+ * A file several characters read is in it once. `readManifest` returns a manifest parsed, or
+ * null when it can't be read or parsed; that manifest is still in the set, so the page can say
+ * what is wrong with it. Names as listed, sorted.
+ */
+export function servedNames(topLevelNames: string[], list: readonly ListedCharacter[], readManifest: (name: string) => Manifest | null): string[] {
+  const served = new Set<string>();
+  for (const c of offeredCharacters(topLevelNames, list).characters) {
+    for (const v of c.variants) {
+      served.add(v.manifest);
+      const manifest = readManifest(v.manifest);
+      if (!manifest) continue;
+      const files = resolveFiles(manifest, c.base, topLevelNames);
+      for (const name of [...files.layers, files.cg, files.pal]) if (name) served.add(name);
+    }
+  }
+  return [...served].sort();
 }

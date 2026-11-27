@@ -5,9 +5,14 @@ import * as path from 'node:path';
 import { defineConfig, loadEnv, type Plugin } from 'vite';
 // Relative, not by package name, like the site's configs (see that file).
 import { siteHtml } from '../site-shared/vite-plugin.ts';
+import { CHARACTERS, type ListedCharacter } from '../site-shared/characters.ts';
+import { servedNames } from './src/data/roster.ts';
+import { parseManifest } from './src/formats/manifest.ts';
 
 // Dev-only data middleware (doc §Data source; S1 rulings 5, 14–17). It only ever reads the
-// MBAACC_DATA folder: no write, rename or delete call appears below.
+// MBAACC_DATA folder: no write, rename or delete call appears below. Since 2026-11-27 it serves
+// only the served set (servedSet below): the files the listed characters read. Any other game
+// file gets the same 404 as a missing one.
 
 export type DataMiddleware = (
   req: IncomingMessage,
@@ -35,26 +40,52 @@ function inside(root: string, target: string): boolean {
   return rel !== '' && !rel.startsWith('..') && !path.isAbsolute(rel);
 }
 
-/**
- * Top-level regular files whose names pass the name rule (ruling 14): the dev index.json. The
- * site's index.json is this list narrowed to the files the viewer reads (scripts/copy-data.ts).
- */
-export async function listing(root: string): Promise<string[]> {
+/** A top-level regular file whose name passes the name rule (ruling 14); never index.json. */
+function isDataFile(e: fs.Dirent): boolean {
+  return e.isFile() && validName(e.name) && e.name !== 'index.json';
+}
+
+/** The folder's data files (isDataFile), sorted. */
+async function listing(root: string): Promise<string[]> {
   const entries = await fs.promises.readdir(root, { withFileTypes: true });
-  return entries
-    .filter((e) => e.isFile() && validName(e.name) && e.name !== 'index.json')
-    .map((e) => e.name)
-    .sort();
+  return entries.filter(isDataFile).map((e) => e.name).sort();
 }
 
 /**
- * Serves top-level files of `root` at /__data/<name> and a generated /__data/index.json.
- * Order of checks (ruling 15): non-GET → 405 (Allow: GET; HEAD included); decode once
- * (failure → 400); name rule and no `..` (→ 400); realpath containment and isFile (→ 404, ruling 16).
- * Requests outside /__data/ go to `next()`.
+ * The served set (2026-11-27): the files in `root` that a character in `list` reads, worked out
+ * by servedNames (src/data/roster.ts) from the folder's data files and the listed characters'
+ * manifests. Read once, when the server starts or the copy runs, so the list in
+ * site-shared/characters.ts stays the only thing to edit. Names as in the folder, sorted.
  */
-export function dataMiddleware(root: string): DataMiddleware {
+export function servedSet(root: string, list: readonly ListedCharacter[] = CHARACTERS): string[] {
+  const names = fs
+    .readdirSync(root, { withFileTypes: true })
+    .filter(isDataFile)
+    .map((e) => e.name)
+    .sort();
+  return servedNames(names, list, (name) => {
+    try {
+      const b = fs.readFileSync(path.join(root, name));
+      return parseManifest(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer);
+    } catch {
+      return null;
+    }
+  });
+}
+
+/**
+ * Serves the served set of `root` (servedSet, for the characters in `list`) at /__data/<name>,
+ * and a generated /__data/index.json listing it. A name matches a served file without regard
+ * to case, as the page's lookup does. Order of checks (ruling 15): non-GET → 405 (Allow: GET;
+ * HEAD included); decode once (failure → 400); name rule and no `..` (→ 400); not in the
+ * served set (→ 404, the same reply as a missing file); realpath containment and isFile (→ 404,
+ * ruling 16). Requests outside /__data/ go to `next()`. The set is worked out here, once: after
+ * editing the list or the data folder, restart the server (Vite restarts its own dev server
+ * when the list changes, since this config imports it).
+ */
+export function dataMiddleware(root: string, list: readonly ListedCharacter[] = CHARACTERS): DataMiddleware {
   const rootReal = fs.realpathSync(root);
+  const served = new Map(servedSet(rootReal, list).map((n) => [n.toLowerCase(), n]));
   return (req, res, next) => {
     const url = req.url ?? '';
     if (!url.startsWith(PREFIX)) {
@@ -77,15 +108,23 @@ export function dataMiddleware(root: string): DataMiddleware {
       reply(res, 400, 'Bad Request');
       return;
     }
-    if (name === 'index.json') void serveIndex(rootReal, res);
-    else void serveFile(rootReal, name, res);
+    if (name === 'index.json') {
+      void serveIndex(rootReal, served, res);
+      return;
+    }
+    const exact = served.get(name.toLowerCase());
+    if (exact === undefined) reply(res, 404, 'Not Found');
+    else void serveFile(rootReal, exact, res);
   };
 }
 
-/** Generated per request; a real index.json in the folder is never served in its place. */
-async function serveIndex(rootReal: string, res: ServerResponse): Promise<void> {
+/**
+ * Generated per request: the served set, less any of its files no longer in the folder. A real
+ * index.json in the folder is never served in its place.
+ */
+async function serveIndex(rootReal: string, served: Map<string, string>, res: ServerResponse): Promise<void> {
   try {
-    const body = JSON.stringify(await listing(rootReal));
+    const body = JSON.stringify((await listing(rootReal)).filter((n) => served.get(n.toLowerCase()) === n));
     res.statusCode = 200;
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
     res.setHeader('Cache-Control', 'no-store');
