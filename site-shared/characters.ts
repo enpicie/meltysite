@@ -12,7 +12,7 @@
  *   frame data table stores it (`Akiha_Vermilion`, `Archetype:_Earth`, `Koha_%26_Mech`). Frame
  *   data then shows that character under this line's `name`. A frame data character no line
  *   names keeps the wiki's name. A rename leaves frame data's addresses alone: `?char=` takes
- *   the short names in frame-data/web/src/characters.ts (`?char=vaki`), and the field still
+ *   the short names in frame-data/web/src/characters.ts (`?char=vaki`), and the field
  *   finds a renamed character by those and by the wiki's name. The sprite viewer ignores this
  *   field.
  * - The sprite viewer offers a character's Crescent, Full and Half (variants 0, 1 and 2) that

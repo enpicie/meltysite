@@ -103,10 +103,23 @@ describe("moves", () => {
     expect(moveLabels([{}])).toEqual(["(no input)"]);
   });
 
-  it("lists canonical fields always (minus input and image), then extras sorted", () => {
+  it("lists canonical fields always (minus input, image and alts), then extras sorted", () => {
     expect(cardFields({ input: "5A", zeta: "1", alts: [], hit_stop: "2", recovery: "8" })).toEqual([
-      "first_active", "active", "recovery", "frame_adv", "proration", "guard", "invuln", "alts", "hit_stop", "zeta",
+      "first_active", "active", "recovery", "frame_adv", "proration", "guard", "invuln", "hit_stop", "zeta",
     ]);
+  });
+
+  it("gives a move with alts the same rows as the move without them", () => {
+    const move = { input: "Made-up", recovery: "8", extra_field: "x" };
+    expect(cardFields({ ...move, alts: ["Alt one", "Alt two"] })).toEqual(cardFields(move));
+    expect(cardFields({ ...move, alts: [] })).toEqual(cardFields(move));
+    expect(cardFields({ ...move, alts: ["Alt one"] })).not.toContain("alts");
+  });
+
+  it("finds a move by a text only one of its alts contains", () => {
+    const move = { input: "Made-up~X", alts: ["Spare spelling"] };
+    expect(moveMatches(move, "spare SPELLING")).toBe(true);
+    expect(moveMatches({ input: move.input }, "spare SPELLING")).toBe(false);
   });
 
   it("treats absent, null, empty string and empty list as empty", () => {

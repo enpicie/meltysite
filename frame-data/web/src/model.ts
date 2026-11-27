@@ -14,6 +14,12 @@ export const MOVE_ORDER = [
   "proration", "guard", "invuln", "alts",
 ] as const;
 
+/**
+ * Known fields a card draws no row for: `input` is its title, `image` its picture, and `alts`
+ * (other ways of writing the input) are for searching only: moveMatches finds a move by them.
+ */
+const NOT_CARD_ROWS: ReadonlySet<string> = new Set(["input", "image", "alts"]);
+
 const FIELD_LABELS: Record<string, string> = {
   first_active: "First active",
   active: "Active",
@@ -22,7 +28,6 @@ const FIELD_LABELS: Record<string, string> = {
   proration: "Proration",
   guard: "Guard",
   invuln: "Invuln",
-  alts: "Alt inputs",
 };
 
 /** A field's heading: a friendly label for known fields, else the key with spaces. */
@@ -51,7 +56,6 @@ export function moonSlug(moon: string): string {
 export interface Character {
   /** character_name as in the table. */
   name: string;
-  short: string | null;
   /** What ?char= holds: the short name, or the full name when there is none. */
   slug: string;
   /** Every CHAR_MAPPINGS alias for this character, first (the short name) first. */
@@ -85,7 +89,7 @@ export function groupCharacters(items: readonly FrameDataItem[], list: readonly 
     if (!group) {
       const short = shortName(name);
       const wikiName = displayName(name);
-      group = { name, short, slug: short ?? name, aliases: aliasesFor(name), wikiName, label: listed.get(name) ?? wikiName, items: [] };
+      group = { name, slug: short ?? name, aliases: aliasesFor(name), wikiName, label: listed.get(name) ?? wikiName, items: [] };
       groups.set(name, group);
     }
     group.items.push(item);
@@ -132,12 +136,12 @@ export function moveLabels(moves: readonly Move[]): string[] {
 }
 
 /**
- * The rows a move card shows, in order: the canonical fields (minus input, the
- * title, and image, shown as the picture) always, so every card lines up even
+ * The rows a move card shows, in order: the canonical fields (minus NOT_CARD_ROWS: input, the
+ * title; image, shown as the picture; alts, search only) always, so every card lines up even
  * when one is missing; then any other fields the move has, sorted.
  */
 export function cardFields(move: Move): string[] {
-  const known = MOVE_ORDER.filter((field) => field !== "input" && field !== "image") as string[];
+  const known = MOVE_ORDER.filter((field) => !NOT_CARD_ROWS.has(field)) as string[];
   const extra = Object.keys(move)
     .filter((field) => !(MOVE_ORDER as readonly string[]).includes(field))
     .sort();
@@ -249,7 +253,10 @@ function normalize(text: string): string {
   return text.toLowerCase().replace(/\s+/g, "");
 }
 
-/** Does the move's input or one of its alts contain the query? Case and spaces ignored. */
+/**
+ * Does the move's input or one of its alts contain the query? Case and spaces ignored. The
+ * search is the only place alts are used: cards don't show them (NOT_CARD_ROWS).
+ */
 export function moveMatches(move: Move, query: string): boolean {
   const q = normalize(query);
   if (!q) return true;
