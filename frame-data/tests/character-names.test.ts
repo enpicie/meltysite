@@ -1,8 +1,9 @@
 /**
  * 2026-11-26 (dispatch, character names match): frame data shows each character under the name
  * the site's one character list (site-shared/characters.ts) gives it, and a rename there loses
- * nothing that worked before: the field still finds a character by its wiki name and its short
- * names, and every address opens what it opened. Made-up list lines only: nothing here depends
+ * nothing that worked before: the field still finds a character by its wiki name, and every
+ * address opens what it opened. The field also finds a character by its short names: new with
+ * that change, kept by Noah's ruling of 2026-11-26. Made-up list lines only: nothing here depends
  * on what the real list holds, except the last block, which checks its shape.
  */
 import { CHARACTERS, type ListedCharacter } from "meltysite-site-shared/characters";
@@ -39,11 +40,12 @@ describe("names from the list", () => {
       { base: "a", name: "Someone Else", frameData: "Other_Person" },
       { base: "b", name: "No Pairing" },
     ];
-    const before = groupCharacters([item("Hisui_%26_Kohaku"), item("Other_Person")], []);
-    const after = groupCharacters([item("Hisui_%26_Kohaku"), item("Other_Person")], list);
-    const team = byName(after).get("Hisui_%26_Kohaku")!;
-    expect(team.label).toBe(displayName("Hisui_%26_Kohaku"));
-    expect(team).toEqual(byName(before).get("Hisui_%26_Kohaku"));
+    const unnamed = "Made_%26_Up";
+    const before = groupCharacters([item(unnamed), item("Other_Person")], []);
+    const after = groupCharacters([item(unnamed), item("Other_Person")], list);
+    const team = byName(after).get(unnamed)!;
+    expect(team.label).toBe(displayName(unnamed));
+    expect(team).toEqual(byName(before).get(unnamed));
   });
 
   it("the first line that names a character decides its name", () => {
@@ -55,7 +57,7 @@ describe("names from the list", () => {
   });
 });
 
-describe("the field finds a renamed character by every name that found it, and the new one", () => {
+describe("the field finds a renamed character by the list's name, the wiki's name and its short names", () => {
   const characters = groupCharacters(ITEMS, RENAMED);
   const options = characterOptions(characters);
   const finds = (typed: string) => filterOptions(options, typed).map((o) => o.value);

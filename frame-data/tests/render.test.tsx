@@ -6,7 +6,7 @@
  */
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import type { FrameDataItem } from "../shared/types.ts";
+import type { FrameDataItem, Move } from "../shared/types.ts";
 import { MoveCard } from "../web/src/components/MoveCard.tsx";
 import { ToolBar } from "../web/src/components/ToolBar.tsx";
 import { groupCharacters, imageUrl } from "../web/src/model.ts";
@@ -105,7 +105,23 @@ describe("MoveCard", () => {
   it("renders fields, empty ones as a muted dash with a spoken 'none'", () => {
     const html = card(undefined);
     expect(html).toContain("<dt>First active</dt><dd>5</dd>");
-    expect(html).toContain('<li class="chip">5AA</li>');
     expect(html).toMatch(/<dt>Recovery<\/dt><dd class="empty"><span aria-hidden="true">—<\/span><span class="sr-only">none<\/span><\/dd>/);
+  });
+
+  it("draws a field the page doesn't know that holds a list of strings as chips", () => {
+    const html = renderToStaticMarkup(<MoveCard id="m" label="5A" move={{ input: "5A", made_up_list: ["One", "Two"] }} />);
+    expect(html).toContain('<li class="chip">One</li><li class="chip">Two</li>');
+  });
+
+  it("shows no alts and no row for them: a move with alts renders as the same move without", () => {
+    const base = { input: "Made-up", first_active: "5", image: "https://example.com/m.png" };
+    const render = (move: Move) => renderToStaticMarkup(<MoveCard id="m" label="Made-up" move={move} />);
+    const without = render(base);
+    for (const alts of [["Alt-one-xyz", "Alt-two-xyz"], []]) {
+      const html = render({ ...base, alts });
+      expect(html).toBe(without);
+      expect(html).not.toContain("xyz");
+      expect(html).not.toMatch(/<dt>Alt/);
+    }
   });
 });

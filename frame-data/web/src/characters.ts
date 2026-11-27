@@ -1,9 +1,11 @@
 /**
  * Short character names, copied from CHAR_MAPPINGS in
  * mizuumi-frame-data-scraper/src/data/mizuumi.py (order kept: the first alias
- * for a wiki name is its short name). Used for the list's secondary label and
- * for URLs (?char=akiha). When that file changes, copy the pairs again in the
- * same order. A character missing here still shows; its URL uses the full name.
+ * for a wiki name is its short name). Used for URLs (?char=akiha, and any alias
+ * here opens its character) and by the character field, which also finds a
+ * character by any of these names. When that file changes, copy the pairs again
+ * in the same order. A character missing here still shows; its URL uses the full
+ * name.
  */
 export const CHAR_MAPPINGS: ReadonlyArray<readonly [alias: string, wikiName: string]> = [
   ["akiha", "Akiha_Tohno"],

@@ -2,7 +2,7 @@ import { memo, useEffect, useReducer } from "react";
 import type { Move } from "../../../shared/types.ts";
 import { HITBOX_START, type HitboxEvent, type HitboxState, cardFields, displayValue, fieldLabel, hitboxStep, hitboxWait, imageUrl, isEmptyValue } from "../model.ts";
 
-/** One move: its hitbox image and every field, known fields in canonical order. */
+/** One move: its hitbox image and its rows (cardFields: no alts), known fields in canonical order. */
 export const MoveCard = memo(function MoveCard({ move, label, id }: { move: Move; label: string; id: string }) {
   const src = imageUrl(move);
   return (
@@ -35,7 +35,7 @@ export const MoveCard = memo(function MoveCard({ move, label, id }: { move: Move
               ) : Array.isArray(value) && value.every((v) => typeof v === "string") ? (
                 <dd>
                   <ul className="chips">
-                    {value.map((alt, i) => <li key={i} className="chip">{alt}</li>)}
+                    {value.map((entry, i) => <li key={i} className="chip">{entry}</li>)}
                   </ul>
                 </dd>
               ) : (
