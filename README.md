@@ -6,8 +6,10 @@ publishes it to S3 + CloudFront (see [Deploy](#deploy)); nothing is deployed yet
 ```
 site-shared/   what every page shares: the sidebar (SiteNav.tsx), the tokens and sidebar/shell
                CSS (site.css), the character field (combobox/: a framework-free typeable
-               dropdown, used by both tools), the site config (config.ts: site name, sidebar list, every
-               outside URL, the installer link, the home logo and art), and the Vite plugin that fills
+               dropdown, used by both tools), the character list (characters.ts: every character
+               both tools show and the name each is shown under), the site config (config.ts: site
+               name, sidebar list, every outside URL, the installer link, the home logo and art),
+               and the Vite plugin that fills
                in the site name and font links in each page's <head>. Source only, no build.
 site/          the site shell: Home (/, with the Download and Discord modals), Learn Melty (/learn/),
                Events (/events/). Vite + React + TypeScript; each view is its own index.html.
