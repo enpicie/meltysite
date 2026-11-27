@@ -2,8 +2,9 @@
 
 The site's read-only **Frame data** tool. It shows every move for every MBAACC
 character and moon: hitbox image, first active, active, recovery, frame advantage,
-proration, guard, invuln, alt inputs, and any other field the data has. It reads
-whatever is in the `MBAACC-Frame-Data` DynamoDB table and never writes anything.
+proration, guard, invuln, and any other field the data has except alt inputs (`alts`, other
+ways of writing a move's input), which only the move search uses. It reads whatever is in
+the `MBAACC-Frame-Data` DynamoDB table and never writes anything.
 
 Editing stays in the scraper repo's local viewer (`mizuumi-frame-data-scraper/viewer`)
 and its *Push to DynamoDB* workflow. This page only displays what that pushed.
@@ -71,7 +72,8 @@ real reason in the API's terminal.
   Up and Down move, Enter picks, Escape closes and puts the current name back. It is the
   shared combobox in `site-shared/combobox/`. **Moon**: a moon icon plus its letter, C
   (Crescent), F (Full), H (Half); the full name is each button's accessible name and tooltip. **Search**: filters
-  this moon's moves by input or alt input, ignoring case and spaces (`5[b]`, `j.236c`).
+  this moon's moves by input or alt input (the cards don't show alt inputs), ignoring case
+  and spaces (`5[b]`, `j.236c`).
   Escape clears it.
 - The URL holds the view, so links can be shared: `?char=akiha&moon=crescent&q=236`.
   `char` accepts, in any case: any alias from `web/src/characters.ts` (`arc`, `arcueid`,
