@@ -177,9 +177,29 @@ describe('dev data middleware: S2 strengthening (rulings 15, 16; S2-6 to S2-9)',
     expect(r.headers['allow']).toBe('GET');
   });
 
+  // 2026-11-28 (F1 of the 2026-11-27 audit): a directory is never in the served set, so `nested`
+  // gets its 404 from the served-set check before isFile is reached. The second half reaches
+  // isFile: a name the list serves, a file when the middleware was built, is a directory now.
   it('answers a directory name with 404 (ruling 16, isFile; S2-8)', async () => {
     const r = await send('GET', '/__data/nested');
     expect(r.status).toBe(404);
+
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'framedisplay-mw-dir-'));
+    fs.writeFileSync(path.join(dir, 't_0.txt'), manifest(['was-a-file.bin']));
+    fs.writeFileSync(path.join(dir, 'was-a-file.bin'), 'f');
+    const { port: p, server: s } = await startMiddleware(dir);
+    try {
+      const listed = JSON.parse((await send('GET', '/__data/index.json', p)).body.toString('utf8')) as unknown;
+      expect(listed).toEqual(['t_0.txt', 'was-a-file.bin']); // in the served set while it was a file
+      fs.rmSync(path.join(dir, 'was-a-file.bin'));
+      fs.mkdirSync(path.join(dir, 'was-a-file.bin'));
+      const d = await send('GET', '/__data/was-a-file.bin', p);
+      expect(d.status).toBe(404);
+      expect(d.body.toString('utf8')).toBe((await send('GET', '/__data/missing.bin', p)).body.toString('utf8'));
+    } finally {
+      await new Promise<void>((done) => s.close(() => done()));
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it('passes a non-/__data URL to next() and writes no response itself (registered without a prefix; S2-9)', async () => {
