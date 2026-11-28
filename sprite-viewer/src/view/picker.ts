@@ -54,8 +54,8 @@ export class Picker {
     this.character.setValue(value);
   }
 
-  /** One segment per index (C / F / H with icons); empty hides the control. */
-  setMoons(indices: MoonIndex[], selected: MoonIndex | null): void {
+  /** One segment per index (C / F / H with icons), `selected` checked. */
+  setMoons(indices: MoonIndex[], selected: MoonIndex): void {
     this.moons.replaceChildren(
       ...indices.map((i) => {
         const b = document.createElement('button');
@@ -77,7 +77,7 @@ export class Picker {
     this.showMoon(selected);
   }
 
-  showMoon(selected: MoonIndex | null): void {
+  showMoon(selected: MoonIndex): void {
     for (const b of this.moons.querySelectorAll('button')) {
       b.setAttribute('aria-checked', String(Number(b.dataset.index) === selected));
     }
