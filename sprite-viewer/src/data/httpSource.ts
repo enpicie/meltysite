@@ -38,7 +38,8 @@ export function httpSource(baseUrl: string, label = 'Dev server'): DataSource {
 
   return {
     label,
-    // The dev middleware's index.json lists the data folder's top-level files only (phase 2, D3).
+    // The dev middleware's index.json, like the site copy's, lists the served set only: the data
+    // folder's top-level files a listed character reads (servedSet in vite.config.ts; 2026-11-27).
     list,
     async read(name: string) {
       const lower = name.toLowerCase();

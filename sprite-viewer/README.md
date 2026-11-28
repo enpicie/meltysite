@@ -181,7 +181,9 @@ there, and is not in `index.json`. The set is worked out from the list when the 
   list. Until then a newly listed character is reported missing in the browser console, and a
   removed one is still served.
 - Restart any of them after changing the data folder itself.
-- After editing the list, run `npm run data:copy` again into an empty folder for the site.
+- After editing the list, run `npm run data:copy` again into an empty folder for the site, and
+  upload it under a new folder, not over the old one: browsers may keep the old `index.json`
+  for a year (step 2 of [The game data on the site (once)](#the-game-data-on-the-site-once)).
 
 One listed character reads a file outside its own base: `neco_p` (Neco (Necomech)) uses
 `neco.cg`, the same sheet as `neco`; its moon manifests name it, so it is served once, for both.
