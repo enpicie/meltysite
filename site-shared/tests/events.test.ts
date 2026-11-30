@@ -171,6 +171,7 @@ describe("cleanLink", () => {
     ["data:", "data:text/html,<script>alert(1)</script>"],
     ["a login in the link", "https://user:pass@start.gg/"],
     ["a port", "https://start.gg:8443/"],
+    ["a backslash, which a browser reads as a slash", String.raw`https://evil.com\.start.gg/x`],
     ["not a link", "start.gg/tournament/x"],
     ["empty", ""],
     ["not text", 42],
@@ -182,6 +183,10 @@ describe("cleanLink", () => {
     const base = "https://start.gg/";
     expect(cleanLink(base + "a".repeat(MAX_LINK_LENGTH - base.length))).toBeDefined();
     expect(cleanLink(base + "a".repeat(MAX_LINK_LENGTH - base.length + 1))).toBeUndefined();
+  });
+
+  it("keeps discordapp.com invite links", () => {
+    expect(cleanLink("https://discordapp.com/invite/abc")).toBe("https://discordapp.com/invite/abc");
   });
 
   it("normalises the host's case", () => {

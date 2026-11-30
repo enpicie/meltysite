@@ -28,7 +28,7 @@ export const REGION_NAMES: Readonly<Record<RegionId, string>> = {
 };
 
 /** Hosts a link may point at (a host or any subdomain of it), https only. Noah adds hosts here. */
-export const LINK_HOSTS = ["start.gg", "challonge.com", "tonamel.com", "discord.gg", "discord.com"] as const;
+export const LINK_HOSTS = ["start.gg", "challonge.com", "tonamel.com", "discord.gg", "discord.com", "discordapp.com"] as const;
 
 /** The longest text each field keeps, in characters; longer text is cut. */
 export const TEXT_CAPS = { name: 80, host_name: 80, frequency: 60, description: 500 } as const;
