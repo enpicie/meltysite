@@ -29,6 +29,16 @@ resource "aws_apigatewayv2_route" "frame_data" {
   target    = "integrations/${aws_apigatewayv2_integration.lambda_integration.id}"
 }
 
+# The events list (docs/events-design.md): same Lambda, same methods. The handler picks the
+# endpoint by the path's last segment.
+resource "aws_apigatewayv2_route" "events" {
+  for_each = toset(["GET", "HEAD", "OPTIONS"])
+
+  api_id    = aws_apigatewayv2_api.api.id
+  route_key = "${each.key} /events"
+  target    = "integrations/${aws_apigatewayv2_integration.lambda_integration.id}"
+}
+
 resource "aws_apigatewayv2_stage" "env_stage" {
   api_id      = aws_apigatewayv2_api.api.id
   name        = var.deployment_env
@@ -55,4 +65,14 @@ resource "aws_lambda_permission" "apigw" {
 
   # fully-qualified source ARN: this stage, any of the routed methods, this path only
   source_arn = "${aws_apigatewayv2_api.api.execution_arn}/${var.deployment_env}/*/frame-data"
+}
+
+# The same grant for /events: this stage, any of the routed methods, this path only.
+resource "aws_lambda_permission" "apigw_events" {
+  statement_id  = "AllowAPIGatewayInvokeEvents"
+  action        = "lambda:InvokeFunction"
+  function_name = aws_lambda_function.frame_data_api.function_name
+  principal     = "apigateway.amazonaws.com"
+
+  source_arn = "${aws_apigatewayv2_api.api.execution_arn}/${var.deployment_env}/*/events"
 }

@@ -1,7 +1,7 @@
 // Serves the assembled dist/ (run `npm run build` first) on one local origin, the way
 // the site will be hosted: every page is a real index.html, with no single-page
 // fallback. /api goes to frame-data's local fixture API, started here on its own port,
-// so the frame data page loads its data. /sprite-viewer/data/ is the game data folder named
+// so the frame data page (/api/frame-data) and the events page (/api/events) load their data. /sprite-viewer/data/ is the game data folder named
 // by MBAACC_DATA (sprite-viewer/.env.local), read in place, read-only, through the viewer's
 // own dev middleware: nothing is copied and no game file is in dist/. Like the dev server, it
 // serves only the files the characters in site-shared/characters.ts read, worked out when this

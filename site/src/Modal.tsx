@@ -1,5 +1,5 @@
 /**
- * The site's one modal, used by the home page's Download and Discord buttons.
+ * The site's one modal, used by the home page's Download and Discord buttons and the events page's cards.
  *
  * A native <dialog> opened with showModal(): the browser holds focus inside, closes it on
  * Escape and makes the page behind inert. It also closes on its Close button and on a click
@@ -13,7 +13,7 @@ import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "re
  * A button that opens a modal. `titleId` names the dialog (the heading inside must carry
  * it); `content` gets a function that closes the modal.
  */
-export function ModalButton({ label, className, titleId, content }: { label: string; className: string; titleId: string; content: (close: () => void) => ReactNode }) {
+export function ModalButton({ label, className, titleId, content }: { label: ReactNode; className: string; titleId: string; content: (close: () => void) => ReactNode }) {
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);

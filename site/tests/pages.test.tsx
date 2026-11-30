@@ -91,15 +91,15 @@ describe("Learn Melty", () => {
 });
 
 describe("Events", () => {
+  // The page's states, tabs, cards and modal are in events.test.tsx.
   const html = render(<Events />);
 
-  it("is a static placeholder: the example tag, three example rows and the closing line", () => {
-    expect(html).toContain('<span class="example">example events</span>');
-    expect(html.match(/class="rowlink"/g)).toHaveLength(3);
-    expect(html).toContain("Recurring events only.");
+  it("is the inner page's one panel, titled Events, with no example placeholder left", () => {
+    expect(html).toMatch(/^<main id="content" class="stage gutter" tabindex="-1"><section class="panel" aria-labelledby="panel-title"><h1 id="panel-title">Events<\/h1>/);
+    expect(html).not.toContain('class="example"');
   });
 
-  it("has no form, input or button", () => {
-    expect(html).not.toMatch(/<(form|input|button|select|textarea)/);
+  it("has no form or input: it only reads (the submit form is build step 3)", () => {
+    expect(html).not.toMatch(/<(form|input|select|textarea)/);
   });
 });

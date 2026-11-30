@@ -11,9 +11,13 @@ on:
         description: The deployed frame data API's URL (the api_url output of terraform/backend), baked into the frame data page
         required: true
         type: string
+      events_url:
+        description: The deployed events API's URL (the events_url output of terraform/backend), baked into the events page
+        required: true
+        type: string
 
 # The backend half (the Lambda bundle) is built in workflow-deploy-backend.yml, which runs
-# before this one: the frame data page needs the deployed API's URL at build time.
+# before this one: the frame data and events pages need the deployed API's URLs at build time.
 jobs:
   build-frontend:
     runs-on: ubuntu-latest
@@ -30,15 +34,22 @@ jobs:
 
       # Without it the page would fall back to /api/frame-data, which the deployed site
       # doesn't serve, and the release would publish a frame data page that can't load.
-      - name: Check the API URL is set
+      # Likewise /api/events for the events page.
+      - name: Check the API URLs are set
         env:
           VITE_API_URL: ${{ inputs.api_url }}
+          VITE_EVENTS_URL: ${{ inputs.events_url }}
         run: |
           if [ -z "$VITE_API_URL" ]; then
             echo "::error::api_url is empty: the deploy-backend job gave no API URL to build the frame data page against."
             exit 1
           fi
+          if [ -z "$VITE_EVENTS_URL" ]; then
+            echo "::error::events_url is empty: the deploy-backend job gave no events URL to build the events page against."
+            exit 1
+          fi
           echo "VITE_API_URL=$VITE_API_URL"
+          echo "VITE_EVENTS_URL=$VITE_EVENTS_URL"
 
       # Every package, then scripts/assemble.mjs lays out dist/ as the site is served:
       # / (with /learn/ and /events/), /frame-data/ and /sprite-viewer/.
@@ -46,6 +57,7 @@ jobs:
         run: npm run build
         env:
           VITE_API_URL: ${{ inputs.api_url }}
+          VITE_EVENTS_URL: ${{ inputs.events_url }}
 
       - name: Upload dist artifact
         uses: actions/upload-artifact@v4

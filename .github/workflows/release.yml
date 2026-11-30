@@ -11,8 +11,8 @@ permissions:
   contents: read
 
 # find-my-fgc's config -> build -> deploy, with two differences: the tests gate the release,
-# and the backend is deployed before the frontend is built. The frame data page needs the
-# API's URL at build time, and API Gateway only gives that URL once the backend is applied.
+# and the backend is deployed before the frontend is built. The frame data and events pages
+# need the API's URLs at build time, and API Gateway only gives them once the backend is applied.
 jobs:
   config:
     runs-on: ubuntu-latest
@@ -24,6 +24,7 @@ jobs:
       node_runtime: ${{ steps.vars.outputs.node_runtime }}
       lambda_architecture: ${{ steps.vars.outputs.lambda_architecture }}
       frame_data_table_name: ${{ steps.vars.outputs.frame_data_table_name }}
+      events_table_name: ${{ steps.vars.outputs.events_table_name }}
       allowed_origins: ${{ steps.vars.outputs.allowed_origins }}
     steps:
       - uses: actions/checkout@v4
@@ -38,6 +39,7 @@ jobs:
           echo "node_runtime=$NODE_RUNTIME" >> $GITHUB_OUTPUT
           echo "lambda_architecture=$LAMBDA_ARCHITECTURE" >> $GITHUB_OUTPUT
           echo "frame_data_table_name=$FRAME_DATA_TABLE_NAME" >> $GITHUB_OUTPUT
+          echo "events_table_name=$EVENTS_TABLE_NAME" >> $GITHUB_OUTPUT
           echo "allowed_origins=$ALLOWED_ORIGINS" >> $GITHUB_OUTPUT
 
   test:
@@ -57,6 +59,7 @@ jobs:
       node_version: ${{ needs.config.outputs.node_runtime }}
       lambda_architecture: ${{ needs.config.outputs.lambda_architecture }}
       table_name: ${{ needs.config.outputs.frame_data_table_name }}
+      events_table_name: ${{ needs.config.outputs.events_table_name }}
       allowed_origins: ${{ needs.config.outputs.allowed_origins }}
       app_version: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || '' }}
     secrets:
@@ -69,6 +72,7 @@ jobs:
     with:
       node_version: ${{ needs.config.outputs.node_runtime }}
       api_url: ${{ needs.deploy-backend.outputs.api_url }}
+      events_url: ${{ needs.deploy-backend.outputs.events_url }}
 
   deploy:
     needs: [config, build]

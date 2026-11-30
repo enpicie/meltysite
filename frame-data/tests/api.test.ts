@@ -381,6 +381,7 @@ describe("configFromEnv", () => {
   it("has production defaults", () => {
     expect(configFromEnv({})).toEqual({
       tableName: "MBAACC-Frame-Data",
+      eventsTableName: "teatime-data-prod",
       tableRegion: "us-east-2",
       allowedOrigins: ["*"],
       maxAgeSeconds: 300,
@@ -395,5 +396,10 @@ describe("configFromEnv", () => {
     ]);
     expect(() => configFromEnv({ CACHE_MAX_AGE: "-1" })).toThrow(/CACHE_MAX_AGE/);
     expect(() => configFromEnv({ MEMORY_CACHE_SECONDS: "1.5" })).toThrow(/MEMORY_CACHE_SECONDS/);
+  });
+
+  it("takes the events table from EVENTS_TABLE_NAME, and the default when it is blank", () => {
+    expect(configFromEnv({ EVENTS_TABLE_NAME: " other-table " }).eventsTableName).toBe("other-table");
+    expect(configFromEnv({ EVENTS_TABLE_NAME: " " }).eventsTableName).toBe("teatime-data-prod");
   });
 });

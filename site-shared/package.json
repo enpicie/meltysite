@@ -2,7 +2,7 @@
   "name": "meltysite-site-shared",
   "private": true,
   "version": "0.1.0",
-  "description": "The parts every page of the site shares: the sidebar (SiteNav), the colour and font tokens with the sidebar and shell CSS, the character field (combobox), the hand-edited character list (characters.ts), and the site config (name, nav list, every external URL). Source only: each page's own Vite build compiles it.",
+  "description": "The parts every page of the site shares: the sidebar (SiteNav), the colour and font tokens with the sidebar and shell CSS, the character field (combobox), the hand-edited character list (characters.ts), the site config (name, nav list, every external URL), and what an event is (events.ts, shared with the events API). Source only: each page's own Vite build compiles it.",
   "type": "module",
   "scripts": {
     "test": "vitest run"
@@ -11,6 +11,7 @@
     "./characters": "./characters.ts",
     "./config": "./config.ts",
     "./discordInvite": "./discordInvite.ts",
+    "./events": "./events.ts",
     "./SiteNav": "./SiteNav.tsx",
     "./combobox": "./combobox/combobox.ts",
     "./combobox/filter": "./combobox/filter.ts",
