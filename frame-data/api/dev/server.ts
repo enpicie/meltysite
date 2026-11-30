@@ -1,12 +1,15 @@
 /**
- * Local API: serves the Lambda handler at http://127.0.0.1:5185/api/frame-data.
+ * Local API: serves the Lambda's endpoints on http://127.0.0.1:5185
+ *   /api/frame-data  frame data
+ *   /api/events      events
  *
  *   npm run dev:api                       fixture mode (offline, no AWS)
- *   npm run dev:api:dynamodb              the real table, read-only, with your local AWS credentials
+ *   npm run dev:api:dynamodb              the real tables, read-only, with your local AWS credentials
  *
  * Settings (plus everything in api/src/config.ts):
- *   FRAME_DATA_SOURCE       fixture | dynamodb (the --source=... flag wins)
+ *   FRAME_DATA_SOURCE       fixture | dynamodb, for both endpoints (the --source=... flag wins)
  *   FRAME_DATA_FIXTURE_DIR  default ../../mizuumi-frame-data-scraper/data, relative to frame-data/
+ *   EVENTS_FIXTURE_FILE     default api/dev/events-fixture.json (example events), relative to frame-data/
  *   FRAME_DATA_API_PORT     default 5185
  *   AWS_PROFILE             which credentials dynamodb mode uses (standard AWS SDK lookup)
  *
@@ -19,13 +22,14 @@ import { fileURLToPath } from "node:url";
 import type { APIGatewayProxyEventV2 } from "aws-lambda";
 import { configFromEnv } from "../src/config.ts";
 import { dynamoScan } from "../src/dynamo.ts";
-import { fixtureScan } from "../src/fixture.ts";
-import { createHandler } from "../src/handler.ts";
+import { createEventsHandler } from "../src/events.ts";
+import { fixtureFileScan, fixtureScan } from "../src/fixture.ts";
+import { createHandler, createRouter } from "../src/handler.ts";
 
 export const PACKAGE_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 export const HOST = "127.0.0.1";
 export const DEFAULT_API_PORT = 5185;
-export const API_PATH = "/api/frame-data";
+export const API_PATHS = ["/api/frame-data", "/api/events"];
 
 const flag = process.argv.find((arg) => arg.startsWith("--source="))?.slice("--source=".length);
 const source = flag ?? process.env.FRAME_DATA_SOURCE ?? "fixture";
@@ -34,13 +38,17 @@ if (source !== "fixture" && source !== "dynamodb") throw new Error(`unknown sour
 const port = Number(process.env.FRAME_DATA_API_PORT ?? DEFAULT_API_PORT);
 const config = configFromEnv({ CACHE_MAX_AGE: "0", MEMORY_CACHE_SECONDS: "0", ...process.env });
 const fixtureDir = resolve(PACKAGE_ROOT, process.env.FRAME_DATA_FIXTURE_DIR ?? "../../mizuumi-frame-data-scraper/data");
+const eventsFixture = resolve(PACKAGE_ROOT, process.env.EVENTS_FIXTURE_FILE ?? "api/dev/events-fixture.json");
+const dynamodb = source === "dynamodb";
 
-const handler = createHandler({
-  scan: source === "dynamodb" ? dynamoScan({ tableName: config.tableName, region: config.tableRegion }) : fixtureScan(fixtureDir),
-  allowedOrigins: config.allowedOrigins,
-  maxAgeSeconds: config.maxAgeSeconds,
-  memoryCacheMs: config.memoryCacheMs,
-});
+const shared = { allowedOrigins: config.allowedOrigins, maxAgeSeconds: config.maxAgeSeconds, memoryCacheMs: config.memoryCacheMs };
+const handler = createRouter(
+  {
+    "frame-data": createHandler({ ...shared, scan: dynamodb ? dynamoScan({ tableName: config.tableName, region: config.tableRegion }) : fixtureScan(fixtureDir) }),
+    events: createEventsHandler({ ...shared, scan: dynamodb ? dynamoScan({ tableName: config.eventsTableName, region: config.tableRegion }) : fixtureFileScan(eventsFixture) }),
+  },
+  config.allowedOrigins,
+);
 
 function flatHeaders(headers: IncomingHttpHeaders): Record<string, string> {
   const out: Record<string, string> = {};
@@ -50,7 +58,7 @@ function flatHeaders(headers: IncomingHttpHeaders): Record<string, string> {
 
 const server = createServer(async (req, res) => {
   const url = new URL(req.url ?? "/", `http://${HOST}`);
-  if (url.pathname !== API_PATH) {
+  if (!API_PATHS.includes(url.pathname)) {
     res.writeHead(404, { "content-type": "application/json" }).end(JSON.stringify({ error: "Not found" }));
     return;
   }
@@ -77,6 +85,10 @@ const server = createServer(async (req, res) => {
 });
 
 server.listen(port, HOST, () => {
-  const from = source === "dynamodb" ? `DynamoDB table ${config.tableName} (${config.tableRegion}), profile ${process.env.AWS_PROFILE ?? "default"}` : fixtureDir;
-  console.log(`frame-data API on http://${HOST}:${port}${API_PATH} reading ${from}`);
+  const profile = process.env.AWS_PROFILE ?? "default";
+  const from = dynamodb
+    ? { frameData: `DynamoDB table ${config.tableName} (${config.tableRegion}), profile ${profile}`, events: `DynamoDB table ${config.eventsTableName} (${config.tableRegion}), profile ${profile}` }
+    : { frameData: fixtureDir, events: eventsFixture };
+  console.log(`frame-data API on http://${HOST}:${port}${API_PATHS[0]} reading ${from.frameData}`);
+  console.log(`events API on http://${HOST}:${port}${API_PATHS[1]} reading ${from.events}`);
 });

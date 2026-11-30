@@ -18,13 +18,14 @@ site-shared/   what every page shares: the sidebar (SiteNav.tsx), the tokens and
                in the site name and font links in each page's <head>. Source only, no build.
 site/          the site shell: Home (/, with the Download and Discord modals), Learn Melty (/learn/),
                Events (/events/). Vite + React + TypeScript; each view is its own index.html.
-frame-data/    the frame data page (/frame-data/) and its API. See frame-data/README.md.
+frame-data/    the frame data page (/frame-data/) and the site's read-only API (/frame-data and
+               /events, which the Events page reads). See frame-data/README.md.
 sprite-viewer/ the sprite viewer (/sprite-viewer/): plain TypeScript, with the shared sidebar
                mounted on its page. On a screen 900px wide or less (where its bar would not fit
                one row) the page shows a one-line notice in place of the viewer, and the
                viewer doesn't start. See
                sprite-viewer/README.md. Its game data is never in git.
-terraform/     frontend/ (the site: an S3 bucket behind CloudFront) and backend/ (the frame data
+terraform/     frontend/ (the site: an S3 bucket behind CloudFront) and backend/ (the read-only
                API: Lambda + API Gateway). See Deploy below.
 design/        the wireframe (design/wireframe.html) the layout follows.
 scripts/       dev.mjs (the whole site from source, with live reload), assemble.mjs (builds dist/),
@@ -40,7 +41,8 @@ Needs Node 22 or newer. From the repo root.
 
 **While working on the site:** `npm run dev`, then open http://127.0.0.1:5200. It serves the
 whole site on that one address, from source: the site pages at `/`, `/learn/` and `/events/`,
-the frame data page at `/frame-data/` (with its fixture API on 5201), and the sprite viewer at
+the frame data page at `/frame-data/` (with its fixture API on 5201, which also serves the Events
+page its example events at `/api/events`), and the sprite viewer at
 `/sprite-viewer/` (reading `MBAACC_DATA` from `sprite-viewer/.env.local`). Saving a file in
 `site/`, `frame-data/`, `sprite-viewer/` or `site-shared/` updates the open page, with no
 rebuild. Ctrl+C stops it. Node 22.18 or later. One exception: the sprite viewer's data server
@@ -55,7 +57,8 @@ npm install        # once
 npm run dev        # the whole site from source on http://127.0.0.1:5200, with live reload (above)
 npm run build      # builds every package, then assembles dist/: the site at /, frame data at /frame-data/,
                    # the sprite viewer at /sprite-viewer/ (no game data in it)
-npm run preview    # serves dist/ on http://127.0.0.1:5189, with /api going to frame-data's fixture API (on 5191)
+npm run preview    # serves dist/ on http://127.0.0.1:5189, with /api going to frame-data's fixture API (on 5191:
+                   # /api/frame-data, and /api/events with example events)
                    # and /sprite-viewer/data/ reading MBAACC_DATA (sprite-viewer/.env.local) in place, read-only:
                    # only the files the characters in site-shared/characters.ts read.
                    # Node 22.18 or later. Without MBAACC_DATA the viewer says it has no data; the rest works.
@@ -93,13 +96,14 @@ GitHub Actions, in the shape of find-my-fgc's pipeline. Push a tag starting with
 `.github/workflows/release.yml` then runs:
 
 1. **config**: reads `.github/deployment.env` (app name, region, environment, the Lambda
-   artifact bucket, Node runtime, Lambda architecture, table, allowed origins).
+   artifact bucket, Node runtime, Lambda architecture, the frame data and events tables, allowed
+   origins).
 2. **test**: `workflow-test.yml`, the same tests CI runs on pull requests (`test.yml`).
-3. **deploy-backend**: `workflow-deploy-backend.yml` builds the frame data API's Lambda
-   bundle, uploads it, applies `terraform/backend/` and checks the API answers. Its output is
-   the API's URL. See "Deploy" in `frame-data/README.md`.
+3. **deploy-backend**: `workflow-deploy-backend.yml` builds the API's Lambda bundle (frame
+   data and events), uploads it, applies `terraform/backend/` and checks the frame data endpoint
+   answers. Its outputs are the two endpoints' URLs. See "Deploy" in `frame-data/README.md`.
 4. **build**: `workflow-build.yml`, `npm ci` and `npm run build` at the repo root with
-   `VITE_API_URL` set to that URL; uploads the root `dist/` (the whole site) as the
+   `VITE_API_URL` and `VITE_EVENTS_URL` set to those URLs; uploads the root `dist/` (the whole site) as the
    `frontend-dist` artifact.
 5. **deploy**: `workflow-deploy.yml`:
    - applies `terraform/frontend/` (`enpicie/tf-module-s3-cloudfront-website` v1.2.0; bucket
@@ -113,8 +117,8 @@ GitHub Actions, in the shape of find-my-fgc's pipeline. Push a tag starting with
      module only answers `/` with `index.html` by itself;
    - invalidates CloudFront and prints the site's URL in the run's summary.
 
-The backend goes first because the frame data page needs the API's URL at build time, and API
-Gateway only gives that URL once the backend is applied.
+The backend goes first because the frame data and events pages need the API's URLs at build
+time, and API Gateway only gives them once the backend is applied.
 
 **The domain.** None today: the site is served at its CloudFront address
 (`https://<id>.cloudfront.net/`), which the release prints. To use a domain, set `DOMAIN_NAME`

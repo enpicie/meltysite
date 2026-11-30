@@ -98,10 +98,6 @@ a.rowlink:hover .ext::after { color: var(--ink); }
 .row-icon { display: block; border-radius: 50%; }
 .row-text { display: grid; gap: 2px; }
 .rule { border: 0; border-top: 1px dashed var(--line); margin: 0; }
-.example {
-  justify-self: start; font-family: var(--mono); font-size: 11px;
-  color: var(--accent-text); border: 1px dashed var(--accent-text); padding: 1px 6px;
-}
 /* The padding is on the summary, not the box, so the whole closed row is what you tap. */
 details { border: 1px solid var(--edge); background: var(--stage); }
 summary { cursor: pointer; padding: 10px 14px; }
@@ -119,3 +115,12 @@ details .stack { padding: 0 14px 10px; }
   .big { min-width: 0; width: 100%; padding: 12px 14px; }
   .panel, .modal-body { padding: 18px; }
 }
+
+/* ---- events (pages/Events.tsx): each card is a row that is a button, opening the event's modal ---- */
+button.rowlink { cursor: pointer; }
+button.rowlink:hover { border-color: var(--accent); background: var(--hover); }
+/* An 80-character name with no spaces still wraps, on a card and in the modal's heading. */
+.event-card strong, .event-card .sub, .modal-head h2 { overflow-wrap: anywhere; }
+/* The organizer's own line breaks are kept; the text is never markup. */
+.event-description { white-space: pre-line; overflow-wrap: anywhere; }
+.event-links { display: flex; flex-wrap: wrap; gap: 12px; }

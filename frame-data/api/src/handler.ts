@@ -1,5 +1,7 @@
 /**
- * The HTTP layer: one read-only endpoint that returns the whole table.
+ * The HTTP layer: read-only endpoints that each return one whole table as JSON.
+ * createReadHandler is the mechanics they share; createHandler is frame data's endpoint,
+ * createEventsHandler (events.ts) the events one, and createRouter picks between them by path.
  *
  * Takes the Lambda payload format 2.0 event, which both a Function URL and an
  * API Gateway HTTP API send, so either can sit in front of it.
@@ -16,8 +18,8 @@ import { normalizeItems, scanAll, type ScanFn } from "./items.ts";
 
 export type Handler = (event: APIGatewayProxyEventV2) => Promise<APIGatewayProxyStructuredResultV2>;
 
-export interface HandlerOptions {
-  scan: ScanFn;
+/** What every endpoint shares: CORS, caching and the clock. */
+export interface ReadOptions {
   /** Origins allowed to read the response from a browser. "*" allows any. */
   allowedOrigins: readonly string[];
   /** Cache-Control max-age for successful responses, in seconds. 0 sends no-cache. */
@@ -28,6 +30,17 @@ export interface HandlerOptions {
   log?: Pick<Console, "error" | "warn">;
 }
 
+export interface HandlerOptions extends ReadOptions {
+  scan: ScanFn;
+}
+
+/** One endpoint: its name in the logs, its fixed 500 text, and how it reads its table into a JSON body. */
+export interface ReadEndpoint {
+  name: string;
+  failure: string;
+  read: (now: number, log: Pick<Console, "error" | "warn">) => Promise<string>;
+}
+
 export const ALLOW = "GET, HEAD, OPTIONS";
 /** Methods a preflight may ask for. */
 const READ_METHODS = ["GET", "HEAD"];
@@ -36,6 +49,7 @@ export const PREFLIGHT_MAX_AGE = "7200";
 
 /** Error bodies are fixed strings: no stack traces, no AWS error text. */
 export const ERROR_MESSAGES = {
+  404: "Not found.",
   405: "Method not allowed. This endpoint answers GET and HEAD.",
   500: "Could not load frame data. Try again shortly.",
 } as const;
@@ -64,7 +78,8 @@ function mergeVary(headers: Record<string, string>, value: string): Record<strin
 }
 
 function errorResponse(
-  status: 405 | 500,
+  status: 404 | 405 | 500,
+  message: string,
   cors: Record<string, string>,
   head: boolean,
   extra: Record<string, string> = {},
@@ -72,7 +87,7 @@ function errorResponse(
   return {
     statusCode: status,
     headers: { ...cors, "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...extra },
-    body: head ? "" : JSON.stringify({ error: ERROR_MESSAGES[status] }),
+    body: head ? "" : JSON.stringify({ error: message }),
   };
 }
 
@@ -101,16 +116,31 @@ function preflight(event: APIGatewayProxyEventV2, cors: Record<string, string>):
   return { statusCode: 204, headers: mergeVary(headers, "Access-Control-Request-Method, Access-Control-Request-Headers") };
 }
 
+/** Frame data: every item of MBAACC-Frame-Data, normalised and sorted. */
 export function createHandler(options: HandlerOptions): Handler {
+  return createReadHandler(
+    {
+      name: "frame-data",
+      failure: ERROR_MESSAGES[500],
+      read: async (now, log) => {
+        const { items, skipped } = normalizeItems(await scanAll(options.scan));
+        if (skipped > 0) log.warn(`frame-data: skipped ${skipped} item(s) with no string character_name and moon`);
+        const body: FrameDataResponse = { items, generatedAt: new Date(now).toISOString() };
+        return JSON.stringify(body);
+      },
+    },
+    options,
+  );
+}
+
+/** An endpoint's handler: methods, CORS, the in-memory cache, caching headers, gzip and the error shape. */
+export function createReadHandler(endpoint: ReadEndpoint, options: ReadOptions): Handler {
   const now = options.now ?? Date.now;
   const log = options.log ?? console;
   let cached: { expires: number; payload: Promise<Payload> } | null = null;
 
   async function read(): Promise<Payload> {
-    const { items, skipped } = normalizeItems(await scanAll(options.scan));
-    if (skipped > 0) log.warn(`frame-data: skipped ${skipped} item(s) with no string character_name and moon`);
-    const body: FrameDataResponse = { items, generatedAt: new Date(now()).toISOString() };
-    const json = JSON.stringify(body);
+    const json = await endpoint.read(now(), log);
     return { json, gzip: gzipSync(json) };
   }
 
@@ -132,15 +162,15 @@ export function createHandler(options: HandlerOptions): Handler {
     const cors = corsHeaders(header(event.headers, "origin"), options.allowedOrigins);
     if (method === "OPTIONS") return preflight(event, cors);
     const head = method === "HEAD";
-    if (method !== "GET" && !head) return errorResponse(405, cors, false, { allow: ALLOW });
+    if (method !== "GET" && !head) return errorResponse(405, ERROR_MESSAGES[405], cors, false, { allow: ALLOW });
 
     let payload: Payload;
     try {
       payload = await load();
     } catch (error) {
       // Full detail goes to the logs (CloudWatch), never to the client.
-      log.error("frame-data: table read failed", error);
-      return errorResponse(500, cors, head);
+      log.error(`${endpoint.name}: table read failed`, error);
+      return errorResponse(500, endpoint.failure, cors, head);
     }
 
     const headers = mergeVary(
@@ -151,12 +181,28 @@ export function createHandler(options: HandlerOptions): Handler {
       },
       "Accept-Encoding",
     );
-    // ~864 KB of JSON gzips to ~68 KB (measured on the 93-item table); API Gateway HTTP APIs don't compress for us.
+    // Frame data: ~864 KB of JSON gzips to ~68 KB (measured on the 93-item table); API Gateway HTTP APIs don't compress for us.
     if (/\bgzip\b/i.test(header(event.headers, "accept-encoding") ?? "")) {
       const gzipHeaders = { ...headers, "content-encoding": "gzip" };
       if (head) return { statusCode: 200, headers: gzipHeaders, body: "" };
       return { statusCode: 200, headers: gzipHeaders, body: payload.gzip.toString("base64"), isBase64Encoded: true };
     }
     return { statusCode: 200, headers, body: head ? "" : payload.json };
+  };
+}
+
+/**
+ * One Lambda, several endpoints: picks the handler by the path's last segment, so it works
+ * behind API Gateway (/<stage>/events), a Function URL (/events) and the dev server
+ * (/api/events). Any other path gets a 404 in the same error shape.
+ */
+export function createRouter(routes: Readonly<Record<string, Handler>>, allowedOrigins: readonly string[]): Handler {
+  return async (event) => {
+    const path = event.rawPath ?? event.requestContext?.http?.path ?? "";
+    const segment = path.replace(/\/+$/, "").split("/").pop() ?? "";
+    const handler = Object.hasOwn(routes, segment) ? routes[segment] : undefined;
+    if (handler) return handler(event);
+    const head = event.requestContext?.http?.method?.toUpperCase() === "HEAD";
+    return errorResponse(404, ERROR_MESSAGES[404], corsHeaders(header(event.headers, "origin"), allowedOrigins), head);
   };
 }

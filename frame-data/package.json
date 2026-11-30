@@ -2,7 +2,7 @@
   "name": "meltysite-frame-data",
   "private": true,
   "version": "0.1.0",
-  "description": "Read-only MBAACC frame data page for the Melty Blood community site: a static React page plus one Lambda that reads the MBAACC-Frame-Data DynamoDB table.",
+  "description": "Read-only MBAACC frame data page for the Melty Blood community site: a static React page plus one Lambda that reads the MBAACC-Frame-Data DynamoDB table, and serves the site's events page from Teatime's events table.",
   "type": "module",
   "engines": {
     "node": ">=22"

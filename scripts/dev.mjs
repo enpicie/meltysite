@@ -6,8 +6,9 @@
 // mode, using that package's own vite.config.ts (plugins included), so editing a source file
 // in site/, frame-data/, sprite-viewer/ or site-shared/ updates the open page:
 //   /                the site pages (site/)
-//   /frame-data/     the frame data page (frame-data/web/), /api going to its fixture API,
-//                    started here as a child process on 5201
+//   /frame-data/     the frame data page (frame-data/web/), /api going to its fixture API
+//                    (/api/frame-data, and /api/events for the events page), started here as
+//                    a child process on 5201
 //   /sprite-viewer/  the sprite viewer, with /__data reading MBAACC_DATA
 //                    (sprite-viewer/.env.local) in place, read-only, as its own dev server does:
 //                    only the files the characters in site-shared/characters.ts read, worked
