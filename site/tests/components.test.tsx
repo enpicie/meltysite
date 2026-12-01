@@ -175,6 +175,16 @@ describe("FilterPills", () => {
     }
   });
 
+  // No KeyboardEvent.key is ever one of these, so nothing on the page can reach it. It is
+  // tested because the function is exported for the resources page to reuse and promises
+  // that every key but its six is left to the browser: a lookup that walked Object's
+  // prototype would answer a function here, and the component would act on it.
+  it("answers for its six keys only, not for anything Object brings with it", () => {
+    for (const key of ["constructor", "toString", "valueOf", "hasOwnProperty", "isPrototypeOf", "__proto__"]) {
+      expect(pillAfterKey(key, 1, 2)).toBeUndefined();
+    }
+  });
+
   it("stays put when it is the only pill, rather than stepping off the end", () => {
     expect([pillAfterKey("ArrowRight", 0, 0), pillAfterKey("ArrowLeft", 0, 0), pillAfterKey("End", 0, 0)]).toEqual([0, 0, 0]);
   });
