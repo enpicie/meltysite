@@ -2,3 +2,4 @@ node_modules/
 api/dist/
 web/dist/
 *.local
+api/dev/events.local.json

@@ -16,6 +16,7 @@
   "scripts": {
     "build": "npm run build --workspaces --if-present && node scripts/assemble.mjs",
     "dev": "node scripts/dev.mjs",
+    "dev:live": "node scripts/dev.mjs --source=dynamodb",
     "preview": "node scripts/preview.mjs",
     "discord:icons": "node scripts/discord-icons.ts",
     "check": "npm run typecheck --workspaces --if-present && npm test --workspaces --if-present && npm run build"
