@@ -30,6 +30,9 @@ export const REGION_NAMES: Readonly<Record<RegionId, string>> = {
 /** Hosts a link may point at (a host or any subdomain of it), https only. Noah adds hosts here. */
 export const LINK_HOSTS = ["start.gg", "challonge.com", "tonamel.com", "discord.gg", "discord.com", "discordapp.com"] as const;
 
+/** Hosts an image link may point at, exactly (not subdomains), https only. Never LINK_HOSTS. */
+export const IMAGE_HOSTS = ["images.start.gg"] as const;
+
 /** The longest text each field keeps, in characters; longer text is cut. */
 export const TEXT_CAPS = { name: 80, organizer_name: 80, frequency: 60, description: 500 } as const;
 
@@ -38,7 +41,7 @@ export const MAX_LINK_LENGTH = 2000;
 
 /**
  * One event as the page gets it. Online events have `frequency` and may have an organizer (the
- * person shown); majors and regionals have times and never an organizer.
+ * person shown); majors and regionals have times, may have images, and never an organizer.
  */
 export interface EventRecord {
   type: EventType;
@@ -54,6 +57,10 @@ export interface EventRecord {
   description?: string;
   event_url?: string;
   community_url?: string;
+  /** The square icon of its start.gg tournament (start.gg's "profile" image); majors and regionals only. */
+  icon_url?: string;
+  /** The wide header of its start.gg tournament (start.gg's "banner" image); majors and regionals only. */
+  banner_url?: string;
 }
 
 export interface EventsResponse {
@@ -74,8 +81,8 @@ export function cleanText(value: unknown, cap: number): string | undefined {
   return chars.length > cap ? chars.slice(0, cap).join("").trimEnd() : chars.join("");
 }
 
-/** The link, normalised, when it is https on one of LINK_HOSTS with no login or port; otherwise undefined. */
-export function cleanLink(value: unknown): string | undefined {
+/** The link, normalised, when it is https with no login or port on a host `allowed` accepts. */
+function cleanHttpsLink(value: unknown, allowed: (host: string) => boolean): string | undefined {
   if (typeof value !== "string" || value.length > MAX_LINK_LENGTH) return undefined;
   let url: URL;
   try {
@@ -84,9 +91,17 @@ export function cleanLink(value: unknown): string | undefined {
     return undefined;
   }
   if (url.protocol !== "https:" || url.username || url.password || url.port) return undefined;
-  const host = url.hostname;
-  if (!LINK_HOSTS.some((allowed) => host === allowed || host.endsWith(`.${allowed}`))) return undefined;
-  return url.href;
+  return allowed(url.hostname) ? url.href : undefined;
+}
+
+/** The link, normalised, when it is https on one of LINK_HOSTS with no login or port; otherwise undefined. */
+export function cleanLink(value: unknown): string | undefined {
+  return cleanHttpsLink(value, (host) => LINK_HOSTS.some((allowed) => host === allowed || host.endsWith(`.${allowed}`)));
+}
+
+/** The image link, normalised, when it is https on one of IMAGE_HOSTS exactly with no login or port; otherwise undefined. */
+export function cleanImageLink(value: unknown): string | undefined {
+  return cleanHttpsLink(value, (host) => isOneOf(IMAGE_HOSTS, host));
 }
 
 /**
@@ -110,9 +125,9 @@ function cleanDiscordId(value: unknown): string | undefined {
  *   - left out: a type or region that isn't known; no name; an online event with no frequency;
  *     a major or regional with no usable start_at or no usable event_url (both required);
  *   - dropped from it: every field not on EventRecord, and the fields of the other type
- *     (an online event's times, a major's frequency and organizer); a link that isn't https on
- *     LINK_HOSTS; an organizer id that isn't a Discord id; an end_at that isn't a UTC time on or
- *     after start_at;
+ *     (an online event's times and images, a major's frequency and organizer); a link that isn't
+ *     https on LINK_HOSTS; an image link that isn't https on IMAGE_HOSTS; an organizer id that
+ *     isn't a Discord id; an end_at that isn't a UTC time on or after start_at;
  *   - cut: text longer than TEXT_CAPS.
  */
 export function cleanEvent(raw: unknown): EventRecord | null {
@@ -142,6 +157,8 @@ export function cleanEvent(raw: unknown): EventRecord | null {
     event.start_at = start;
     const end = cleanTimestamp(record.end_at);
     if (end && end >= start) event.end_at = end;
+    optional.icon_url = cleanImageLink(record.icon_url);
+    optional.banner_url = cleanImageLink(record.banner_url);
   }
 
   for (const [key, value] of Object.entries(optional)) {

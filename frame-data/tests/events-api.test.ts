@@ -204,6 +204,11 @@ describe("fixtureFileScan", () => {
 describe("the example events (api/dev/events-fixture.json)", () => {
   const file = fileURLToPath(new URL("../api/dev/events-fixture.json", import.meta.url));
 
+  it("carries a major with both images", async () => {
+    const { events } = normalizeEvents(await scanAll(fixtureFileScan(file)));
+    expect(events.some((e) => e.type === "major" && e.icon_url && e.banner_url)).toBe(true);
+  });
+
   it("covers every type, every region but one, a past major, a bad record, and a PROFILE that never leaves", async () => {
     const raw = await scanAll(fixtureFileScan(file));
     const { events, skipped } = normalizeEvents(raw);

@@ -20,7 +20,7 @@ export interface NormalizedEvents {
   skipped: number;
 }
 
-/** An organizer's event record: PK ORG#<organizer_id>, SK EVENT#<event_id> (design 3). */
+/** An owner's event record: PK ORG#<owner_id>, SK EVENT#<event_id> (design 3). */
 export function isEventItem(item: RawItem): boolean {
   return typeof item.PK === "string" && item.PK.startsWith("ORG#") && typeof item.SK === "string" && item.SK.startsWith("EVENT#");
 }
