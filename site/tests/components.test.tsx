@@ -8,7 +8,7 @@
  */
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import { FilterPills, pillAfterKey } from "../src/FilterPills.tsx";
+import { FilterPills, pillAfterKey, pillOverflow } from "../src/FilterPills.tsx";
 import { ItemCard } from "../src/ItemCard.tsx";
 import { ItemRow } from "../src/ItemRow.tsx";
 import { bandIndex, SectionBand } from "../src/SectionBand.tsx";
@@ -92,6 +92,17 @@ describe("ItemCard", () => {
     expect(html).toContain('<span class="item-media"></span>');
   });
 
+  it("carries the clamped line last, after the lines it was given", () => {
+    const html = render(<ItemCard media={null} heading="H" lines={["A line"]} blurb="Two days of brackets." titleId="t" content={noContent} />);
+    expect(html).toContain('<span class="item-sub">A line</span><span class="item-sub item-blurb">Two days of brackets.</span></span>');
+  });
+
+  it("has no clamped line where there is nothing to clamp, rather than an empty one", () => {
+    for (const blurb of [undefined, ""]) {
+      expect(render(<ItemCard media={null} heading="H" blurb={blurb} titleId="t" content={noContent} />)).not.toContain("item-blurb");
+    }
+  });
+
   it("keeps the modal shut until it is opened", () => {
     const html = render(<ItemCard media={null} heading="H" titleId="t" content={() => <p>inside</p>} />);
     expect(html).toContain('<dialog class="modal" aria-labelledby="t"></dialog>');
@@ -112,6 +123,12 @@ describe("ItemRow", () => {
 
   it("drops the corner when there is neither a badge nor a note", () => {
     expect(render(<ItemRow heading="Bare" titleId="t" content={noContent} />)).not.toContain("item-meta");
+  });
+
+  // Noah asked for the description on the cards (design section 9); the rows have
+  // descriptions too, and whether they want the line is his to say, not ours.
+  it("has no clamped line: that is the card's", () => {
+    expect(render(<ItemRow heading="H" badge="Online" note="Every Monday" titleId="t" content={noContent} />)).not.toContain("item-blurb");
   });
 });
 
@@ -208,6 +225,27 @@ describe("FilterPills", () => {
     for (const key of ["constructor", "toString", "valueOf", "hasOwnProperty", "isPrototypeOf", "__proto__"]) {
       expect(pillAfterKey(key, 1, 2)).toBeUndefined();
     }
+  });
+
+  // The fade that tells a phone the strip continues (views.css, the max-width: 720px block).
+  // The numbers are the strip measured on the built site at 375px: 306px of a 762px strip.
+  it("marks every edge the strip continues past, from where it is scrolled to", () => {
+    expect(pillOverflow(0, 762, 306)).toBe("end");
+    expect(pillOverflow(228, 762, 306)).toBe("start end");
+    expect(pillOverflow(456, 762, 306)).toBe("start");
+  });
+
+  it("marks no edge at all on a strip that does not scroll", () => {
+    expect(pillOverflow(0, 306, 306)).toBeUndefined();
+    expect(pillOverflow(0, 200, 306)).toBeUndefined();
+  });
+
+  // Widths are fractional, so an unscrolled strip can report half a pixel more than it shows
+  // and a fully scrolled one half a pixel less: neither is content anyone can reach.
+  it("does not claim there is more over a pixel of fractional width", () => {
+    expect(pillOverflow(0, 306.5, 306)).toBeUndefined();
+    expect(pillOverflow(0.5, 762, 306)).toBe("end");
+    expect(pillOverflow(455.6, 762, 306)).toBe("start");
   });
 
   it("stays put when it is the only pill, rather than stepping off the end", () => {

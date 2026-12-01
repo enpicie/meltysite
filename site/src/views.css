@@ -137,10 +137,15 @@ details .stack { padding: 0 14px 10px; }
 .pill[aria-checked="true"] { color: var(--ink); border-color: var(--accent); box-shadow: inset 0 -3px 0 var(--accent); }
 .pill-count { font-variant-numeric: tabular-nums; color: var(--muted); }
 .pill[aria-checked="true"] .pill-count { color: var(--ink); }
-/* Not a colour of its own: the same pill, quieter. Picking it lifts the dimming:
-   once it is the one you chose, it is no longer the click you were being warned off. */
-.pill.empty { opacity: .55; }
-.pill.empty[aria-checked="true"] { opacity: 1; }
+/* Not a colour of its own: the same pill, drawn as an empty one. This was a blanket
+   opacity: .55 until 2026-12-01, which composited the label and the border along with
+   the rest of the control: the label landed at 3.04:1 where SC 1.4.3 asks 4.5, and the
+   border at 1.80:1 where SC 1.4.11 asks 3. A dashed edge says the same thing with the
+   label at --muted and the border at --edge, both at full strength. Picking it lifts the
+   dimming: once it is the one you chose, it is no longer the click you were being warned
+   off, so its edge is drawn as solid as any other. */
+.pill.empty { border-style: dashed; }
+.pill.empty[aria-checked="true"] { border-style: solid; }
 
 /* A band: the corner tag, then its body. */
 .bands { display: grid; gap: 28px; }
@@ -176,8 +181,17 @@ details .stack { padding: 0 14px 10px; }
 /* An 80-character name with no spaces still wraps, on a card and in the modal's heading. */
 .item-heading { font-family: var(--display); letter-spacing: .06em; text-transform: uppercase; overflow-wrap: anywhere; }
 .item-sub { font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
+/* The clamped line (section 3, added 2026-12-01): the item's own words, exactly one line of
+   them at every width, ellipsised where they do not fit; the whole text is in the modal.
+   nowrap is what holds the line to one: a single unbroken token is cut at the card's edge
+   rather than widening it, which the minmax(0, 1fr) column and .item-text's min-width: 0
+   are what make possible. .item-sub's overflow-wrap has nothing to do while nowrap holds. */
+.item-blurb { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .item-meta { display: grid; gap: 4px; justify-items: end; text-align: right; }
-.item-badge { font-family: var(--display); font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); border: 1px solid var(--line); padding: 2px 6px; }
+/* --line-soft, the same as .item-media above (2026-12-01): the two sit at one depth inside
+   the card, so they take one line value, and the quieter of the two — the card's own --edge
+   is the boundary that does the work, and the badge's own word is what carries its meaning. */
+.item-badge { font-family: var(--display); font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); border: 1px solid var(--line-soft); padding: 2px 6px; }
 .item-note { font-size: 12px; letter-spacing: .06em; color: var(--muted); }
 
 /* ---- events (pages/Events.tsx) ---- */
@@ -200,6 +214,24 @@ details .stack { padding: 0 14px 10px; }
 @media (max-width: 720px) {
   .pills { flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain; padding-bottom: 4px; }
   .pill { flex: 0 0 auto; }
+  /* The strip hid up to two thirds of itself here and said nothing about it (2026-12-01).
+     An edge with pills past it fades out, so the strip reads as continuing past it, and the
+     fade is only ever on an edge FilterPills has measured content past — data-more, set from
+     the strip's own scroll position — so it never says there is more where there is not.
+     Costs no height, and needs neither a scrollbar nor a hover, so a phone gets it too.
+     scroll-padding keeps the fade off a pill the arrow keys have just moved focus to: the
+     browser scrolls it the extra 24px clear of the edge instead of under the fade.
+     A mask reads a gradient's alpha, never its colour: the black is "keep this", the
+     transparent end is "fade this out". No colour of any kind is added here. */
+  .pills {
+    scroll-padding-inline: 24px;
+    --fade-end: linear-gradient(to right, #000 calc(100% - 24px), transparent);
+    --fade-start: linear-gradient(to right, transparent, #000 24px);
+    --fade-both: linear-gradient(to right, transparent, #000 24px, #000 calc(100% - 24px), transparent);
+  }
+  .pills[data-more="end"] { -webkit-mask-image: var(--fade-end); mask-image: var(--fade-end); }
+  .pills[data-more="start"] { -webkit-mask-image: var(--fade-start); mask-image: var(--fade-start); }
+  .pills[data-more="start end"] { -webkit-mask-image: var(--fade-both); mask-image: var(--fade-both); }
 }
 @media (max-width: 560px) {
   /* 80px, not less: the date block's three lines have to fit the slot's 16:9 height. */

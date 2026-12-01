@@ -4,6 +4,12 @@
  * a quiet note beside it. The whole card is the button that opens the item's modal — the
  * site's one modal (Modal.tsx), unchanged.
  *
+ * `blurb` is the clamped line (section 3, 2026-12-01): one line of the item's own words, cut
+ * with an ellipsis where they do not fit, with the whole text in the modal — the events page
+ * puts the event's description there and the resources page its resource's blurb, which is
+ * one component feature and not two. It is held to a single line by views.css, so a long
+ * description and a long unbroken token both stop at the card's edge.
+ *
  * `media` is a ReactNode so each page fills the slot its own way and this component stays
  * ignorant of both: the events page puts a date block there, the resources page an image or
  * an icon block. The caller decides what the slot means to a screen reader (an image that
@@ -18,6 +24,7 @@ export function ItemCard({
   media,
   heading,
   lines,
+  blurb,
   badge,
   note,
   titleId,
@@ -26,6 +33,7 @@ export function ItemCard({
   media: ReactNode;
   heading: string;
   lines?: readonly (string | undefined)[];
+  blurb?: string;
   badge?: string;
   note?: string;
   titleId: string;
@@ -40,6 +48,7 @@ export function ItemCard({
         {shown.map((line, index) => (
           <span key={index} className="item-sub">{line}</span>
         ))}
+        {blurb && <span className="item-sub item-blurb">{blurb}</span>}
       </span>
       {(badge || note) && (
         <span className="item-meta">
