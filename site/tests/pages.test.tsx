@@ -95,14 +95,12 @@ describe("Events", () => {
   const html = render(<Events />);
 
   // The panel runs wider than a panel of prose, for the bands (docs/events-resources-design.md, section 6).
-  it("is the inner page's one wide panel, titled Events, the submit link beside the title, with no example placeholder left", () => {
-    expect(html).toMatch(
-      /^<main id="content" class="stage gutter" tabindex="-1"><section class="panel wide" aria-labelledby="panel-title"><div class="panel-head"><h1 id="panel-title">Events<\/h1><span class="big"><span class="ext">Submit or edit an event<\/span><\/span><\/div>/,
-    );
+  it("is the inner page's one wide panel, titled Events, with no example placeholder left", () => {
+    expect(html).toMatch(/^<main id="content" class="stage gutter" tabindex="-1"><section class="panel wide" aria-labelledby="panel-title"><h1 id="panel-title">Events<\/h1>/);
     expect(html).not.toContain('class="example"');
   });
 
-  it("has no form or input: it only reads (the submit form is build step 3)", () => {
+  it("has no form or input: it only reads (organizers use the Teatime bot)", () => {
     expect(html).not.toMatch(/<(form|input|select|textarea)/);
   });
 });

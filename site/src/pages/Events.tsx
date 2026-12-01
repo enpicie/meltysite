@@ -1,9 +1,10 @@
 /**
  * Events (/events/): the signboard of Melty events (docs/events-resources-design.md,
- * section 2.1). Region pills filter one scroll with a band per region; each band holds the
+ * section 2.1). Region pills pick the one region whose band shows; the band holds the
  * region's next major and next regional as cards and its online series as rows, and a slot
  * with no event shows nothing at all. A card or row opens the event's modal. Read-only: the
- * list comes from GET /events (events.ts), and every value is shown as text.
+ * list comes from GET /events (events.ts), and every value is shown as text. Organizers add
+ * and edit events through the Teatime bot; the page has no submit action.
  */
 import type { EventRecord, RegionId } from "meltysite-site-shared/events";
 import { useEffect, useState } from "react";
@@ -39,9 +40,7 @@ export function Events() {
 /** The page for one state of the load; `now` is the moment it is drawn (Date.now()). */
 export function EventsView({ load, now, onRetry }: { load: EventsLoad; now: number; onRetry: () => void }) {
   return (
-    <Panel title="Events" action={<SubmitEvent className="big" />} wide>
-      {/* PLACEHOLDER: intro copy */}
-      <p>Online series, majors and regionals, by region. Pick an event for details and links.</p>
+    <Panel title="Events" wide>
       {load.status === "loading" && (
         <p className="muted" role="status">
           {/* PLACEHOLDER: wording */}
@@ -67,56 +66,44 @@ export function EventsView({ load, now, onRetry }: { load: EventsLoad; now: numb
 }
 
 /**
- * The web form that will carry this is build step 3; until then it is the same text, in the
- * same place, as plain text. `className` is its weight: the one beside the page's title is a
- * button, the one in an empty region's band is a quiet line under it.
- */
-function SubmitEvent({ className }: { className: string }) {
-  // PLACEHOLDER: the submit form's URL (build step 3)
-  return <ExternalLink href={null} className={className}>Submit or edit an event</ExternalLink>;
-}
-
-/**
- * The pills and the bands they filter: every region, in the home page's Discord order, each
- * split once. A region's pill count and its band come from that one split, so they can
- * never disagree. `All regions` shows every band; a region shows its own, and the band
- * index is per page, in display order. An event is over at `now` the same moment for everyone;
- * how close one is reads from the visitor's own date.
+ * The pills and the band they pick: every region, in the home page's Discord order, each
+ * split once, so a region's pill count and its band can never disagree. One region's band
+ * shows at a time, the first region's (North America's) when the page opens, as the home
+ * page's Discord tabs do. An event is over at `now` the same moment for everyone; how close
+ * one is reads from the visitor's own date.
  */
 export function EventBands({ events, now }: { events: readonly EventRecord[]; now: number }) {
-  const [region, setRegion] = useState<RegionId | null>(null);
   const today = localToday(new Date(now));
   const bands = regionTabs().map((tab) => ({ ...tab, shown: regionEvents(events, tab.id, now) }));
-  const here = region === null ? bands : bands.filter((band) => band.id === region);
+  const [region, setRegion] = useState<RegionId>(bands[0]!.id);
+  // regionTabs() always lists every region, so this finds it; the first band is the default.
+  const band = bands.find((candidate) => candidate.id === region) ?? bands[0]!;
   return (
     <>
       <FilterPills
         label="Regions"
-        allLabel="All regions"
-        options={bands.map((band) => ({ id: band.id, name: band.name, count: band.shown.count }))}
-        selected={region}
-        onSelect={(id) => setRegion(id as RegionId | null)}
+        options={bands.map((option) => ({ id: option.id, name: option.name, count: option.shown.count }))}
+        selected={band.id}
+        onSelect={(id) => setRegion(id as RegionId)}
       />
       <div className="bands">
-        {here.map((band, index) => (
-          <RegionBand key={band.id} index={index + 1} region={band.id} name={band.name} shown={band.shown} today={today} />
-        ))}
+        <RegionBand key={band.id} region={band.id} name={band.name} shown={band.shown} today={today} />
       </div>
     </>
   );
 }
 
-/** One region's band: its two dated slots, then its online series, or one line saying there is nothing yet. */
-function RegionBand({ index, region, name, shown, today }: { index: number; region: RegionId; name: string; shown: RegionEvents; today: string }) {
+/**
+ * One region's band: its two dated slots, then its online series, or one line saying there is
+ * nothing yet. It is the page's only band, so its index is always 01.
+ */
+export function RegionBand({ region, name, shown, today }: { region: RegionId; name: string; shown: RegionEvents; today: string }) {
   const slot = (event: EventRecord | undefined) => (event ? [event] : []);
   return (
-    <SectionBand id={`events-${region}`} index={index} name={name} count={shown.count}>
+    <SectionBand id={`events-${region}`} index={1} name={name} count={shown.count}>
       {shown.count === 0 ? (
-        <div className="stack">
-          {/* PLACEHOLDER: wording */}
-          <p className="muted">No events listed for {name} yet.</p>
-          <SubmitEvent className="small muted" />
-        </div>
+        // PLACEHOLDER: wording
+        <p className="muted">No events listed for {name} yet.</p>
       ) : (
         <>
           {/* PLACEHOLDER: wording (Noah's own labels) */}

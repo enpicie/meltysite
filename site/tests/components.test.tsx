@@ -157,6 +157,31 @@ describe("FilterPills", () => {
     expect(render(pills("gone"))).toContain('aria-checked="true" tabindex="0">All regions</button>');
   });
 
+  describe("with no All label", () => {
+    const only = (selected: string | null) => <FilterPills label="Regions" options={options} selected={selected} onSelect={() => {}} />;
+    const radios = (html: string) => [...html.matchAll(/role="radio" class="pill[^"]*" aria-checked="(true|false)" tabindex="(0|-1)">([^<]*)</g)].map((m) => [m[3], m[1], m[2]]);
+
+    it("has no All pill: one pill per option, still one radiogroup with one tab stop", () => {
+      const html = render(only("b"));
+      expect(html).toContain('<div class="pills" role="radiogroup" aria-label="Regions">');
+      expect(radios(html)).toEqual([
+        ["Alpha", "false", "-1"],
+        ["Beta", "true", "0"],
+      ]);
+      expect(html.match(/tabindex="0"/g)).toHaveLength(1);
+      expect(html).not.toContain("All");
+    });
+
+    it("reads no selection, or one that isn't an option, as the first option, so something is always checked", () => {
+      for (const selected of [null, "gone"]) {
+        expect(radios(render(only(selected)))).toEqual([
+          ["Alpha", "true", "0"],
+          ["Beta", "false", "-1"],
+        ]);
+      }
+    });
+  });
+
   // The group's keys, as the component uses them; moving the focus itself is the browser run.
   it("steps with the arrows, wrapping at both ends, and goes to the ends with Home and End", () => {
     expect(pillAfterKey("ArrowRight", 0, 2)).toBe(1);
