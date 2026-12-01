@@ -1,7 +1,6 @@
 /**
  * GET /events: the events Teatime keeps in its table (teatime-data-prod), as the events page
- * lists them. The table also holds each organizer's PROFILE and the bot's CONFIG; only EVENT#
- * records are read, and each goes through the shared rules (site-shared/events.ts) before it
+ * lists them. The table also holds each organizer's PROFILE; only EVENT# records are read, and each goes through the shared rules (site-shared/events.ts) before it
  * can leave: unknown type or region, missing required fields and bad dates leave a record out;
  * unlisted fields and bad links are dropped; long text is cut.
  */
@@ -17,7 +16,7 @@ export interface EventsHandlerOptions extends ReadOptions {
 
 export interface NormalizedEvents {
   events: EventRecord[];
-  /** EVENT# records left out by the rules (PROFILE, CONFIG and other records aren't counted). */
+  /** EVENT# records left out by the rules (PROFILE and other records aren't counted). */
   skipped: number;
 }
 
@@ -29,7 +28,7 @@ export function isEventItem(item: RawItem): boolean {
 const compare = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
 /**
- * The events the page may show, in a fixed order (region, then name, then start date) so the
+ * The events the page may show, in a fixed order (region, then name, then start time) so the
  * response is the same whatever order Scan returned. The page does its own ordering per tab.
  */
 export function normalizeEvents(raw: readonly RawItem[]): NormalizedEvents {
@@ -45,7 +44,7 @@ export function normalizeEvents(raw: readonly RawItem[]): NormalizedEvents {
     (a, b) =>
       REGION_IDS.indexOf(a.region) - REGION_IDS.indexOf(b.region) ||
       compare(a.name, b.name) ||
-      compare(a.start_date ?? "", b.start_date ?? ""),
+      compare(a.start_at ?? "", b.start_at ?? ""),
   );
   return { events, skipped };
 }
