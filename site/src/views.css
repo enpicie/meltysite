@@ -147,16 +147,24 @@ details .stack { padding: 0 14px 10px; }
 .pill.empty { border-style: dashed; }
 .pill.empty[aria-checked="true"] { border-style: solid; }
 
-/* A band: the corner tag, then its body. */
+/* A band: a bounded region of the page, with its tag on the top edge (Noah's ruling,
+   2026-12-01, design section 9; step 1 shipped a ruled header row with no region under it).
+   What bounds it is mostly the fill: the band is --stage inside the panel's --panel, the
+   same step the panel itself is drawn with against the page. The border is --line and not
+   --edge on purpose — the panel outside it and the cards inside it are both --edge, and a
+   fourth box at that strength would be competing with the thing it contains. The tag takes
+   the surrounding --panel, so it reads as a strip laid on the band's top edge rather than
+   a row inside it, and the dots sit at the corner the device wants them at. The body is
+   where banner art can go later (section 7) without anything here committing to it. */
 .bands { display: grid; gap: 28px; }
-.band { display: grid; gap: 12px; }
-.band-tag { display: flex; align-items: center; gap: 10px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+.band { display: grid; background: var(--stage); border: 1px solid var(--line); }
+.band-tag { display: flex; align-items: center; gap: 10px; padding: 8px 14px; background: var(--panel); border-bottom: 1px solid var(--line); }
 .band-dots { display: flex; gap: 3px; }
 .band-dots .dot { width: 3px; height: 3px; background: var(--line); }
 .band-index { font-family: var(--display); font-weight: 700; font-size: 13px; letter-spacing: .08em; color: var(--accent-text); }
 .band-name { font-size: 15px; letter-spacing: .12em; text-transform: uppercase; }
 .band-count { margin-left: auto; font-size: 13px; font-variant-numeric: tabular-nums; color: var(--muted); }
-.band-body { display: grid; gap: 16px; }
+.band-body { display: grid; gap: 16px; padding: 14px; }
 
 /* A sub-group: its label, then its items. The label is only ever here, so a group with
    nothing in it has no label (SubGroup.tsx renders nothing at all). */
