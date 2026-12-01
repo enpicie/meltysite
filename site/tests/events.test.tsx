@@ -45,6 +45,8 @@ const NOW = Date.parse("2026-11-30T18:00:00Z"); // noon that Monday in Chicago
 
 /** A UTC time on `date`: 16:00 UTC, which is 10 or 11 in the morning of that day in Chicago. */
 const at = (date: string) => `${date}T16:00:00Z`;
+/** An icon link as the record carries it: already past cleanImageLink, so https on images.start.gg. */
+const ICON = "https://images.start.gg/images/tournament/0/image.jpg";
 const online = (name: string, extra: Partial<EventRecord> = {}): EventRecord => ({ type: "online", region: "north-america", name, frequency: "Every Monday", ...extra });
 /** A major starting at 16:00 UTC on `date` (see `at`). */
 const dated = (name: string, date: string, extra: Partial<EventRecord> = {}): EventRecord => ({
@@ -409,16 +411,26 @@ describe("the page", () => {
 });
 
 describe("a card and a row", () => {
-  it("is a card with the date block, the name, the type and how close it is, opening a closed modal", () => {
-    const html = renderToStaticMarkup(<EventCard event={dated("Example Major", "2030-03-14", { end_at: at("2030-03-16") })} titleId="t" today={TODAY} />);
+  it("is a card with the icon box, the date box, the name, the type and how close it is, opening a closed modal", () => {
+    const event = dated("Example Major", "2030-03-14", { end_at: at("2030-03-16"), icon_url: ICON });
+    const html = renderToStaticMarkup(<EventCard event={event} titleId="t" today={TODAY} />);
     expect(html).toBe(
       '<button type="button" class="item-card" aria-haspopup="dialog">' +
-        '<span class="item-media"><span class="date-block"><span class="date-month">MAR</span><span class="date-day">14</span><span class="date-through">–16</span></span></span>' +
+        '<span class="item-media">' +
+        `<span class="event-box"><img src="${ICON}" alt="" loading="lazy"/></span>` +
+        '<span class="event-box date-block"><span class="date-month">MAR</span><span class="date-day">14</span><span class="date-through">–16</span></span>' +
+        "</span>" +
         '<span class="item-text"><strong class="item-heading">Example Major</strong></span>' +
         '<span class="item-meta"><span class="item-badge">Major</span><span class="item-note">In 3 years</span></span>' +
         "</button>" +
         '<dialog class="modal" aria-labelledby="t"></dialog>',
     );
+  });
+
+  it("leaves the icon box out, rather than framing nothing, when the event has no icon", () => {
+    const html = renderToStaticMarkup(<EventCard event={dated("Example Major", "2030-03-14")} titleId="t" today={TODAY} />);
+    expect(html).toContain('<span class="item-media"><span class="event-box date-block">');
+    expect(html).not.toContain("<img");
   });
 
   it("is a row with the name and how often it runs for an online event, and no date block", () => {

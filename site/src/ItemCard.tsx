@@ -1,8 +1,8 @@
 /**
- * One item you can open (docs/events-resources-design.md, section 3): a fixed-ratio media
- * slot, the item's function as an uppercase heading, its supporting lines, and a badge with
- * a quiet note beside it. The whole card is the button that opens the item's modal — the
- * site's one modal (Modal.tsx), unchanged.
+ * One item you can open (docs/events-resources-design.md, section 3): a media slot, the
+ * item's function as an uppercase heading, its supporting lines, and a badge with a quiet
+ * note beside it. The whole card is the button that opens the item's modal — the site's one
+ * modal (Modal.tsx), unchanged.
  *
  * `blurb` is the clamped line (section 3, 2026-12-01): one line of the item's own words, cut
  * with an ellipsis where they do not fit, with the whole text in the modal — the events page
@@ -11,11 +11,13 @@
  * description and a long unbroken token both stop at the card's edge.
  *
  * `media` is a ReactNode so each page fills the slot its own way and this component stays
- * ignorant of both: the events page puts a date block there, the resources page an image or
- * an icon block. The caller decides what the slot means to a screen reader (an image that
- * only decorates the card carries alt=""); nothing here hides it. Below the two-up
- * breakpoint views.css tightens the card into the same shape as ItemRow, the slot a small
- * thumbnail.
+ * ignorant of what went in: the events page puts two square boxes there — the event's icon,
+ * then its date — and the resources page one image or icon block. The slot imposes no ratio
+ * of its own (section 9, amended 2026-12-01: that was the resources page's 16:9, and it is
+ * not this component's to impose), so the page's own content sizes and frames itself. The
+ * caller decides what the slot means to a screen reader (an image that only decorates the
+ * card carries alt=""); nothing here hides it. Below the two-up breakpoint views.css tightens
+ * the card into the same shape as ItemRow.
  */
 import type { ReactNode } from "react";
 import { ModalButton } from "./Modal.tsx";

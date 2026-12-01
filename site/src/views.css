@@ -178,12 +178,18 @@ details .stack { padding: 0 14px 10px; }
   cursor: pointer; text-align: left; min-width: 0; display: grid; align-items: center; gap: 14px;
   background: var(--stage); border: 1px solid var(--edge); padding: 12px 14px;
 }
-.item-card { flex: 1 1 420px; grid-template-columns: 160px minmax(0, 1fr) auto; }
+.item-card { flex: 1 1 420px; grid-template-columns: auto minmax(0, 1fr) auto; }
 .item-row { flex: 1 1 100%; grid-template-columns: minmax(0, 1fr) auto; }
 .item-card:hover, .item-row:hover { border-color: var(--accent); background: var(--hover); }
-/* The media slot: 16:9, the top kept when the fill is taller than the slot (a tall
-   infographic shows its title). The events page fills it with a date block. */
-.item-media { aspect-ratio: 16 / 9; overflow: hidden; display: grid; place-items: center; background: var(--panel); border: 1px solid var(--line-soft); }
+/* The media slot (section 9, amended 2026-12-01): a bare slot that imposes no ratio and
+   paints nothing. The ratio it used to force — 16:9 — was the resources page's, whose media
+   is one video-shaped image; events puts two squares here instead, so each page's own content
+   sizes and frames itself and the card's first column takes the width that content asks for.
+   Cards still line up because every card on a page carries the same shape. One child centres;
+   two sit side by side, which is what the column flow and the gap are for.
+   The top is kept when an image is taller than the box holding it (a tall infographic shows
+   its title); a square start.gg icon in a square box is cropped by nothing. */
+.item-media { display: grid; grid-auto-flow: column; gap: 8px; place-items: center; }
 .item-media img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; }
 .item-text { display: grid; gap: 2px; min-width: 0; }
 /* An 80-character name with no spaces still wraps, on a card and in the modal's heading. */
@@ -203,6 +209,13 @@ details .stack { padding: 0 14px 10px; }
 .item-note { font-size: 12px; letter-spacing: .06em; color: var(--muted); }
 
 /* ---- events (pages/Events.tsx) ---- */
+/* One of the card's two leading boxes — the icon, then the date (section 9, 2026-12-01).
+   Neat squares, the same size as each other: Noah, "icons are forced into squares for at
+   least startgg and this is just clean". The frame lives here rather than on .item-media so
+   there is one box per thing and not a box around the pair, and a card with no icon simply
+   has one fewer of these. The square also fits the date better than 16:9 did — a cross-month
+   range runs to three lines (AUG / 30 / –SEP 01) with room to spare. */
+.event-box { width: 76px; aspect-ratio: 1; overflow: hidden; display: grid; place-items: center; background: var(--panel); border: 1px solid var(--line-soft); }
 /* The card's date block: the month over the day, the rest of a range beneath. */
 .date-block { display: grid; justify-items: center; align-content: center; font-family: var(--display); line-height: 1.1; }
 .date-month { font-size: 11px; letter-spacing: .14em; color: var(--muted); }
@@ -214,7 +227,8 @@ details .stack { padding: 0 14px 10px; }
 
 /* ---- narrow: one column, the card tightened into the shape of a row ---- */
 @media (max-width: 900px) {
-  .item-card { flex-basis: 100%; grid-template-columns: 88px minmax(0, 1fr) auto; gap: 10px; }
+  .item-card { flex-basis: 100%; gap: 10px; }
+  .event-box { width: 64px; }
   .date-day { font-size: 18px; }
 }
 /* A phone: the pills scroll sideways in one row instead of wrapping onto several, and the
@@ -242,13 +256,15 @@ details .stack { padding: 0 14px 10px; }
   .pills[data-more="start end"] { -webkit-mask-image: var(--fade-both); mask-image: var(--fade-both); }
 }
 @media (max-width: 560px) {
-  /* 80px, not less: the date block's three lines have to fit the slot's 16:9 height. */
-  .item-card { grid-template-columns: 80px minmax(0, 1fr); grid-template-areas: "media text" "media meta"; align-items: start; }
+  .item-card { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "media text" "media meta"; align-items: start; }
   .item-card .item-media { grid-area: media; }
   .item-card .item-text { grid-area: text; }
   .item-card .item-meta { grid-area: meta; }
   .item-card .item-meta, .item-row .item-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; text-align: left; }
   .item-row { grid-template-columns: minmax(0, 1fr); }
+  /* 52px, not less: the date block's three lines still have to fit the square. */
+  .item-media { gap: 6px; }
+  .event-box { width: 52px; }
   .date-day { font-size: 15px; }
   .date-month, .date-through { font-size: 10px; }
 }

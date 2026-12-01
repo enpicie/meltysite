@@ -123,16 +123,25 @@ export function RegionBand({ region, name, shown, today }: { region: RegionId; n
 }
 
 /**
- * A dated event's card: its date block, its name, its description on one clamped line, its
- * type and how close it is. Majors and regionals list no organizer. The row for an online
- * event carries no description line: Noah asked for it on the cards (design section 9), and
- * whether the rows want one too is his to say.
+ * A dated event's card: its icon box and its date box, then its name, its description on one
+ * clamped line, its type and how close it is. The two boxes lead because they are what a
+ * visitor scans for (design section 9, 2026-12-01); the page composes them and `ItemCard`
+ * knows only that its media slot holds something. An event with no icon gets no icon box —
+ * the date leads and the card is one box narrower, rather than carrying a frame around
+ * nothing. Majors and regionals list no organizer. The row for an online event carries no
+ * description line: Noah asked for it on the cards (design section 9), and whether the rows
+ * want one too is his to say.
  */
 export function EventCard({ event, titleId, today }: { event: EventRecord; titleId: string; today: string }) {
   const block = event.start_at ? dateBlock(event.start_at, event.end_at) : undefined;
   return (
     <ItemCard
-      media={block && <DateBlock block={block} />}
+      media={
+        <>
+          {event.icon_url && <EventIcon src={event.icon_url} />}
+          {block && <DateBlock block={block} />}
+        </>
+      }
       heading={event.name}
       blurb={event.description}
       badge={TYPE_LABELS[event.type]}
@@ -148,10 +157,24 @@ export function EventRow({ event, titleId }: { event: EventRecord; titleId: stri
   return <ItemRow heading={event.name} note={event.frequency} titleId={titleId} content={(close) => <EventDetails event={event} titleId={titleId} onClose={close} />} />;
 }
 
-/** The card's media slot: the month over the day, with the rest of a range beneath. */
+/**
+ * The icon box: the event's start.gg tournament icon, already checked by `cleanImageLink`
+ * (site-shared/events.ts) before it reached the page. Decorative — the event's name is right
+ * beside it — so it carries no alt text, and it loads lazily like all card media (design
+ * section 5).
+ */
+function EventIcon({ src }: { src: string }) {
+  return (
+    <span className="event-box">
+      <img src={src} alt="" loading="lazy" />
+    </span>
+  );
+}
+
+/** The date box: the month over the day, with the rest of a range beneath. */
 function DateBlock({ block }: { block: DateBlockText }) {
   return (
-    <span className="date-block">
+    <span className="event-box date-block">
       <span className="date-month">{block.month}</span>
       <span className="date-day">{block.day}</span>
       {block.through && <span className="date-through">{block.through}</span>}
