@@ -8,7 +8,7 @@
  */
 import type { EventRecord, RegionId } from "meltysite-site-shared/events";
 import { useEffect, useState } from "react";
-import { dateBlock, fetchEvents, hostProfileUrl, localToday, proximityLine, regionEvents, regionTabs, TYPE_LABELS, whenLine, type DateBlock as DateBlockText, type RegionEvents } from "../events.ts";
+import { dateBlock, fetchEvents, localToday, organizerProfileUrl, proximityLine, regionEvents, regionTabs, TYPE_LABELS, whenLine, type DateBlock as DateBlockText, type RegionEvents } from "../events.ts";
 import { FilterPills } from "../FilterPills.tsx";
 import { ItemCard } from "../ItemCard.tsx";
 import { ItemRow } from "../ItemRow.tsx";
@@ -122,15 +122,13 @@ export function RegionBand({ region, name, shown, today }: { region: RegionId; n
   );
 }
 
-/** A dated event's card: its date block, its name, its host, its type and how close it is. */
+/** A dated event's card: its date block, its name, its type and how close it is. Majors and regionals list no organizer. */
 export function EventCard({ event, titleId, today }: { event: EventRecord; titleId: string; today: string }) {
   const block = event.start_at ? dateBlock(event.start_at, event.end_at) : undefined;
   return (
     <ItemCard
       media={block && <DateBlock block={block} />}
       heading={event.name}
-      // PLACEHOLDER: wording
-      lines={[event.host_name && `Hosted by ${event.host_name}`]}
       badge={TYPE_LABELS[event.type]}
       note={proximityLine(event.start_at, today)}
       titleId={titleId}
@@ -155,16 +153,20 @@ function DateBlock({ block }: { block: DateBlockText }) {
   );
 }
 
-/** The modal: the type and frequency or days and start time, the host (linked to their Discord profile), the description, the links. */
+/** The modal: the type and frequency or days and start time, an online event's organizer (linked to their Discord profile), the description, the links. */
 export function EventDetails({ event, titleId, onClose }: { event: EventRecord; titleId: string; onClose: () => void }) {
   return (
     <ModalBody titleId={titleId} title={event.name} onClose={onClose}>
       <p className="muted">{whenLine(event)}</p>
-      {event.host_name && (
+      {event.organizer_name && (
         <p>
           {/* PLACEHOLDER: wording */}
-          Hosted by{" "}
-          {event.host_discord_id ? <ExternalLink href={hostProfileUrl(event.host_discord_id)}>{event.host_name}</ExternalLink> : event.host_name}
+          Organized by{" "}
+          {event.organizer_discord_id ? (
+            <ExternalLink href={organizerProfileUrl(event.organizer_discord_id)}>{event.organizer_name}</ExternalLink>
+          ) : (
+            event.organizer_name
+          )}
         </p>
       )}
       {event.description && <p className="event-description">{event.description}</p>}

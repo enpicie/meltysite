@@ -31,18 +31,21 @@ export const REGION_NAMES: Readonly<Record<RegionId, string>> = {
 export const LINK_HOSTS = ["start.gg", "challonge.com", "tonamel.com", "discord.gg", "discord.com", "discordapp.com"] as const;
 
 /** The longest text each field keeps, in characters; longer text is cut. */
-export const TEXT_CAPS = { name: 80, host_name: 80, frequency: 60, description: 500 } as const;
+export const TEXT_CAPS = { name: 80, organizer_name: 80, frequency: 60, description: 500 } as const;
 
 /** A link longer than this is dropped (cutting a link would break it). */
 export const MAX_LINK_LENGTH = 2000;
 
-/** One event as the page gets it. Online events have `frequency`; majors and regionals have times. */
+/**
+ * One event as the page gets it. Online events have `frequency` and may have an organizer (the
+ * person shown); majors and regionals have times and never an organizer.
+ */
 export interface EventRecord {
   type: EventType;
   region: RegionId;
   name: string;
-  host_discord_id?: string;
-  host_name?: string;
+  organizer_discord_id?: string;
+  organizer_name?: string;
   frequency?: string;
   /** When it starts, in UTC: YYYY-MM-DDTHH:MM:SSZ, straight from start.gg. */
   start_at?: string;
@@ -107,8 +110,9 @@ function cleanDiscordId(value: unknown): string | undefined {
  *   - left out: a type or region that isn't known; no name; an online event with no frequency;
  *     a major or regional with no usable start_at or no usable event_url (both required);
  *   - dropped from it: every field not on EventRecord, and the fields of the other type
- *     (an online event's times, a major's frequency); a link that isn't https on LINK_HOSTS;
- *     a host id that isn't a Discord id; an end_at that isn't a UTC time on or after start_at;
+ *     (an online event's times, a major's frequency and organizer); a link that isn't https on
+ *     LINK_HOSTS; an organizer id that isn't a Discord id; an end_at that isn't a UTC time on or
+ *     after start_at;
  *   - cut: text longer than TEXT_CAPS.
  */
 export function cleanEvent(raw: unknown): EventRecord | null {
@@ -120,9 +124,7 @@ export function cleanEvent(raw: unknown): EventRecord | null {
   if (!name) return null;
 
   const event: EventRecord = { type, region, name };
-  const optional = {
-    host_discord_id: cleanDiscordId(record.host_discord_id),
-    host_name: cleanText(record.host_name, TEXT_CAPS.host_name),
+  const optional: Partial<Record<keyof EventRecord, string>> = {
     description: cleanText(record.description, TEXT_CAPS.description),
     event_url: cleanLink(record.event_url),
     community_url: cleanLink(record.community_url),
@@ -132,6 +134,8 @@ export function cleanEvent(raw: unknown): EventRecord | null {
     const frequency = cleanText(record.frequency, TEXT_CAPS.frequency);
     if (!frequency) return null;
     event.frequency = frequency;
+    optional.organizer_discord_id = cleanDiscordId(record.organizer_discord_id);
+    optional.organizer_name = cleanText(record.organizer_name, TEXT_CAPS.organizer_name);
   } else {
     const start = cleanTimestamp(record.start_at);
     if (!start || !optional.event_url) return null;

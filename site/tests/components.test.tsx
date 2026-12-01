@@ -73,12 +73,12 @@ describe("SubGroup", () => {
 describe("ItemCard", () => {
   it("is the media slot, the heading and its lines, and the badge and note, as one button that opens a modal", () => {
     const html = render(
-      <ItemCard media={<i>slot</i>} heading="Example Major" lines={["Hosted by Someone", "Second line"]} badge="Major" note="In 3 weeks" titleId="t" content={noContent} />,
+      <ItemCard media={<i>slot</i>} heading="Example Major" lines={["Organized by Someone", "Second line"]} badge="Major" note="In 3 weeks" titleId="t" content={noContent} />,
     );
     expect(html).toBe(
       '<button type="button" class="item-card" aria-haspopup="dialog">' +
         '<span class="item-media"><i>slot</i></span>' +
-        '<span class="item-text"><strong class="item-heading">Example Major</strong><span class="item-sub">Hosted by Someone</span><span class="item-sub">Second line</span></span>' +
+        '<span class="item-text"><strong class="item-heading">Example Major</strong><span class="item-sub">Organized by Someone</span><span class="item-sub">Second line</span></span>' +
         '<span class="item-meta"><span class="item-badge">Major</span><span class="item-note">In 3 weeks</span></span>' +
         "</button>" +
         '<dialog class="modal" aria-labelledby="t"></dialog>',
