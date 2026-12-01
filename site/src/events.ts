@@ -1,6 +1,7 @@
 /**
  * The events page's data and rules (pages/Events.tsx shows them): loading the list from the
- * API, the region tabs, what each tab shows and in what order, and the date and type wording.
+ * API, the regions and their order, what each region's band shows, how close an event is,
+ * and the date and type wording.
  * What an event is, and which records and fields are kept, is site-shared/events.ts.
  */
 import { DISCORD, type DiscordRegion } from "meltysite-site-shared/config";
@@ -87,17 +88,79 @@ export function isOver(event: EventRecord, today: string): boolean {
 
 const byName = (a: EventRecord, b: EventRecord) => a.name.localeCompare(b.name, "en", { sensitivity: "base" }) || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
 
+/** What one region's band shows (docs/events-resources-design.md, section 2.1). */
+export interface RegionEvents {
+  /** The soonest major that isn't over, if there is one. The `NEXT MAJOR` slot holds only this. */
+  nextMajor?: EventRecord;
+  /** The same for regionals. */
+  nextRegional?: EventRecord;
+  /** Every online event in the region, by name. Online events never end. */
+  online: EventRecord[];
+  /** What the band shows, counted: the region's pill carries this, so the two can't disagree. */
+  count: number;
+}
+
 /**
- * One tab's list: majors and regionals first, soonest first (then by name), then online
- * events by name. Majors and regionals that are over are left out.
+ * One region's band: the next major, the next regional, and the online events by name.
+ * Majors and regionals that are over are left out, and so is one with no start_date — a
+ * record the API should never send, which would otherwise take a slot ahead of a real event.
+ * Past events, and the majors behind the next one, are not shown and not reachable.
  */
-export function eventsForRegion(events: readonly EventRecord[], region: RegionId, today: string): EventRecord[] {
+export function regionEvents(events: readonly EventRecord[], region: RegionId, today: string): RegionEvents {
   const here = events.filter((event) => event.region === region && !isOver(event, today));
-  const dated = here
-    .filter((event) => event.type !== "online")
-    .sort((a, b) => (a.start_date! < b.start_date! ? -1 : a.start_date! > b.start_date! ? 1 : byName(a, b)));
+  const soonest = (type: EventType) =>
+    here
+      .filter((event) => event.type === type && event.start_date !== undefined)
+      .sort((a, b) => (a.start_date! < b.start_date! ? -1 : a.start_date! > b.start_date! ? 1 : byName(a, b)))[0];
+  const nextMajor = soonest("major");
+  const nextRegional = soonest("regional");
   const online = here.filter((event) => event.type === "online").sort(byName);
-  return [...dated, ...online];
+  return { nextMajor, nextRegional, online, count: (nextMajor ? 1 : 0) + (nextRegional ? 1 : 0) + online.length };
+}
+
+const DAY_MS = 86_400_000;
+
+/** Whole days from `today` to `date`, both YYYY-MM-DD; negative when the date is past, undefined when either isn't a date. */
+function daysBetween(today: string, date: string): number | undefined {
+  const utc = (value: string) => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return undefined;
+    const [year, month, day] = value.split("-").map(Number) as [number, number, number];
+    return Date.UTC(year, month - 1, day);
+  };
+  const from = utc(today);
+  const to = utc(date);
+  if (from === undefined || to === undefined) return undefined;
+  return Math.round((to - from) / DAY_MS);
+}
+
+/** Sunday is 0; the day of the week a YYYY-MM-DD date falls on, read in UTC so no time zone shifts it. */
+function weekday(date: string): number {
+  return new Date(`${date}T00:00:00Z`).getUTCDay();
+}
+
+// PLACEHOLDER: wording. "This weekend", "In 3 weeks" and "Today" are Noah's
+// (docs/events-resources-design.md, section 2.1); the rest follow the same shape.
+const away = (count: number, unit: string) => `In ${count} ${unit}${count === 1 ? "" : "s"}`;
+
+/**
+ * How close a dated event is, for the card's corner: `Today` (it has started and isn't
+ * over), `Tomorrow`, `This weekend` (the Saturday or Sunday ending this week), then days,
+ * weeks, months and years away. No new data: it is `start_date` against `today`. Nothing
+ * at all when there is no usable start date, so an online event and a broken record show
+ * no line rather than a wrong one.
+ */
+export function proximityLine(start: string | undefined, today: string): string | undefined {
+  const days = start === undefined ? undefined : daysBetween(today, start);
+  if (days === undefined) return undefined;
+  if (days <= 0) return "Today";
+  if (days === 1) return "Tomorrow";
+  // The weekend that ends the visitor's current week: Sunday is its last day.
+  if ((weekday(start!) === 6 || weekday(start!) === 0) && days <= (7 - weekday(today)) % 7) return "This weekend";
+  if (days <= 6) return away(days, "day");
+  if (days <= 27) return away(Math.round(days / 7), "week");
+  const months = Math.round(days / 30.44);
+  if (months < 12) return away(months, "month");
+  return away(Math.max(1, Math.round(days / 365.25)), "year");
 }
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -114,6 +177,24 @@ export function formatDates(start: string, end?: string): string {
   if (sy !== ey) return `${month(sm)} ${sd}, ${sy} – ${month(em)} ${ed}, ${ey}`;
   if (sm !== em) return `${month(sm)} ${sd} – ${month(em)} ${ed}, ${sy}`;
   return `${month(sm)} ${sd}–${ed}, ${sy}`;
+}
+
+/** The three lines of a card's date block: `MAR` over `14`, with `–16` (or `–SEP 1`) beneath for a range. */
+export interface DateBlock {
+  month: string;
+  day: string;
+  through?: string;
+}
+
+/** The date block an event card's media slot holds. An unknown month leaves its name empty rather than reading "undefined". */
+export function dateBlock(start: string, end?: string): DateBlock {
+  const [, sm, sd] = start.split("-").map(Number) as [number, number, number];
+  const month = (m: number) => (MONTHS[m - 1] ?? "").toUpperCase();
+  const day = (d: number) => String(d).padStart(2, "0");
+  const block: DateBlock = { month: month(sm), day: day(sd) };
+  if (!end || end === start) return block;
+  const [, em, ed] = end.split("-").map(Number) as [number, number, number];
+  return { ...block, through: em === sm ? `–${day(ed)}` : `–${month(em)} ${day(ed)}` };
 }
 
 /** The card's and modal's second line: the type, then the frequency (online) or the dates. */

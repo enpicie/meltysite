@@ -71,12 +71,24 @@ export function Row({ title, sub, href, icon }: { title: string; sub?: string; h
   );
 }
 
-/** The inner pages: one centred panel, titled. */
-export function Panel({ title, children }: { title: string; children: ReactNode }) {
+/**
+ * The inner pages: one centred panel, titled. `action` is the one control that belongs
+ * beside the title rather than in the page (the events page's submit link); `wide` lets a
+ * panel of bands run wider than a panel of prose, which stays bounded either way
+ * (docs/events-resources-design.md, section 6).
+ */
+export function Panel({ title, action, wide, children }: { title: string; action?: ReactNode; wide?: boolean; children: ReactNode }) {
   return (
     <main id="content" className="stage gutter" tabIndex={-1}>
-      <section className="panel" aria-labelledby="panel-title">
-        <h1 id="panel-title">{title}</h1>
+      <section className={wide ? "panel wide" : "panel"} aria-labelledby="panel-title">
+        {action ? (
+          <div className="panel-head">
+            <h1 id="panel-title">{title}</h1>
+            {action}
+          </div>
+        ) : (
+          <h1 id="panel-title">{title}</h1>
+        )}
         {children}
       </section>
     </main>
