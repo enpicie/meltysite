@@ -5,10 +5,10 @@
 import { describe, expect, it } from "vitest";
 import { DISCORD } from "../config.ts";
 import {
-  cleanDate,
   cleanEvent,
   cleanLink,
   cleanText,
+  cleanTimestamp,
   EVENT_TYPES,
   LINK_HOSTS,
   MAX_LINK_LENGTH,
@@ -36,8 +36,8 @@ const MAJOR = {
   name: "Example Major",
   host_discord_id: "123456789012345678",
   host_name: "Example Host",
-  start_date: "2030-03-14",
-  end_date: "2030-03-16",
+  start_at: "2030-03-14T16:00:00Z",
+  end_at: "2030-03-17T02:00:00Z",
   description: "Three days.",
   event_url: "https://www.start.gg/tournament/example-major",
   community_url: "https://discord.gg/example",
@@ -102,13 +102,18 @@ describe("cleanEvent: which records are listed", () => {
     expect(cleanEvent({ ...ONLINE, frequency })).toBeNull();
   });
 
-  it.each([undefined, "", "2030-3-14", "14/03/2030", "2030-02-30", "2030-13-01", 20300314])(
-    "leaves out a major or regional whose start_date is %j",
-    (start_date) => {
-      expect(cleanEvent({ ...MAJOR, start_date })).toBeNull();
-      expect(cleanEvent({ ...MAJOR, type: "regional", start_date })).toBeNull();
+  it.each([undefined, "", "2030-03-14", "2030-03-14T16:00:00", "2030-02-30T16:00:00Z", 1899734400])(
+    "leaves out a major or regional whose start_at is %j",
+    (start_at) => {
+      expect(cleanEvent({ ...MAJOR, start_at })).toBeNull();
+      expect(cleanEvent({ ...MAJOR, type: "regional", start_at })).toBeNull();
     },
   );
+
+  it("leaves out a major or regional that still has the old start_date and no start_at", () => {
+    const { start_at: _, end_at: __, ...dateless } = MAJOR;
+    expect(cleanEvent({ ...dateless, start_date: "2030-03-14", end_date: "2030-03-16" })).toBeNull();
+  });
 
   it("leaves out a major or regional with no usable event_url (it is required for them)", () => {
     expect(cleanEvent({ ...MAJOR, event_url: undefined })).toBeNull();
@@ -134,15 +139,16 @@ describe("cleanEvent: which records are listed", () => {
 });
 
 describe("cleanEvent: fields by type", () => {
-  it("drops an online event's dates and a major's frequency", () => {
-    expect(cleanEvent({ ...ONLINE, start_date: "2030-01-01", end_date: "2030-01-02" })).toEqual(ONLINE);
+  it("drops an online event's times and a major's frequency", () => {
+    expect(cleanEvent({ ...ONLINE, start_at: "2030-01-01T16:00:00Z", end_at: "2030-01-02T16:00:00Z" })).toEqual(ONLINE);
     expect(cleanEvent({ ...MAJOR, frequency: "Yearly" })).toEqual(MAJOR);
   });
 
-  it("drops an end_date that isn't a date, or is before the start", () => {
-    expect(cleanEvent({ ...MAJOR, end_date: "2030-03-13" })?.end_date).toBeUndefined();
-    expect(cleanEvent({ ...MAJOR, end_date: "soon" })?.end_date).toBeUndefined();
-    expect(cleanEvent({ ...MAJOR, end_date: "2030-03-14" })?.end_date).toBe("2030-03-14");
+  it("drops an end_at that isn't a UTC time, or is before the start", () => {
+    expect(cleanEvent({ ...MAJOR, end_at: "2030-03-14T15:59:59Z" })?.end_at).toBeUndefined();
+    expect(cleanEvent({ ...MAJOR, end_at: "2030-03-16" })?.end_at).toBeUndefined();
+    expect(cleanEvent({ ...MAJOR, end_at: "soon" })?.end_at).toBeUndefined();
+    expect(cleanEvent({ ...MAJOR, end_at: "2030-03-14T16:00:00Z" })?.end_at).toBe("2030-03-14T16:00:00Z");
   });
 });
 
@@ -216,11 +222,25 @@ describe("caps", () => {
   });
 });
 
-describe("cleanDate", () => {
-  it("keeps a real YYYY-MM-DD date and nothing else", () => {
-    expect(cleanDate("2028-02-29")).toBe("2028-02-29");
-    expect(cleanDate("2027-02-29")).toBeUndefined();
-    expect(cleanDate("2030-03-14T00:00:00Z")).toBeUndefined();
+describe("cleanTimestamp", () => {
+  it("keeps a real UTC time written YYYY-MM-DDTHH:MM:SSZ", () => {
+    expect(cleanTimestamp("2028-02-29T23:59:59Z")).toBe("2028-02-29T23:59:59Z");
+    expect(cleanTimestamp("2030-03-14T00:00:00Z")).toBe("2030-03-14T00:00:00Z");
+  });
+
+  it.each([
+    "2027-02-29T12:00:00Z", // no such day
+    "2030-03-14T24:00:00Z", // no such hour
+    "2030-03-14T12:60:00Z",
+    "2030-03-14", // a date, no time
+    "2030-03-14T12:00:00", // no zone: which one?
+    "2030-03-14T12:00:00+09:00", // not UTC
+    "2030-03-14T12:00:00.000Z", // not the one format
+    "2030-03-14 12:00:00Z",
+    1899734400,
+    null,
+  ])("leaves out %j", (value) => {
+    expect(cleanTimestamp(value)).toBeUndefined();
   });
 });
 
@@ -230,7 +250,7 @@ describe("running the rules twice", () => {
       stored(ONLINE),
       stored(MAJOR),
       { ...ONLINE, name: `  ${"n".repeat(90)} `, community_url: "http://x", event_url: "HTTPS://WWW.START.GG/tournament/a" },
-      { ...MAJOR, end_date: "2030-01-01", frequency: "x", description: "d".repeat(600) },
+      { ...MAJOR, end_at: "2030-01-01T00:00:00Z", frequency: "x", description: "d".repeat(600) },
     ];
     for (const raw of messy) {
       const once = cleanEvent(raw) as EventRecord;

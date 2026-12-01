@@ -1,7 +1,8 @@
 /**
  * The events page's data and rules (pages/Events.tsx shows them): loading the list from the
  * API, the regions and their order, what each region's band shows, how close an event is,
- * and the date and type wording.
+ * and the date and type wording. An event's times arrive in UTC and are shown on the
+ * visitor's own calendar and clock (localDate, startTime).
  * What an event is, and which records and fields are kept, is site-shared/events.ts.
  */
 import { DISCORD, type DiscordRegion } from "meltysite-site-shared/config";
@@ -73,17 +74,32 @@ export function regionTabs(regions: readonly DiscordRegion[] = DISCORD.regions):
   return REGION_IDS.map((id) => ({ id, name: REGION_NAMES[id] })).sort((a, b) => position(a.id) - position(b.id));
 }
 
-/** The visitor's own date, YYYY-MM-DD, in their time zone. */
-export function localToday(now: Date = new Date()): string {
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+/**
+ * The date, YYYY-MM-DD, a moment falls on in the visitor's own time zone (the browser's
+ * Intl.DateTimeFormat, with no zone named, uses theirs). A start_at or end_at is a UTC time,
+ * so this is where an event's days become the visitor's days. Undefined when `at` isn't a time.
+ */
+export function localDate(at: string | Date): string | undefined {
+  const time = typeof at === "string" ? new Date(at) : at;
+  if (Number.isNaN(time.getTime())) return undefined;
+  const parts = new Intl.DateTimeFormat("en-US", { year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(time);
+  const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((p) => p.type === type)?.value ?? "";
+  return `${part("year").padStart(4, "0")}-${part("month")}-${part("day")}`;
 }
 
-/** A major or regional whose last day (end_date, else start_date) is before `today`. Online events never end. */
-export function isOver(event: EventRecord, today: string): boolean {
+/** The visitor's own date, YYYY-MM-DD, in their time zone. */
+export function localToday(now: Date = new Date()): string {
+  return localDate(now) ?? "";
+}
+
+/**
+ * A major or regional whose end (end_at, else start_at) has passed at `now` (milliseconds,
+ * as Date.now() gives). A moment, so the same for every visitor. Online events never end.
+ */
+export function isOver(event: EventRecord, now: number): boolean {
   if (event.type === "online") return false;
-  const last = event.end_date ?? event.start_date;
-  return last !== undefined && last < today;
+  const last = event.end_at ?? event.start_at;
+  return last !== undefined && Date.parse(last) < now;
 }
 
 const byName = (a: EventRecord, b: EventRecord) => a.name.localeCompare(b.name, "en", { sensitivity: "base" }) || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
@@ -102,16 +118,17 @@ export interface RegionEvents {
 
 /**
  * One region's band: the next major, the next regional, and the online events by name.
- * Majors and regionals that are over are left out, and so is one with no start_date — a
- * record the API should never send, which would otherwise take a slot ahead of a real event.
- * Past events, and the majors behind the next one, are not shown and not reachable.
+ * Majors and regionals that are over at `now` are left out, and so is one with no start_at —
+ * a record the API should never send, which would otherwise take a slot ahead of a real event.
+ * Past events, and the majors behind the next one, are not shown and not reachable. The shared
+ * rules keep every start_at in one UTC format, so the strings sort as the times do.
  */
-export function regionEvents(events: readonly EventRecord[], region: RegionId, today: string): RegionEvents {
-  const here = events.filter((event) => event.region === region && !isOver(event, today));
+export function regionEvents(events: readonly EventRecord[], region: RegionId, now: number): RegionEvents {
+  const here = events.filter((event) => event.region === region && !isOver(event, now));
   const soonest = (type: EventType) =>
     here
-      .filter((event) => event.type === type && event.start_date !== undefined)
-      .sort((a, b) => (a.start_date! < b.start_date! ? -1 : a.start_date! > b.start_date! ? 1 : byName(a, b)))[0];
+      .filter((event) => event.type === type && event.start_at !== undefined)
+      .sort((a, b) => (a.start_at! < b.start_at! ? -1 : a.start_at! > b.start_at! ? 1 : byName(a, b)))[0];
   const nextMajor = soonest("major");
   const nextRegional = soonest("regional");
   const online = here.filter((event) => event.type === "online").sort(byName);
@@ -145,11 +162,12 @@ const away = (count: number, unit: string) => `In ${count} ${unit}${count === 1 
 /**
  * How close a dated event is, for the card's corner: `Today` (it has started and isn't
  * over), `Tomorrow`, `This weekend` (the Saturday or Sunday ending this week), then days,
- * weeks, months and years away. No new data: it is `start_date` against `today`. Nothing
- * at all when there is no usable start date, so an online event and a broken record show
- * no line rather than a wrong one.
+ * weeks, months and years away. No new data: it is the visitor's date of `startAt` (a UTC
+ * time) against `today` (theirs, YYYY-MM-DD). Nothing at all when there is no usable start,
+ * so an online event and a broken record show no line rather than a wrong one.
  */
-export function proximityLine(start: string | undefined, today: string): string | undefined {
+export function proximityLine(startAt: string | undefined, today: string): string | undefined {
+  const start = startAt === undefined ? undefined : localDate(startAt);
   const days = start === undefined ? undefined : daysBetween(today, start);
   if (days === undefined) return undefined;
   if (days <= 0) return "Today";
@@ -165,42 +183,74 @@ export function proximityLine(start: string | undefined, today: string): string 
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
+/** [year, month, day] of a UTC time on the visitor's calendar, or undefined when it isn't a time. */
+function localDay(at: string): [number, number, number] | undefined {
+  const date = localDate(at);
+  return date === undefined ? undefined : (date.split("-").map(Number) as [number, number, number]);
+}
+
 /**
- * "Mar 14, 2030"; "Mar 14–16, 2030"; "Aug 30 – Sep 1, 2030"; "Dec 30, 2030 – Jan 2, 2031".
- * Written out here rather than with the browser's locale, so every visitor sees the same.
+ * The days a major or regional runs, on the visitor's calendar: "Mar 14, 2030";
+ * "Mar 14–16, 2030"; "Aug 30 – Sep 1, 2030"; "Dec 30, 2030 – Jan 2, 2031". The days are
+ * theirs (localDate); the words are written out here rather than in the browser's locale,
+ * so every visitor reads the same English. Undefined when `startAt` isn't a time.
  */
-export function formatDates(start: string, end?: string): string {
-  const [sy, sm, sd] = start.split("-").map(Number) as [number, number, number];
+export function formatDates(startAt: string, endAt?: string): string | undefined {
+  const start = localDay(startAt);
+  if (!start) return undefined;
+  const [sy, sm, sd] = start;
   const month = (m: number) => MONTHS[m - 1] ?? "";
-  if (!end || end === start) return `${month(sm)} ${sd}, ${sy}`;
-  const [ey, em, ed] = end.split("-").map(Number) as [number, number, number];
+  const end = endAt === undefined ? undefined : localDay(endAt);
+  if (!end || end.join() === start.join()) return `${month(sm)} ${sd}, ${sy}`;
+  const [ey, em, ed] = end;
   if (sy !== ey) return `${month(sm)} ${sd}, ${sy} – ${month(em)} ${ed}, ${ey}`;
   if (sm !== em) return `${month(sm)} ${sd} – ${month(em)} ${ed}, ${sy}`;
   return `${month(sm)} ${sd}–${ed}, ${sy}`;
 }
 
-/** The three lines of a card's date block: `MAR` over `14`, with `–16` (or `–SEP 1`) beneath for a range. */
+/**
+ * When it starts on the visitor's clock, with their zone's short name so nobody reads it as
+ * the organizer's: "10:00 AM CDT", "1:00 AM GMT+9". Intl.DateTimeFormat in the visitor's own
+ * zone; any space it puts in (some versions use a narrow one before AM) becomes a plain one.
+ */
+export function startTime(startAt: string): string | undefined {
+  const time = new Date(startAt);
+  if (Number.isNaN(time.getTime())) return undefined;
+  return new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit", timeZoneName: "short" }).format(time).replace(/\s+/g, " ");
+}
+
+/** The three lines of a card's date block: `MAR` over `14`, with `–16` (or `–SEP 01`) beneath for a range. */
 export interface DateBlock {
   month: string;
   day: string;
   through?: string;
 }
 
-/** The date block an event card's media slot holds. An unknown month leaves its name empty rather than reading "undefined". */
-export function dateBlock(start: string, end?: string): DateBlock {
-  const [, sm, sd] = start.split("-").map(Number) as [number, number, number];
+/** The date block an event card's media slot holds, on the visitor's calendar; undefined when `startAt` isn't a time. */
+export function dateBlock(startAt: string, endAt?: string): DateBlock | undefined {
+  const start = localDay(startAt);
+  if (!start) return undefined;
+  const [, sm, sd] = start;
   const month = (m: number) => (MONTHS[m - 1] ?? "").toUpperCase();
   const day = (d: number) => String(d).padStart(2, "0");
   const block: DateBlock = { month: month(sm), day: day(sd) };
-  if (!end || end === start) return block;
-  const [, em, ed] = end.split("-").map(Number) as [number, number, number];
+  const end = endAt === undefined ? undefined : localDay(endAt);
+  if (!end || end.join() === start.join()) return block;
+  const [, em, ed] = end;
   return { ...block, through: em === sm ? `–${day(ed)}` : `–${month(em)} ${day(ed)}` };
 }
 
-/** The card's and modal's second line: the type, then the frequency (online) or the dates. */
+/**
+ * The modal's second line: the type, then the frequency (online) or the days and the start
+ * time on the visitor's own calendar and clock: "Major · Mar 14–16, 2030 · Starts 10:00 AM CDT".
+ */
 export function whenLine(event: EventRecord): string {
-  const when = event.type === "online" ? event.frequency : event.start_date ? formatDates(event.start_date, event.end_date) : undefined;
-  return when ? `${TYPE_LABELS[event.type]} · ${when}` : TYPE_LABELS[event.type];
+  const type = TYPE_LABELS[event.type];
+  if (event.type === "online") return event.frequency ? `${type} · ${event.frequency}` : type;
+  const days = event.start_at === undefined ? undefined : formatDates(event.start_at, event.end_at);
+  if (days === undefined) return type;
+  // PLACEHOLDER: wording ("Starts")
+  return `${type} · ${days} · Starts ${startTime(event.start_at!)}`;
 }
 
 /** The host's Discord profile, which opens in Discord. */

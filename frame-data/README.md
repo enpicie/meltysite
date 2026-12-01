@@ -161,15 +161,15 @@ The same Lambda answers the site's events page (`site/src/pages/Events.tsx`), re
 table Teatime writes (`teatime-data-prod`; `docs/events-design.md`). It returns
 `{ "events": [ ... ], "generatedAt": "..." }`, and shares everything above: methods, CORS,
 caching, gzip, the memory cache and the error shape (its 500 text is its own). Only `EVENT#`
-records under an `ORG#` key leave; organizer `PROFILE`s and the `CONFIG` record never do.
+records under an `ORG#` key leave; organizer `PROFILE`s and any other record never do.
 Each event goes through `site-shared/events.ts`, which the page applies again: an unknown
-type or region, a missing required field, or a major or regional with no start date or no
-usable event link leaves a record out (logged as a warning); every field the page doesn't
+type or region, a missing required field, or a major or regional with no start time
+(`start_at`, UTC) or no usable event link leaves a record out (logged as a warning); every field the page doesn't
 list, and a link that isn't `https` on the host list, is dropped; long text is cut. The
 handler picks the endpoint by the path's last segment (`createRouter` in `api/src/handler.ts`).
 
 In fixture mode the dev API serves `api/dev/events-fixture.json` (fictional events, plus a
-PROFILE, a CONFIG and a bad record that never reach the page); in `dynamodb` mode it reads
+PROFILE and a bad record that never reach the page); in `dynamodb` mode it reads
 `teatime-data-prod`.
 
 ### Settings

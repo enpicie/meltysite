@@ -34,8 +34,8 @@ function record(id: string, fields: RawItem): RawItem {
 
 const online = (id: string, name: string, region = "north-america") =>
   record(id, { type: "online", region, name, host_name: "Host", host_discord_id: "100000000000000001", frequency: "Every Monday" });
-const major = (id: string, name: string, start_date: string, region = "north-america") =>
-  record(id, { type: "major", region, name, start_date, event_url: "https://www.start.gg/tournament/x" });
+const major = (id: string, name: string, start_at: string, region = "north-america") =>
+  record(id, { type: "major", region, name, start_at, event_url: "https://www.start.gg/tournament/x" });
 
 const quietLog = { error: vi.fn(), warn: vi.fn() };
 afterEach(() => {
@@ -51,21 +51,21 @@ describe("isEventItem", () => {
   it("is an organizer's EVENT# record and nothing else", () => {
     expect(isEventItem({ PK: "ORG#d1", SK: "EVENT#a" })).toBe(true);
     expect(isEventItem({ PK: "ORG#d1", SK: "PROFILE" })).toBe(false);
-    expect(isEventItem({ PK: "CONFIG", SK: "CONFIG" })).toBe(false);
-    expect(isEventItem({ PK: "CONFIG", SK: "EVENT#a" })).toBe(false);
+    expect(isEventItem({ PK: "SETTINGS", SK: "SETTINGS" })).toBe(false);
+    expect(isEventItem({ PK: "SETTINGS", SK: "EVENT#a" })).toBe(false);
     expect(isEventItem({ SK: "EVENT#a" })).toBe(false);
     expect(isEventItem({ PK: "ORG#d1" })).toBe(false);
   });
 });
 
 describe("normalizeEvents", () => {
-  it("never lets a PROFILE or CONFIG record out, even one that looks like an event", () => {
+  it("never lets a PROFILE or any record outside an organizer's events out, even one that looks like an event", () => {
     const profile = { PK: "ORG#d1", SK: "PROFILE", key_hash: "secret-hash", type: "online", region: "emea", name: "Profile", frequency: "x" };
-    const config = { PK: "CONFIG", SK: "CONFIG", admin_discord_ids: ["1"], type: "online", region: "emea", name: "Config", frequency: "x" };
-    const { events, skipped } = normalizeEvents([profile, config, online("a", "Real")]);
+    const other = { PK: "SETTINGS", SK: "EVENT#a", secret: "other-secret", type: "online", region: "emea", name: "Other", frequency: "x" };
+    const { events, skipped } = normalizeEvents([profile, other, online("a", "Real")]);
     expect(events.map((e) => e.name)).toEqual(["Real"]);
     expect(skipped).toBe(0);
-    expect(JSON.stringify(events)).not.toMatch(/secret-hash|admin_discord_ids|Profile|Config/);
+    expect(JSON.stringify(events)).not.toMatch(/secret-hash|other-secret|Profile|Other/);
   });
 
   it("counts the event records the rules leave out", () => {
@@ -73,10 +73,10 @@ describe("normalizeEvents", () => {
     expect(normalizeEvents([online("a", "Good"), bad])).toEqual({ events: [expect.objectContaining({ name: "Good" })], skipped: 1 });
   });
 
-  it("orders by region, then name, then start date, whatever order Scan returned", () => {
-    const items = [online("1", "B", "emea"), major("2", "A", "2030-01-02", "emea"), online("3", "Z"), major("4", "A", "2030-01-01", "emea")];
-    const names = (list: RawItem[]) => normalizeEvents(list).events.map((e) => `${e.region}/${e.name}/${e.start_date ?? ""}`);
-    expect(names(items)).toEqual(["north-america/Z/", "emea/A/2030-01-01", "emea/A/2030-01-02", "emea/B/"]);
+  it("orders by region, then name, then start time, whatever order Scan returned", () => {
+    const items = [online("1", "B", "emea"), major("2", "A", "2030-01-01T18:00:00Z", "emea"), online("3", "Z"), major("4", "A", "2030-01-01T09:00:00Z", "emea")];
+    const names = (list: RawItem[]) => normalizeEvents(list).events.map((e) => `${e.region}/${e.name}/${e.start_at ?? ""}`);
+    expect(names(items)).toEqual(["north-america/Z/", "emea/A/2030-01-01T09:00:00Z", "emea/A/2030-01-01T18:00:00Z", "emea/B/"]);
     expect(names([...items].reverse())).toEqual(names(items));
   });
 });
@@ -204,14 +204,15 @@ describe("fixtureFileScan", () => {
 describe("the example events (api/dev/events-fixture.json)", () => {
   const file = fileURLToPath(new URL("../api/dev/events-fixture.json", import.meta.url));
 
-  it("covers every type, every region but one, a past major, a bad record, and a PROFILE and CONFIG that never leave", async () => {
+  it("covers every type, every region but one, a past major, a bad record, and a PROFILE that never leaves", async () => {
     const raw = await scanAll(fixtureFileScan(file));
     const { events, skipped } = normalizeEvents(raw);
     expect(new Set(events.map((e) => e.type))).toEqual(new Set(["online", "major", "regional"]));
     expect(new Set(events.map((e) => e.region)).size).toBe(4);
-    expect(events.some((e) => e.type === "major" && (e.end_date ?? e.start_date)! < "2026-11-30")).toBe(true);
+    expect(events.some((e) => e.type === "major" && (e.end_at ?? e.start_at)! < "2026-11-30T00:00:00Z")).toBe(true);
+    expect(events.filter((e) => e.type !== "online").every((e) => e.start_at && e.end_at)).toBe(true);
     expect(skipped).toBe(1);
-    expect(raw.some((item) => item.SK === "PROFILE") && raw.some((item) => item.SK === "CONFIG")).toBe(true);
-    expect(JSON.stringify(events)).not.toMatch(/key_hash|admin_discord_ids|organizer_role_id/);
+    expect(raw.some((item) => item.SK === "PROFILE")).toBe(true);
+    expect(JSON.stringify(events)).not.toMatch(/key_hash/);
   });
 });

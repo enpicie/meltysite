@@ -11,25 +11,52 @@
 import { DISCORD, type DiscordRegion } from "meltysite-site-shared/config";
 import type { EventRecord } from "meltysite-site-shared/events";
 import { renderToStaticMarkup } from "react-dom/server";
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { dateBlock, fetchEvents, formatDates, isOver, LoadError, localToday, proximityLine, regionEvents, regionTabs, whenLine } from "../src/events.ts";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { dateBlock, fetchEvents, formatDates, isOver, LoadError, localDate, localToday, proximityLine, regionEvents, regionTabs, startTime, whenLine } from "../src/events.ts";
 import { EventCard, EventDetails, EventRow, Events, EventsView, type EventsLoad } from "../src/pages/Events.tsx";
 import { escapeHtml } from "./withConfig.ts";
 
+// The visitor's zone, for every test here: Chicago, behind UTC (6 hours in winter, 5 in
+// summer), so a UTC date is never right by accident (CI runs in UTC). Node applies a change
+// to process.env.TZ at once, to Date and to Intl.DateTimeFormat.
+const ZONE = process.env.TZ;
+const VISITOR = "America/Chicago";
+const restoreZone = () => {
+  if (ZONE === undefined) delete process.env.TZ;
+  else process.env.TZ = ZONE;
+};
+beforeAll(() => {
+  process.env.TZ = VISITOR;
+});
+afterAll(restoreZone);
+/** Runs `check` as a visitor in `zone`, then goes back to Chicago. */
+const inZone = (zone: string, check: () => void) => {
+  process.env.TZ = zone;
+  try {
+    check();
+  } finally {
+    process.env.TZ = VISITOR;
+  }
+};
+
 const noop = () => {};
 const TODAY = "2026-11-30"; // a Monday, so the weekend that ends this week is Dec 5 and 6
+const NOW = Date.parse("2026-11-30T18:00:00Z"); // noon that Monday in Chicago
 
+/** A UTC time on `date`: 16:00 UTC, which is 10 or 11 in the morning of that day in Chicago. */
+const at = (date: string) => `${date}T16:00:00Z`;
 const online = (name: string, extra: Partial<EventRecord> = {}): EventRecord => ({ type: "online", region: "north-america", name, frequency: "Every Monday", ...extra });
-const dated = (name: string, start_date: string, extra: Partial<EventRecord> = {}): EventRecord => ({
+/** A major starting at 16:00 UTC on `date` (see `at`). */
+const dated = (name: string, date: string, extra: Partial<EventRecord> = {}): EventRecord => ({
   type: "major",
   region: "north-america",
   name,
-  start_date,
+  start_at: at(date),
   event_url: "https://www.start.gg/tournament/x",
   ...extra,
 });
 
-const view = (load: EventsLoad) => renderToStaticMarkup(<EventsView load={load} today={TODAY} onRetry={noop} />);
+const view = (load: EventsLoad) => renderToStaticMarkup(<EventsView load={load} now={NOW} onRetry={noop} />);
 /** Each region's band, by region id: the markup inside it (no band holds another). */
 const bands = (html: string) =>
   Object.fromEntries([...html.matchAll(/<section class="band" id="events-([^"]+)"[^>]*>(.*?)<\/section>/g)].map((m) => [m[1]!, m[2]!]));
@@ -57,38 +84,51 @@ describe("regionTabs", () => {
   });
 });
 
-describe("localToday", () => {
-  // A zone behind UTC, so local and UTC dates differ late in the evening, whatever zone the
-  // tests run in (CI's is UTC). Node applies a change to process.env.TZ at once.
-  const zone = process.env.TZ;
-  afterEach(() => {
-    if (zone === undefined) delete process.env.TZ;
-    else process.env.TZ = zone;
-  });
-
+describe("localToday and localDate", () => {
   it("is the visitor's local date, not UTC's", () => {
-    process.env.TZ = "America/Chicago";
     expect(localToday(new Date("2026-01-06T05:30:00Z"))).toBe("2026-01-05");
     expect(localToday(new Date("2026-12-31T06:00:00Z"))).toBe("2026-12-31");
+  });
+
+  it("puts a UTC time on the visitor's own calendar, wherever they are", () => {
+    // 03:00 UTC on Dec 1 is still the evening of Nov 30 in Chicago, and already Dec 1 in Tokyo.
+    expect(localDate("2026-12-01T03:00:00Z")).toBe("2026-11-30");
+    inZone("Asia/Tokyo", () => expect(localDate("2026-12-01T03:00:00Z")).toBe("2026-12-01"));
+    inZone("UTC", () => expect(localDate("2026-12-01T03:00:00Z")).toBe("2026-12-01"));
+  });
+
+  it("is nothing for a value that isn't a time", () => {
+    expect(localDate("soon")).toBeUndefined();
+    expect(localDate(new Date(Number.NaN))).toBeUndefined();
   });
 });
 
 describe("expiry", () => {
-  it("hides a major or regional once its last day is before today", () => {
-    expect(isOver(dated("A", "2026-11-28", { end_date: "2026-11-29" }), TODAY)).toBe(true);
-    expect(isOver(dated("A", "2026-11-28", { end_date: TODAY }), TODAY)).toBe(false);
-    expect(isOver(dated("A", "2026-11-29"), TODAY)).toBe(true);
-    expect(isOver(dated("A", TODAY), TODAY)).toBe(false);
-    expect(isOver(dated("A", "2026-11-29", { type: "regional" }), TODAY)).toBe(true);
+  it("hides a major or regional once its end_at has passed", () => {
+    expect(isOver(dated("A", "2026-11-28", { end_at: at("2026-11-29") }), NOW)).toBe(true);
+    expect(isOver(dated("A", "2026-11-28", { end_at: "2026-11-30T17:59:59Z" }), NOW)).toBe(true);
+    expect(isOver(dated("A", "2026-11-28", { end_at: "2026-11-30T18:00:01Z" }), NOW)).toBe(false);
+    expect(isOver(dated("A", "2026-11-28", { type: "regional", end_at: at("2026-11-29") }), NOW)).toBe(true);
   });
 
-  it("uses end_date, not start_date, when there is one", () => {
-    expect(isOver(dated("A", "2026-11-01", { end_date: "2026-12-02" }), TODAY)).toBe(false);
+  it("uses start_at when there is no end_at", () => {
+    expect(isOver(dated("A", "2026-11-29"), NOW)).toBe(true);
+    expect(isOver({ ...dated("A", TODAY), start_at: "2026-11-30T17:00:00Z" }, NOW)).toBe(true);
+    expect(isOver({ ...dated("A", TODAY), start_at: "2026-11-30T19:00:00Z" }, NOW)).toBe(false);
   });
 
-  it("never hides an online event, even one carrying an old date", () => {
-    expect(isOver(online("A"), TODAY)).toBe(false);
-    expect(isOver(online("A", { start_date: "2020-01-01", end_date: "2020-01-02" }), TODAY)).toBe(false);
+  it("uses end_at, not start_at, when there is one", () => {
+    expect(isOver(dated("A", "2026-11-01", { end_at: at("2026-12-02") }), NOW)).toBe(false);
+  });
+
+  it("is the same moment for every visitor, wherever they are", () => {
+    const event = dated("A", "2026-11-28", { end_at: "2026-11-30T17:59:59Z" });
+    for (const zone of ["Asia/Tokyo", "Pacific/Honolulu", "UTC"]) inZone(zone, () => expect(isOver(event, NOW), zone).toBe(true));
+  });
+
+  it("never hides an online event, even one carrying an old time", () => {
+    expect(isOver(online("A"), NOW)).toBe(false);
+    expect(isOver(online("A", { start_at: at("2020-01-01"), end_at: at("2020-01-02") }), NOW)).toBe(false);
   });
 });
 
@@ -104,7 +144,7 @@ describe("regionEvents", () => {
     dated("Past Major", "2026-01-01"),
     online("Elsewhere", { region: "emea" }),
   ];
-  const here = regionEvents(events, "north-america", TODAY);
+  const here = regionEvents(events, "north-america", NOW);
 
   it("takes the soonest major and the soonest regional that aren't over, one each", () => {
     expect(here.nextMajor?.name).toBe("Sooner Major");
@@ -116,15 +156,15 @@ describe("regionEvents", () => {
     expect(here.nextMajor?.name).not.toBe("Past Major");
   });
 
-  it("breaks a tie on the same start date by name, ignoring case", () => {
+  it("breaks a tie on the same start time by name, ignoring case", () => {
     const same = [dated("same day b", "2030-03-01"), dated("Same Day A", "2030-03-01")];
-    expect(regionEvents(same, "north-america", TODAY).nextMajor?.name).toBe("Same Day A");
+    expect(regionEvents(same, "north-america", NOW).nextMajor?.name).toBe("Same Day A");
   });
 
-  it("never lets a dated event with no start_date take a slot", () => {
+  it("never lets a dated event with no start_at take a slot", () => {
     const broken = { type: "major", region: "north-america", name: "No Date" } as EventRecord;
-    expect(regionEvents([broken], "north-america", TODAY).nextMajor).toBeUndefined();
-    expect(regionEvents([broken, dated("Real", "2030-03-01")], "north-america", TODAY).nextMajor?.name).toBe("Real");
+    expect(regionEvents([broken], "north-america", NOW).nextMajor).toBeUndefined();
+    expect(regionEvents([broken, dated("Real", "2030-03-01")], "north-america", NOW).nextMajor?.name).toBe("Real");
   });
 
   it("lists the region's online events by name, ignoring case", () => {
@@ -132,20 +172,20 @@ describe("regionEvents", () => {
   });
 
   it("is only this region", () => {
-    const emea = regionEvents(events, "emea", TODAY);
+    const emea = regionEvents(events, "emea", NOW);
     expect(names(emea.online)).toEqual(["Elsewhere"]);
     expect(emea.nextMajor).toBeUndefined();
   });
 
   it("gives a region with a major but no regional only the major", () => {
-    const split = regionEvents([dated("Only Major", "2030-03-01"), online("Weekly")], "north-america", TODAY);
+    const split = regionEvents([dated("Only Major", "2030-03-01"), online("Weekly")], "north-america", NOW);
     expect(split.nextMajor?.name).toBe("Only Major");
     expect(split.nextRegional).toBeUndefined();
     expect(split.count).toBe(2);
   });
 
   it("gives a region with neither nothing, and a count of 0", () => {
-    expect(regionEvents(events, "asia", TODAY)).toEqual({ nextMajor: undefined, nextRegional: undefined, online: [], count: 0 });
+    expect(regionEvents(events, "asia", NOW)).toEqual({ nextMajor: undefined, nextRegional: undefined, online: [], count: 0 });
   });
 
   it("counts exactly what the band shows, so a pill can't disagree with it", () => {
@@ -167,26 +207,32 @@ describe("proximityLine", () => {
     ["2027-02-01", "In 2 months"],
     ["2027-10-31", "In 11 months"],
     ["2030-03-14", "In 3 years"],
-  ])("reads %s as %j", (start, line) => {
-    expect(proximityLine(start, TODAY)).toBe(line);
+  ])("reads a start on %s as %j", (date, line) => {
+    expect(proximityLine(at(date), TODAY)).toBe(line);
   });
 
   it("says Today for an event that has already started and isn't over", () => {
-    expect(proximityLine("2026-11-28", TODAY)).toBe("Today");
+    expect(proximityLine(at("2026-11-28"), TODAY)).toBe("Today");
   });
 
-  it("is nothing at all with no date, or a date that isn't one", () => {
+  it("reads the start on the visitor's own calendar", () => {
+    // 03:00 UTC on Dec 1: the evening of Nov 30 in Chicago, the morning of Dec 1 in Tokyo.
+    expect(proximityLine("2026-12-01T03:00:00Z", TODAY)).toBe("Today");
+    inZone("Asia/Tokyo", () => expect(proximityLine("2026-12-01T03:00:00Z", TODAY)).toBe("Tomorrow"));
+  });
+
+  it("is nothing at all with no start, or a start or today that isn't one", () => {
     expect(proximityLine(undefined, TODAY)).toBeUndefined();
     expect(proximityLine("soon", TODAY)).toBeUndefined();
-    expect(proximityLine("2026-12-05", "not-a-date")).toBeUndefined();
+    expect(proximityLine(at("2026-12-05"), "not-a-date")).toBeUndefined();
   });
 
   it("reads the weekend from the visitor's own week, not from a fixed day", () => {
     // Sunday 2026-12-06: the coming Saturday is next week's, so it is not "this weekend".
-    expect(proximityLine("2026-12-12", "2026-12-06")).toBe("In 6 days");
+    expect(proximityLine(at("2026-12-12"), "2026-12-06")).toBe("In 6 days");
     // Friday 2026-12-04: tomorrow wins over the weekend, and the Sunday is this weekend.
-    expect(proximityLine("2026-12-05", "2026-12-04")).toBe("Tomorrow");
-    expect(proximityLine("2026-12-06", "2026-12-04")).toBe("This weekend");
+    expect(proximityLine(at("2026-12-05"), "2026-12-04")).toBe("Tomorrow");
+    expect(proximityLine(at("2026-12-06"), "2026-12-04")).toBe("This weekend");
   });
 });
 
@@ -198,15 +244,26 @@ describe("dateBlock", () => {
     ["2030-08-30", "2030-09-01", { month: "AUG", day: "30", through: "–SEP 01" }],
     ["2030-12-30", "2031-01-02", { month: "DEC", day: "30", through: "–JAN 02" }],
   ])("writes %s to %s as %j", (start, end, block) => {
-    expect(dateBlock(start, end)).toEqual(block);
+    expect(dateBlock(at(start), end && at(end))).toEqual(block);
   });
 
-  it("leaves the month empty, never the word undefined, when the month isn't a month", () => {
-    expect(dateBlock("2030-13-01")).toEqual({ month: "", day: "01" });
+  it("shows the visitor's days, not UTC's", () => {
+    // 02:00 UTC on Mar 15 to 04:00 UTC on Mar 17 is the evening of Mar 14 to the night of Mar 16 in Chicago.
+    expect(dateBlock("2030-03-15T02:00:00Z", "2030-03-17T04:00:00Z")).toEqual({ month: "MAR", day: "14", through: "–16" });
+    inZone("UTC", () => expect(dateBlock("2030-03-15T02:00:00Z", "2030-03-17T04:00:00Z")).toEqual({ month: "MAR", day: "15", through: "–17" }));
+  });
+
+  it("is one day, with no range, when start and end fall on the same day for the visitor", () => {
+    expect(dateBlock("2030-03-14T14:00:00Z", "2030-03-15T04:00:00Z")).toEqual({ month: "MAR", day: "14" });
+  });
+
+  it("is nothing, never the word undefined, when the start isn't a time", () => {
+    expect(dateBlock("soon")).toBeUndefined();
+    expect(dateBlock(at("2030-03-14"), "soon")).toEqual({ month: "MAR", day: "14" });
   });
 });
 
-describe("formatDates and whenLine", () => {
+describe("formatDates, startTime and whenLine", () => {
   it.each([
     ["2030-03-14", undefined, "Mar 14, 2030"],
     ["2030-03-14", "2030-03-14", "Mar 14, 2030"],
@@ -214,12 +271,27 @@ describe("formatDates and whenLine", () => {
     ["2030-08-30", "2030-09-01", "Aug 30 – Sep 1, 2030"],
     ["2030-12-30", "2031-01-02", "Dec 30, 2030 – Jan 2, 2031"],
   ])("writes %s to %s as %j", (start, end, text) => {
-    expect(formatDates(start, end)).toBe(text);
+    expect(formatDates(at(start), end && at(end))).toBe(text);
   });
 
-  it("is the type, then the frequency or the dates", () => {
+  it("writes the visitor's days, not UTC's", () => {
+    // Aug 31 02:00 UTC to Sep 1 04:00 UTC is Aug 30 evening to Aug 31 night in Chicago.
+    expect(formatDates("2030-08-31T02:00:00Z", "2030-09-01T04:00:00Z")).toBe("Aug 30–31, 2030");
+    inZone("UTC", () => expect(formatDates("2030-08-31T02:00:00Z", "2030-09-01T04:00:00Z")).toBe("Aug 31 – Sep 1, 2030"));
+    expect(formatDates("soon")).toBeUndefined();
+  });
+
+  it("writes the start on the visitor's clock, naming their zone", () => {
+    expect(startTime("2030-03-14T16:00:00Z")).toBe("11:00 AM CDT"); // summer time in Chicago from Mar 10, 2030
+    expect(startTime("2026-12-05T16:00:00Z")).toBe("10:00 AM CST");
+    inZone("Asia/Tokyo", () => expect(startTime("2030-03-14T16:00:00Z")).toBe("1:00 AM GMT+9"));
+    expect(startTime("soon")).toBeUndefined();
+  });
+
+  it("is the type, then the frequency, or the days and the start time", () => {
     expect(whenLine(online("A"))).toBe("Online · Every Monday");
-    expect(whenLine(dated("A", "2030-03-14", { type: "regional", end_date: "2030-03-15" }))).toBe("Regional · Mar 14–15, 2030");
+    expect(whenLine(dated("A", "2030-03-14", { type: "regional", end_at: at("2030-03-15") }))).toBe("Regional · Mar 14–15, 2030 · Starts 11:00 AM CDT");
+    expect(whenLine(dated("A", "2030-03-14", { start_at: "soon" }))).toBe("Major");
   });
 });
 
@@ -242,7 +314,7 @@ describe("the page", () => {
 
   it("calls onRetry from its Try again button", () => {
     const onRetry = vi.fn();
-    const element = EventsView({ load: { status: "error", message: "x" }, today: TODAY, onRetry });
+    const element = EventsView({ load: { status: "error", message: "x" }, now: NOW, onRetry });
     const button = findElement(element, (el) => el.type === "button");
     (button?.props as { onClick: () => void }).onClick();
     expect(onRetry).toHaveBeenCalledOnce();
@@ -321,7 +393,7 @@ describe("the page", () => {
 
 describe("a card and a row", () => {
   it("is a card with the date block, the name, the host, the type and how close it is, opening a closed modal", () => {
-    const html = renderToStaticMarkup(<EventCard event={dated("Example Major", "2030-03-14", { end_date: "2030-03-16", host_name: "Example Host" })} titleId="t" today={TODAY} />);
+    const html = renderToStaticMarkup(<EventCard event={dated("Example Major", "2030-03-14", { end_at: at("2030-03-16"), host_name: "Example Host" })} titleId="t" today={TODAY} />);
     expect(html).toBe(
       '<button type="button" class="item-card" aria-haspopup="dialog">' +
         '<span class="item-media"><span class="date-block"><span class="date-month">MAR</span><span class="date-day">14</span><span class="date-through">–16</span></span></span>' +
@@ -354,7 +426,7 @@ describe("a card and a row", () => {
     const event = online(attack, { host_name: attack, frequency: attack, description: attack });
     const rendered = [
       renderToStaticMarkup(<EventRow event={event} titleId="t" />),
-      renderToStaticMarkup(<EventCard event={{ ...event, type: "major", start_date: "2030-03-14" }} titleId="t" today={TODAY} />),
+      renderToStaticMarkup(<EventCard event={{ ...event, type: "major", start_at: at("2030-03-14") }} titleId="t" today={TODAY} />),
       renderToStaticMarkup(<EventDetails event={event} titleId="t" onClose={noop} />),
     ];
     for (const html of rendered) {

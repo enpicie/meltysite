@@ -33,11 +33,11 @@ export function Events() {
     return () => controller.abort();
   }, [attempt]);
 
-  return <EventsView load={load} today={localToday()} onRetry={() => setAttempt((n) => n + 1)} />;
+  return <EventsView load={load} now={Date.now()} onRetry={() => setAttempt((n) => n + 1)} />;
 }
 
-/** The page for one state of the load; `today` is the visitor's date (YYYY-MM-DD). */
-export function EventsView({ load, today, onRetry }: { load: EventsLoad; today: string; onRetry: () => void }) {
+/** The page for one state of the load; `now` is the moment it is drawn (Date.now()). */
+export function EventsView({ load, now, onRetry }: { load: EventsLoad; now: number; onRetry: () => void }) {
   return (
     <Panel title="Events" action={<SubmitEvent className="big" />} wide>
       {/* PLACEHOLDER: intro copy */}
@@ -61,7 +61,7 @@ export function EventsView({ load, today, onRetry }: { load: EventsLoad; today: 
           </div>
         </>
       )}
-      {load.status === "ready" && <EventBands events={load.events} today={today} />}
+      {load.status === "ready" && <EventBands events={load.events} now={now} />}
     </Panel>
   );
 }
@@ -80,11 +80,13 @@ function SubmitEvent({ className }: { className: string }) {
  * The pills and the bands they filter: every region, in the home page's Discord order, each
  * split once. A region's pill count and its band come from that one split, so they can
  * never disagree. `All regions` shows every band; a region shows its own, and the band
- * index is per page, in display order.
+ * index is per page, in display order. An event is over at `now` the same moment for everyone;
+ * how close one is reads from the visitor's own date.
  */
-export function EventBands({ events, today }: { events: readonly EventRecord[]; today: string }) {
+export function EventBands({ events, now }: { events: readonly EventRecord[]; now: number }) {
   const [region, setRegion] = useState<RegionId | null>(null);
-  const bands = regionTabs().map((tab) => ({ ...tab, shown: regionEvents(events, tab.id, today) }));
+  const today = localToday(new Date(now));
+  const bands = regionTabs().map((tab) => ({ ...tab, shown: regionEvents(events, tab.id, now) }));
   const here = region === null ? bands : bands.filter((band) => band.id === region);
   return (
     <>
@@ -135,7 +137,7 @@ function RegionBand({ index, region, name, shown, today }: { index: number; regi
 
 /** A dated event's card: its date block, its name, its host, its type and how close it is. */
 export function EventCard({ event, titleId, today }: { event: EventRecord; titleId: string; today: string }) {
-  const block = event.start_date ? dateBlock(event.start_date, event.end_date) : undefined;
+  const block = event.start_at ? dateBlock(event.start_at, event.end_at) : undefined;
   return (
     <ItemCard
       media={block && <DateBlock block={block} />}
@@ -143,7 +145,7 @@ export function EventCard({ event, titleId, today }: { event: EventRecord; title
       // PLACEHOLDER: wording
       lines={[event.host_name && `Hosted by ${event.host_name}`]}
       badge={TYPE_LABELS[event.type]}
-      note={proximityLine(event.start_date, today)}
+      note={proximityLine(event.start_at, today)}
       titleId={titleId}
       content={(close) => <EventDetails event={event} titleId={titleId} onClose={close} />}
     />
@@ -166,7 +168,7 @@ function DateBlock({ block }: { block: DateBlockText }) {
   );
 }
 
-/** The modal: the type and frequency or dates, the host (linked to their Discord profile), the description, the links. */
+/** The modal: the type and frequency or days and start time, the host (linked to their Discord profile), the description, the links. */
 export function EventDetails({ event, titleId, onClose }: { event: EventRecord; titleId: string; onClose: () => void }) {
   return (
     <ModalBody titleId={titleId} title={event.name} onClose={onClose}>

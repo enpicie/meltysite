@@ -36,7 +36,7 @@ export const TEXT_CAPS = { name: 80, host_name: 80, frequency: 60, description: 
 /** A link longer than this is dropped (cutting a link would break it). */
 export const MAX_LINK_LENGTH = 2000;
 
-/** One event as the page gets it. Online events have `frequency`; majors and regionals have dates. */
+/** One event as the page gets it. Online events have `frequency`; majors and regionals have times. */
 export interface EventRecord {
   type: EventType;
   region: RegionId;
@@ -44,10 +44,10 @@ export interface EventRecord {
   host_discord_id?: string;
   host_name?: string;
   frequency?: string;
-  /** YYYY-MM-DD */
-  start_date?: string;
-  /** YYYY-MM-DD, the last day; on or after start_date. */
-  end_date?: string;
+  /** When it starts, in UTC: YYYY-MM-DDTHH:MM:SSZ, straight from start.gg. */
+  start_at?: string;
+  /** When it ends, the same way; on or after start_at. */
+  end_at?: string;
   description?: string;
   event_url?: string;
   community_url?: string;
@@ -86,12 +86,15 @@ export function cleanLink(value: unknown): string | undefined {
   return url.href;
 }
 
-/** A real calendar date written YYYY-MM-DD, or undefined. */
-export function cleanDate(value: unknown): string | undefined {
-  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return undefined;
-  const [year, month, day] = value.split("-").map(Number) as [number, number, number];
-  const date = new Date(Date.UTC(year, month - 1, day));
-  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day ? value : undefined;
+/**
+ * A real UTC time written the one way Teatime stores it, YYYY-MM-DDTHH:MM:SSZ, or undefined.
+ * Kept strings compare as the times do.
+ */
+export function cleanTimestamp(value: unknown): string | undefined {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(value)) return undefined;
+  const time = new Date(value);
+  // A date or time that doesn't exist (Feb 30, 25:00) either fails to parse or rolls over.
+  return !Number.isNaN(time.getTime()) && time.toISOString() === value.replace("Z", ".000Z") ? value : undefined;
 }
 
 /** A Discord user id (a snowflake: 17 to 20 digits), or undefined. */
@@ -102,10 +105,10 @@ function cleanDiscordId(value: unknown): string | undefined {
 /**
  * The event as the page may show it, or null when it can't be listed:
  *   - left out: a type or region that isn't known; no name; an online event with no frequency;
- *     a major or regional with no usable start_date or no usable event_url (both required);
+ *     a major or regional with no usable start_at or no usable event_url (both required);
  *   - dropped from it: every field not on EventRecord, and the fields of the other type
- *     (an online event's dates, a major's frequency); a link that isn't https on LINK_HOSTS;
- *     a host id that isn't a Discord id; an end_date that isn't a date on or after start_date;
+ *     (an online event's times, a major's frequency); a link that isn't https on LINK_HOSTS;
+ *     a host id that isn't a Discord id; an end_at that isn't a UTC time on or after start_at;
  *   - cut: text longer than TEXT_CAPS.
  */
 export function cleanEvent(raw: unknown): EventRecord | null {
@@ -130,11 +133,11 @@ export function cleanEvent(raw: unknown): EventRecord | null {
     if (!frequency) return null;
     event.frequency = frequency;
   } else {
-    const start = cleanDate(record.start_date);
+    const start = cleanTimestamp(record.start_at);
     if (!start || !optional.event_url) return null;
-    event.start_date = start;
-    const end = cleanDate(record.end_date);
-    if (end && end >= start) event.end_date = end;
+    event.start_at = start;
+    const end = cleanTimestamp(record.end_at);
+    if (end && end >= start) event.end_at = end;
   }
 
   for (const [key, value] of Object.entries(optional)) {
