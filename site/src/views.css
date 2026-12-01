@@ -59,7 +59,8 @@ a.big.fill:hover, button.big.fill:hover { color: var(--accent-ink); background: 
 .modal-body { display: grid; gap: 18px; padding: 26px; max-height: calc(100dvh - min(10vh, 80px) - 18px); /* the dialog's, less its two 1px borders */ overflow-y: auto; }
 .modal-body p { max-width: 60ch; }
 .modal-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.modal-head h2 { font-size: 22px; letter-spacing: .12em; text-transform: uppercase; }
+/* An 80-character name with no spaces still wraps in the heading. */
+.modal-head h2 { font-size: 22px; letter-spacing: .12em; text-transform: uppercase; overflow-wrap: anywhere; }
 /* .modal-close is the same small button as the sidebar's Menu: one rule, in site.css. */
 .regions { display: grid; gap: 12px; }
 /* The panels are .stack (display: grid), which would otherwise beat the hidden attribute. */
@@ -80,8 +81,13 @@ a.big.fill:hover, button.big.fill:hover { color: var(--accent-ink); background: 
   background: var(--panel); border: 1px solid var(--edge); padding: 26px;
   display: grid; gap: 18px;
 }
+/* A panel of bands may run wider than a panel of prose; the prose inside it stays bounded
+   by .panel p (docs/events-resources-design.md, section 6). */
+.panel.wide { max-width: 1040px; }
 .panel h1 { font-size: 22px; letter-spacing: .12em; text-transform: uppercase; }
 .panel p { max-width: 60ch; }
+/* The title with the one control that belongs beside it (the events page's submit link). */
+.panel-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
 .small { font-size: 13px; }
 .stack { display: grid; gap: 10px; }
 .rowlink {
@@ -116,11 +122,97 @@ details .stack { padding: 0 14px 10px; }
   .panel, .modal-body { padding: 18px; }
 }
 
-/* ---- events (pages/Events.tsx): each card is a row that is a button, opening the event's modal ---- */
-button.rowlink { cursor: pointer; }
-button.rowlink:hover { border-color: var(--accent); background: var(--hover); }
+/* ---- the shared signboard components (SectionBand, SubGroup, ItemCard, ItemRow,
+   FilterPills), used by the events page and, next, the resources page
+   (docs/events-resources-design.md, section 3). Only the tokens above: no new colours. ---- */
+
+/* The pills: one row that filters the scroll below them. Dimmed where a region has nothing,
+   and still selectable, so it is never a wasted click. */
+.pills { display: flex; flex-wrap: wrap; gap: 6px; }
+.pill {
+  cursor: pointer; background: var(--stage); border: 1px solid var(--edge); padding: 7px 12px;
+  min-height: var(--control-h); /* 38px; 44px on a phone */
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: 13px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted);
+}
+.pill:hover { color: var(--ink); }
+.pill[aria-checked="true"] { color: var(--ink); border-color: var(--accent); box-shadow: inset 0 -3px 0 var(--accent); }
+.pill-count { font-variant-numeric: tabular-nums; color: var(--muted); }
+.pill[aria-checked="true"] .pill-count { color: var(--ink); }
+/* Not a colour of its own: the same pill, quieter. Picking it lifts the dimming:
+   once it is the one you chose, it is no longer the click you were being warned off. */
+.pill.empty { opacity: .55; }
+.pill.empty[aria-checked="true"] { opacity: 1; }
+
+/* A band: the corner tag, then its body. */
+.bands { display: grid; gap: 28px; }
+.band { display: grid; gap: 12px; }
+.band-tag { display: flex; align-items: center; gap: 10px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+.band-dots { display: flex; gap: 3px; }
+.band-dots .dot { width: 3px; height: 3px; background: var(--line); }
+.band-index { font-family: var(--display); font-weight: 700; font-size: 13px; letter-spacing: .08em; color: var(--accent-text); }
+.band-name { font-size: 15px; letter-spacing: .12em; text-transform: uppercase; }
+.band-count { margin-left: auto; font-size: 13px; font-variant-numeric: tabular-nums; color: var(--muted); }
+.band-body { display: grid; gap: 16px; }
+
+/* A sub-group: its label, then its items. The label is only ever here, so a group with
+   nothing in it has no label (SubGroup.tsx renders nothing at all). */
+.subgroup { display: grid; gap: 8px; }
+.subgroup-label { font-family: var(--display); font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+/* Cards go two-up where there is room for two; a row always takes the whole line. */
+.subgroup-items { display: flex; flex-wrap: wrap; gap: 10px; }
+
+/* A card and a row: the button that opens the item's modal. */
+.item-card, .item-row {
+  cursor: pointer; text-align: left; min-width: 0; display: grid; align-items: center; gap: 14px;
+  background: var(--stage); border: 1px solid var(--edge); padding: 12px 14px;
+}
+.item-card { flex: 1 1 420px; grid-template-columns: 160px minmax(0, 1fr) auto; }
+.item-row { flex: 1 1 100%; grid-template-columns: minmax(0, 1fr) auto; }
+.item-card:hover, .item-row:hover { border-color: var(--accent); background: var(--hover); }
+/* The media slot: 16:9, the top kept when the fill is taller than the slot (a tall
+   infographic shows its title). The events page fills it with a date block. */
+.item-media { aspect-ratio: 16 / 9; overflow: hidden; display: grid; place-items: center; background: var(--panel); border: 1px solid var(--line-soft); }
+.item-media img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; }
+.item-text { display: grid; gap: 2px; min-width: 0; }
 /* An 80-character name with no spaces still wraps, on a card and in the modal's heading. */
-.event-card strong, .event-card .sub, .modal-head h2 { overflow-wrap: anywhere; }
+.item-heading { font-family: var(--display); letter-spacing: .06em; text-transform: uppercase; overflow-wrap: anywhere; }
+.item-sub { font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
+.item-meta { display: grid; gap: 4px; justify-items: end; text-align: right; }
+.item-badge { font-family: var(--display); font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); border: 1px solid var(--line); padding: 2px 6px; }
+.item-note { font-size: 12px; letter-spacing: .06em; color: var(--muted); }
+
+/* ---- events (pages/Events.tsx) ---- */
+/* The card's date block: the month over the day, the rest of a range beneath. */
+.date-block { display: grid; justify-items: center; align-content: center; font-family: var(--display); line-height: 1.1; }
+.date-month { font-size: 11px; letter-spacing: .14em; color: var(--muted); }
+.date-day { font-size: 22px; font-weight: 700; }
+.date-through { font-size: 11px; color: var(--muted); }
 /* The organizer's own line breaks are kept; the text is never markup. */
 .event-description { white-space: pre-line; overflow-wrap: anywhere; }
 .event-links { display: flex; flex-wrap: wrap; gap: 12px; }
+
+/* ---- narrow: one column, the card tightened into the shape of a row ---- */
+@media (max-width: 900px) {
+  .item-card { flex-basis: 100%; grid-template-columns: 88px minmax(0, 1fr) auto; gap: 10px; }
+  .date-day { font-size: 18px; }
+}
+/* A phone: the pills scroll sideways in one row instead of wrapping onto several, and the
+   badge and the note sit under the name rather than squeezing it. */
+@media (max-width: 720px) {
+  .pills { flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain; padding-bottom: 4px; }
+  .pill { flex: 0 0 auto; }
+}
+@media (max-width: 560px) {
+  /* 80px, not less: the date block's three lines have to fit the slot's 16:9 height. */
+  .item-card { grid-template-columns: 80px minmax(0, 1fr); grid-template-areas: "media text" "media meta"; align-items: start; }
+  .item-card .item-media { grid-area: media; }
+  .item-card .item-text { grid-area: text; }
+  .item-card .item-meta { grid-area: meta; }
+  .item-card .item-meta, .item-row .item-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; justify-items: start; text-align: left; }
+  .item-row { grid-template-columns: minmax(0, 1fr); }
+  .date-day { font-size: 15px; }
+  .date-month, .date-through { font-size: 10px; }
+  /* The submit link stays a button beside the title rather than filling the width. */
+  .panel-head .big { width: auto; }
+}

@@ -1,0 +1,85 @@
+/**
+ * The nav both pages filter with (docs/events-resources-design.md, section 3): an `All …`
+ * pill first and selected, then one pill per option carrying its count. An option with no
+ * items is dimmed and still selectable, so it is never a wasted click.
+ *
+ * This is deliberately not a tab set: selecting a pill filters the one scroll instead of
+ * swapping panels, and the page's regions all stay in the document. So it is a single-select
+ * group — role="radiogroup", each pill role="radio" with aria-checked, the arrow keys and
+ * Home/End moving (and selecting) within it, and one tab stop for the whole group. The real
+ * tabs are RegionTabs.tsx, which the home page's Discord modal still uses.
+ */
+import { useRef, type KeyboardEvent } from "react";
+
+export interface FilterOption {
+  /** What `onSelect` hands back; `null` is the `All …` pill. */
+  id: string;
+  name: string;
+  count: number;
+}
+
+/**
+ * Which pill a key moves to, from the one at `at` of `last` + 1: the arrows step and wrap
+ * both ways, Home and End go to the ends, and every other key is left to the browser
+ * (undefined). A radio group selects as it moves, so this is the selection too.
+ */
+export function pillAfterKey(key: string, at: number, last: number): number | undefined {
+  const forward = at === last ? 0 : at + 1;
+  const back = at === 0 ? last : at - 1;
+  return { ArrowRight: forward, ArrowDown: forward, ArrowLeft: back, ArrowUp: back, Home: 0, End: last }[key];
+}
+
+export function FilterPills({
+  label,
+  allLabel,
+  options,
+  selected,
+  onSelect,
+}: {
+  label: string;
+  allLabel: string;
+  options: readonly FilterOption[];
+  selected: string | null;
+  onSelect: (id: string | null) => void;
+}) {
+  const ids: readonly (string | null)[] = [null, ...options.map((option) => option.id)];
+  const buttons = useRef<(HTMLButtonElement | null)[]>([]);
+  // An id that isn't one of the options (a region that stopped existing, say) reads as All.
+  const at = Math.max(0, ids.indexOf(selected));
+
+  const select = (index: number) => {
+    onSelect(ids[index] ?? null);
+    buttons.current[index]?.focus();
+  };
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    const next = pillAfterKey(event.key, at, ids.length - 1);
+    if (next === undefined) return;
+    event.preventDefault();
+    select(next);
+  };
+
+  return (
+    <div className="pills" role="radiogroup" aria-label={label} onKeyDown={onKeyDown}>
+      {ids.map((id, index) => {
+        const option = index === 0 ? undefined : options[index - 1];
+        return (
+          <button
+            key={id ?? "all"}
+            type="button"
+            role="radio"
+            className={option?.count === 0 ? "pill empty" : "pill"}
+            aria-checked={index === at}
+            tabIndex={index === at ? 0 : -1}
+            ref={(element) => {
+              buttons.current[index] = element;
+            }}
+            onClick={() => select(index)}
+          >
+            {option ? option.name : allLabel}
+            {option && <span className="pill-count">{option.count}</span>}
+          </button>
+        );
+      })}
+    </div>
+  );
+}

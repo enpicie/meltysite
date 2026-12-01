@@ -1,21 +1,23 @@
 /**
- * The events page (site/src/pages/Events.tsx and site/src/events.ts): the region tabs, what each
- * tab shows and in what order, expiry, the card and modal, the empty, error and loading states,
- * and loading from the API. The record rules are site-shared/tests/events.test.ts.
+ * The events page (site/src/pages/Events.tsx and site/src/events.ts): the region pills, each
+ * region's two dated slots and its online series, expiry, how close an event is, the card,
+ * the row and the modal, the empty, error and loading states, and loading from the API. The
+ * shared components the page is built from are components.test.tsx; the record rules are
+ * site-shared/tests/events.test.ts.
  *
- * What markup can't show: opening a card's modal, focus and the arrow keys are the browser run
- * (build report).
+ * What markup can't show: opening a card's modal, focus and the arrow keys are the browser
+ * run (build report).
  */
 import { DISCORD, type DiscordRegion } from "meltysite-site-shared/config";
 import type { EventRecord } from "meltysite-site-shared/events";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { eventsForRegion, fetchEvents, formatDates, isOver, LoadError, localToday, regionTabs, whenLine } from "../src/events.ts";
-import { EventCard, EventDetails, Events, EventsView, type EventsLoad } from "../src/pages/Events.tsx";
+import { dateBlock, fetchEvents, formatDates, isOver, LoadError, localToday, proximityLine, regionEvents, regionTabs, whenLine } from "../src/events.ts";
+import { EventCard, EventDetails, EventRow, Events, EventsView, type EventsLoad } from "../src/pages/Events.tsx";
 import { escapeHtml } from "./withConfig.ts";
 
 const noop = () => {};
-const TODAY = "2026-11-30";
+const TODAY = "2026-11-30"; // a Monday, so the weekend that ends this week is Dec 5 and 6
 
 const online = (name: string, extra: Partial<EventRecord> = {}): EventRecord => ({ type: "online", region: "north-america", name, frequency: "Every Monday", ...extra });
 const dated = (name: string, start_date: string, extra: Partial<EventRecord> = {}): EventRecord => ({
@@ -28,9 +30,14 @@ const dated = (name: string, start_date: string, extra: Partial<EventRecord> = {
 });
 
 const view = (load: EventsLoad) => renderToStaticMarkup(<EventsView load={load} today={TODAY} onRetry={noop} />);
-/** Each tabpanel's inner markup, in order. */
-const panels = (html: string) => [...html.matchAll(/<div role="tabpanel"[^>]*>(.*?)<\/div>(?=<div role="tabpanel"|<\/div>)/g)].map((m) => m[1]!);
-const names = (list: EventRecord[]) => list.map((e) => e.name);
+/** Each region's band, by region id: the markup inside it (no band holds another). */
+const bands = (html: string) =>
+  Object.fromEntries([...html.matchAll(/<section class="band" id="events-([^"]+)"[^>]*>(.*?)<\/section>/g)].map((m) => [m[1]!, m[2]!]));
+/** The headings of the cards and rows in a band's markup, in order. */
+const headings = (markup: string) => [...markup.matchAll(/<strong class="item-heading">([^<]*)<\/strong>/g)].map((m) => m[1]);
+/** A band's sub-group labels, in order. */
+const labels = (markup: string) => [...markup.matchAll(/<h3 class="subgroup-label">([^<]*)<\/h3>/g)].map((m) => m[1]);
+const names = (list: readonly EventRecord[]) => list.map((e) => e.name);
 
 describe("regionTabs", () => {
   it("is the home page's Discord tabs: same order, same names", () => {
@@ -85,30 +92,117 @@ describe("expiry", () => {
   });
 });
 
-describe("eventsForRegion", () => {
+describe("regionEvents", () => {
   // "alpha" before "Beta": name order ignores case (by code point, "B" sorts before "a").
   const events = [
     online("Beta"),
     dated("Later Major", "2030-05-01"),
     online("alpha"),
     dated("Sooner Regional", "2030-01-01", { type: "regional" }),
+    dated("Later Regional", "2030-02-01", { type: "regional" }),
+    dated("Sooner Major", "2030-03-01"),
     dated("Past Major", "2026-01-01"),
     online("Elsewhere", { region: "emea" }),
-    dated("Same Day B", "2030-03-01"),
-    dated("Same Day A", "2030-03-01"),
   ];
+  const here = regionEvents(events, "north-america", TODAY);
 
-  it("lists majors and regionals first by start_date (then name), then online events by name, ignoring case", () => {
-    expect(names(eventsForRegion(events, "north-america", TODAY))).toEqual(["Sooner Regional", "Same Day A", "Same Day B", "Later Major", "alpha", "Beta"]);
+  it("takes the soonest major and the soonest regional that aren't over, one each", () => {
+    expect(here.nextMajor?.name).toBe("Sooner Major");
+    expect(here.nextRegional?.name).toBe("Sooner Regional");
   });
 
-  it("is only the tab's region", () => {
-    expect(names(eventsForRegion(events, "emea", TODAY))).toEqual(["Elsewhere"]);
-    expect(eventsForRegion(events, "asia", TODAY)).toEqual([]);
+  it("leaves out a major that is over, even when it is the soonest date in the list", () => {
+    expect(names(events)).toContain("Past Major");
+    expect(here.nextMajor?.name).not.toBe("Past Major");
   });
 
-  it("leaves out majors and regionals that are over", () => {
-    expect(names(eventsForRegion(events, "north-america", TODAY))).not.toContain("Past Major");
+  it("breaks a tie on the same start date by name, ignoring case", () => {
+    const same = [dated("same day b", "2030-03-01"), dated("Same Day A", "2030-03-01")];
+    expect(regionEvents(same, "north-america", TODAY).nextMajor?.name).toBe("Same Day A");
+  });
+
+  it("never lets a dated event with no start_date take a slot", () => {
+    const broken = { type: "major", region: "north-america", name: "No Date" } as EventRecord;
+    expect(regionEvents([broken], "north-america", TODAY).nextMajor).toBeUndefined();
+    expect(regionEvents([broken, dated("Real", "2030-03-01")], "north-america", TODAY).nextMajor?.name).toBe("Real");
+  });
+
+  it("lists the region's online events by name, ignoring case", () => {
+    expect(names(here.online)).toEqual(["alpha", "Beta"]);
+  });
+
+  it("is only this region", () => {
+    const emea = regionEvents(events, "emea", TODAY);
+    expect(names(emea.online)).toEqual(["Elsewhere"]);
+    expect(emea.nextMajor).toBeUndefined();
+  });
+
+  it("gives a region with a major but no regional only the major", () => {
+    const split = regionEvents([dated("Only Major", "2030-03-01"), online("Weekly")], "north-america", TODAY);
+    expect(split.nextMajor?.name).toBe("Only Major");
+    expect(split.nextRegional).toBeUndefined();
+    expect(split.count).toBe(2);
+  });
+
+  it("gives a region with neither nothing, and a count of 0", () => {
+    expect(regionEvents(events, "asia", TODAY)).toEqual({ nextMajor: undefined, nextRegional: undefined, online: [], count: 0 });
+  });
+
+  it("counts exactly what the band shows, so a pill can't disagree with it", () => {
+    expect(here.count).toBe(1 + 1 + here.online.length);
+  });
+});
+
+describe("proximityLine", () => {
+  it.each([
+    [TODAY, "Today"],
+    ["2026-12-01", "Tomorrow"],
+    ["2026-12-05", "This weekend"], // the Saturday of this week
+    ["2026-12-06", "This weekend"], // and its Sunday
+    ["2026-12-02", "In 2 days"],
+    ["2026-12-04", "In 4 days"], // the Friday: close, but not the weekend
+    ["2026-12-12", "In 2 weeks"], // the next weekend is not this one
+    ["2026-12-07", "In 1 week"],
+    ["2026-12-28", "In 1 month"],
+    ["2027-02-01", "In 2 months"],
+    ["2027-10-31", "In 11 months"],
+    ["2030-03-14", "In 3 years"],
+  ])("reads %s as %j", (start, line) => {
+    expect(proximityLine(start, TODAY)).toBe(line);
+  });
+
+  it("says Today for an event that has already started and isn't over", () => {
+    expect(proximityLine("2026-11-28", TODAY)).toBe("Today");
+  });
+
+  it("is nothing at all with no date, or a date that isn't one", () => {
+    expect(proximityLine(undefined, TODAY)).toBeUndefined();
+    expect(proximityLine("soon", TODAY)).toBeUndefined();
+    expect(proximityLine("2026-12-05", "not-a-date")).toBeUndefined();
+  });
+
+  it("reads the weekend from the visitor's own week, not from a fixed day", () => {
+    // Sunday 2026-12-06: the coming Saturday is next week's, so it is not "this weekend".
+    expect(proximityLine("2026-12-12", "2026-12-06")).toBe("In 6 days");
+    // Friday 2026-12-04: tomorrow wins over the weekend, and the Sunday is this weekend.
+    expect(proximityLine("2026-12-05", "2026-12-04")).toBe("Tomorrow");
+    expect(proximityLine("2026-12-06", "2026-12-04")).toBe("This weekend");
+  });
+});
+
+describe("dateBlock", () => {
+  it.each([
+    ["2030-03-14", undefined, { month: "MAR", day: "14" }],
+    ["2030-03-14", "2030-03-14", { month: "MAR", day: "14" }],
+    ["2030-03-14", "2030-03-16", { month: "MAR", day: "14", through: "–16" }],
+    ["2030-08-30", "2030-09-01", { month: "AUG", day: "30", through: "–SEP 01" }],
+    ["2030-12-30", "2031-01-02", { month: "DEC", day: "30", through: "–JAN 02" }],
+  ])("writes %s to %s as %j", (start, end, block) => {
+    expect(dateBlock(start, end)).toEqual(block);
+  });
+
+  it("leaves the month empty, never the word undefined, when the month isn't a month", () => {
+    expect(dateBlock("2030-13-01")).toEqual({ month: "", day: "01" });
   });
 });
 
@@ -130,11 +224,11 @@ describe("formatDates and whenLine", () => {
 });
 
 describe("the page", () => {
-  it("starts out loading, with no tabs", () => {
+  it("starts out loading, with no pills", () => {
     const html = renderToStaticMarkup(<Events />);
     expect(html).toContain('role="status"');
     expect(html).toContain("Loading events…");
-    expect(html).not.toContain('role="tab"');
+    expect(html).not.toContain('role="radio"');
   });
 
   it("on an API failure says events couldn't load, with the reason and a Try again button", () => {
@@ -143,7 +237,7 @@ describe("the page", () => {
     expect(html).toContain("Events couldn&#x27;t load.");
     expect(html).toContain("Could not load events. Try again shortly.");
     expect(html).toContain('<button type="button" class="big">Try again</button>');
-    expect(html).not.toContain('role="tab"');
+    expect(html).not.toContain('role="radio"');
   });
 
   it("calls onRetry from its Try again button", () => {
@@ -154,47 +248,116 @@ describe("the page", () => {
     expect(onRetry).toHaveBeenCalledOnce();
   });
 
-  it("shows the region tabs in the Discord modal's order, the first open", () => {
+  it("has the submit link beside its heading, as a placeholder, on every state", () => {
+    for (const html of [view({ status: "loading" }), view({ status: "error", message: "x" }), view({ status: "ready", events: [] })]) {
+      expect(html).toContain('<div class="panel-head"><h1 id="panel-title">Events</h1><span class="big"><span class="ext">Submit or edit an event</span></span></div>');
+    }
+  });
+
+  it("filters with one group of pills, not with tabs: All regions first and selected", () => {
     const html = view({ status: "ready", events: [] });
-    const tabs = [...html.matchAll(/role="tab"[^>]*>([^<]*)<\/button>/g)].map((m) => m[1]);
-    expect(tabs).toEqual(DISCORD.regions.map((region) => escapeHtml(region.name)));
-    expect(html).toMatch(/id="events-tab-0" aria-controls="events-panel-0" aria-selected="true"/);
+    expect(html).toContain('<div class="pills" role="radiogroup" aria-label="Regions">');
+    expect(html).not.toContain('role="tab"');
+    expect(html).not.toContain("tabpanel");
+    const pills = [...html.matchAll(/role="radio" class="pill[^"]*" aria-checked="(true|false)" tabindex="(0|-1)">([^<]*)</g)].map((m) => [m[3], m[1], m[2]]);
+    expect(pills[0]).toEqual(["All regions", "true", "0"]);
+    expect(pills.slice(1).map((pill) => pill[0])).toEqual(DISCORD.regions.map((region) => escapeHtml(region.name)));
+    // One tab stop for the group: every other pill is out of the Tab order.
+    expect(pills.slice(1).every((pill) => pill[1] === "false" && pill[2] === "-1")).toBe(true);
   });
 
-  it("says so in one line in a tab with nothing to show, including when every event there is over", () => {
+  it("carries each region's count on its pill, and dims a region with none without disabling it", () => {
+    const html = view({ status: "ready", events: [online("One"), online("Two"), dated("Three", "2030-03-01")] });
+    expect(html).toContain('class="pill" aria-checked="false" tabindex="-1">North America<span class="pill-count">3</span>');
+    expect(html).toContain('class="pill empty" aria-checked="false" tabindex="-1">Asia<span class="pill-count">0</span>');
+    expect(html).not.toContain("disabled");
+  });
+
+  it("shows every region's band in the Discord modal's order, numbered from 01 in that order", () => {
+    const html = view({ status: "ready", events: [] });
+    const shown = [...html.matchAll(/<span class="band-index">(\d\d)<\/span><h2 class="band-name" id="events-([^"]+)-title">([^<]*)</g)];
+    expect(shown.map((m) => m[1])).toEqual(["01", "02", "03", "04", "05"]);
+    expect(shown.map((m) => m[3])).toEqual(DISCORD.regions.map((region) => escapeHtml(region.name)));
+    expect(shown.map((m) => m[2])).toEqual(regionTabs().map((tab) => tab.id));
+  });
+
+  it("puts the next major and the next regional in their own slots, then the online series as rows", () => {
+    const html = view({
+      status: "ready",
+      events: [online("Online Two"), online("Online One"), dated("Major One", "2030-01-01"), dated("Regional One", "2030-02-01", { type: "regional" })],
+    });
+    const na = bands(html)["north-america"]!;
+    expect(labels(na)).toEqual(["Next Major", "Next Regional", "Online Series"]);
+    expect(headings(na)).toEqual(["Major One", "Regional One", "Online One", "Online Two"]);
+    expect(na.match(/class="item-card"/g)).toHaveLength(2);
+    expect(na.match(/class="item-row"/g)).toHaveLength(2);
+  });
+
+  it("leaves out a slot's label when the region has no event for it (Noah's rule, in SubGroup)", () => {
+    const html = view({ status: "ready", events: [dated("Only Major", "2030-01-01"), online("Euro", { region: "emea" })] });
+    expect(labels(bands(html)["north-america"]!)).toEqual(["Next Major"]);
+    expect(labels(bands(html).emea!)).toEqual(["Online Series"]);
+  });
+
+  it("says so in one line in a region with nothing to show, with the submit link, including when every event there is over", () => {
     const html = view({ status: "ready", events: [online("NA event"), dated("Over", "2026-01-01", { region: "emea" })] });
-    const byName = Object.fromEntries(regionTabs().map((tab, index) => [tab.id, panels(html)[index]!]));
-    expect(byName["north-america"]).toContain("NA event");
-    expect(byName.emea).toBe('<p class="muted">No events listed for EMEA yet.</p>');
-    expect(byName.asia).toBe('<p class="muted">No events listed for Asia yet.</p>');
+    const shown = bands(html);
+    expect(shown["north-america"]).toContain("NA event");
+    for (const region of ["emea", "asia"] as const) {
+      expect(shown[region]).toContain('<div class="stack"><p class="muted">No events listed for ');
+      expect(shown[region]).toContain('<span class="small muted"><span class="ext">Submit or edit an event</span></span>');
+      expect(headings(shown[region]!)).toEqual([]);
+    }
+    expect(shown.emea).toContain("No events listed for EMEA yet.");
+    expect(shown.asia).toContain("No events listed for Asia yet.");
   });
 
-  it("puts each event in its region's tab, in order", () => {
+  it("puts each event in its own region's band", () => {
     const html = view({ status: "ready", events: [online("Online One"), dated("Major One", "2030-01-01"), online("Euro", { region: "emea" })] });
-    const na = panels(html)[regionTabs().findIndex((tab) => tab.id === "north-america")]!;
-    expect([...na.matchAll(/<strong>([^<]*)<\/strong>/g)].map((m) => m[1])).toEqual(["Major One", "Online One"]);
+    expect(headings(bands(html)["north-america"]!)).toEqual(["Major One", "Online One"]);
+    expect(headings(bands(html).emea!)).toEqual(["Euro"]);
   });
 });
 
-describe("a card", () => {
-  it("is a button with the name, type and frequency, and host, opening a closed modal", () => {
-    const html = renderToStaticMarkup(<EventCard event={online("Example Weekly", { host_name: "Example Host" })} titleId="t" />);
+describe("a card and a row", () => {
+  it("is a card with the date block, the name, the host, the type and how close it is, opening a closed modal", () => {
+    const html = renderToStaticMarkup(<EventCard event={dated("Example Major", "2030-03-14", { end_date: "2030-03-16", host_name: "Example Host" })} titleId="t" today={TODAY} />);
     expect(html).toBe(
-      '<button type="button" class="rowlink event-card" aria-haspopup="dialog"><strong>Example Weekly</strong><span class="sub">Online · Every Monday</span><span class="sub">Hosted by Example Host</span></button>' +
+      '<button type="button" class="item-card" aria-haspopup="dialog">' +
+        '<span class="item-media"><span class="date-block"><span class="date-month">MAR</span><span class="date-day">14</span><span class="date-through">–16</span></span></span>' +
+        '<span class="item-text"><strong class="item-heading">Example Major</strong><span class="item-sub">Hosted by Example Host</span></span>' +
+        '<span class="item-meta"><span class="item-badge">Major</span><span class="item-note">In 3 years</span></span>' +
+        "</button>" +
         '<dialog class="modal" aria-labelledby="t"></dialog>',
     );
   });
 
-  it("shows a major's dates, and no host line when there is no host", () => {
-    const html = renderToStaticMarkup(<EventCard event={dated("Example Major", "2030-03-14", { end_date: "2030-03-16" })} titleId="t" />);
-    expect(html).toContain('<span class="sub">Major · Mar 14–16, 2030</span>');
+  it("is a row with the name and how often it runs for an online event, and no date block", () => {
+    const html = renderToStaticMarkup(<EventRow event={online("Example Weekly", { host_name: "Example Host" })} titleId="t" />);
+    expect(html).toBe(
+      '<button type="button" class="item-row" aria-haspopup="dialog">' +
+        '<span class="item-text"><strong class="item-heading">Example Weekly</strong></span>' +
+        '<span class="item-meta"><span class="item-note">Every Monday</span></span>' +
+        "</button>" +
+        '<dialog class="modal" aria-labelledby="t"></dialog>',
+    );
+  });
+
+  it("leaves out the host line when there is no host", () => {
+    const html = renderToStaticMarkup(<EventCard event={dated("Example Major", "2030-03-14")} titleId="t" today={TODAY} />);
     expect(html).not.toContain("Hosted by");
+    expect(html).not.toContain("item-sub");
   });
 
   it("renders every value as text, never as markup", () => {
     const attack = '<img src=x onerror="alert(1)">';
     const event = online(attack, { host_name: attack, frequency: attack, description: attack });
-    for (const html of [renderToStaticMarkup(<EventCard event={event} titleId="t" />), renderToStaticMarkup(<EventDetails event={event} titleId="t" onClose={noop} />)]) {
+    const rendered = [
+      renderToStaticMarkup(<EventRow event={event} titleId="t" />),
+      renderToStaticMarkup(<EventCard event={{ ...event, type: "major", start_date: "2030-03-14" }} titleId="t" today={TODAY} />),
+      renderToStaticMarkup(<EventDetails event={event} titleId="t" onClose={noop} />),
+    ];
+    for (const html of rendered) {
       expect(html).not.toContain("<img");
       expect(html).toContain(escapeHtml(attack));
     }
