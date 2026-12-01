@@ -9,11 +9,11 @@
  * run (build report).
  */
 import { DISCORD, type DiscordRegion } from "meltysite-site-shared/config";
-import type { EventRecord } from "meltysite-site-shared/events";
+import type { EventRecord, RegionId } from "meltysite-site-shared/events";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { dateBlock, fetchEvents, formatDates, isOver, LoadError, localDate, localToday, proximityLine, regionEvents, regionTabs, startTime, whenLine } from "../src/events.ts";
-import { EventCard, EventDetails, EventRow, Events, EventsView, type EventsLoad } from "../src/pages/Events.tsx";
+import { EventCard, EventDetails, EventRow, Events, EventsView, RegionBand, type EventsLoad } from "../src/pages/Events.tsx";
 import { escapeHtml } from "./withConfig.ts";
 
 // The visitor's zone, for every test here: Chicago, behind UTC (6 hours in winter, 5 in
@@ -57,6 +57,15 @@ const dated = (name: string, date: string, extra: Partial<EventRecord> = {}): Ev
 });
 
 const view = (load: EventsLoad) => renderToStaticMarkup(<EventsView load={load} now={NOW} onRetry={noop} />);
+/**
+ * One region's band, as the page draws it once that region's pill is picked. The page opens on
+ * North America and markup can't click a pill, so the other regions' bands are drawn here;
+ * picking a pill is the browser run.
+ */
+const regionBand = (events: readonly EventRecord[], region: RegionId) => {
+  const tab = regionTabs().find((candidate) => candidate.id === region)!;
+  return renderToStaticMarkup(<RegionBand region={region} name={tab.name} shown={regionEvents(events, region, NOW)} today={TODAY} />);
+};
 /** Each region's band, by region id: the markup inside it (no band holds another). */
 const bands = (html: string) =>
   Object.fromEntries([...html.matchAll(/<section class="band" id="events-([^"]+)"[^>]*>(.*?)<\/section>/g)].map((m) => [m[1]!, m[2]!]));
@@ -320,37 +329,45 @@ describe("the page", () => {
     expect(onRetry).toHaveBeenCalledOnce();
   });
 
-  it("has the submit link beside its heading, as a placeholder, on every state", () => {
-    for (const html of [view({ status: "loading" }), view({ status: "error", message: "x" }), view({ status: "ready", events: [] })]) {
-      expect(html).toContain('<div class="panel-head"><h1 id="panel-title">Events</h1><span class="big"><span class="ext">Submit or edit an event</span></span></div>');
+  // Noah, 2026-12-01: no blurb under the title, and no submission form; organizers use the bot.
+  it("has the title and nothing else above each state: no intro line and no submit action", () => {
+    const states: [EventsLoad, string][] = [
+      [{ status: "loading" }, '<p class="muted" role="status">'],
+      [{ status: "error", message: "x" }, '<div role="alert" class="stack">'],
+      [{ status: "ready", events: [] }, '<div class="pills" role="radiogroup"'],
+    ];
+    for (const [load, first] of states) {
+      const html = view(load);
+      expect(html).toContain(`<section class="panel wide" aria-labelledby="panel-title"><h1 id="panel-title">Events</h1>${first}`);
+      expect(html).not.toContain("Submit");
     }
   });
 
-  it("filters with one group of pills, not with tabs: All regions first and selected", () => {
+  it("filters with one group of pills, not with tabs: the five regions in the Discord modal's order, North America selected", () => {
     const html = view({ status: "ready", events: [] });
     expect(html).toContain('<div class="pills" role="radiogroup" aria-label="Regions">');
     expect(html).not.toContain('role="tab"');
     expect(html).not.toContain("tabpanel");
     const pills = [...html.matchAll(/role="radio" class="pill[^"]*" aria-checked="(true|false)" tabindex="(0|-1)">([^<]*)</g)].map((m) => [m[3], m[1], m[2]]);
-    expect(pills[0]).toEqual(["All regions", "true", "0"]);
-    expect(pills.slice(1).map((pill) => pill[0])).toEqual(DISCORD.regions.map((region) => escapeHtml(region.name)));
+    expect(pills.map((pill) => pill[0])).toEqual(DISCORD.regions.map((region) => escapeHtml(region.name)));
+    expect(pills[0]).toEqual(["North America", "true", "0"]);
     // One tab stop for the group: every other pill is out of the Tab order.
     expect(pills.slice(1).every((pill) => pill[1] === "false" && pill[2] === "-1")).toBe(true);
+    expect(html).not.toContain("All");
   });
 
   it("carries each region's count on its pill, and dims a region with none without disabling it", () => {
     const html = view({ status: "ready", events: [online("One"), online("Two"), dated("Three", "2030-03-01")] });
-    expect(html).toContain('class="pill" aria-checked="false" tabindex="-1">North America<span class="pill-count">3</span>');
+    expect(html).toContain('class="pill" aria-checked="true" tabindex="0">North America<span class="pill-count">3</span>');
     expect(html).toContain('class="pill empty" aria-checked="false" tabindex="-1">Asia<span class="pill-count">0</span>');
     expect(html).not.toContain("disabled");
   });
 
-  it("shows every region's band in the Discord modal's order, numbered from 01 in that order", () => {
-    const html = view({ status: "ready", events: [] });
+  it("shows one band, North America's, numbered 01", () => {
+    const html = view({ status: "ready", events: [online("Euro", { region: "emea" })] });
     const shown = [...html.matchAll(/<span class="band-index">(\d\d)<\/span><h2 class="band-name" id="events-([^"]+)-title">([^<]*)</g)];
-    expect(shown.map((m) => m[1])).toEqual(["01", "02", "03", "04", "05"]);
-    expect(shown.map((m) => m[3])).toEqual(DISCORD.regions.map((region) => escapeHtml(region.name)));
-    expect(shown.map((m) => m[2])).toEqual(regionTabs().map((tab) => tab.id));
+    expect(shown.map((m) => [m[1], m[2], m[3]])).toEqual([["01", "north-america", "North America"]]);
+    expect(html).not.toContain("Euro");
   });
 
   it("puts the next major and the next regional in their own slots, then the online series as rows", () => {
@@ -366,28 +383,28 @@ describe("the page", () => {
   });
 
   it("leaves out a slot's label when the region has no event for it (Noah's rule, in SubGroup)", () => {
-    const html = view({ status: "ready", events: [dated("Only Major", "2030-01-01"), online("Euro", { region: "emea" })] });
-    expect(labels(bands(html)["north-america"]!)).toEqual(["Next Major"]);
-    expect(labels(bands(html).emea!)).toEqual(["Online Series"]);
+    const events = [dated("Only Major", "2030-01-01"), online("Euro", { region: "emea" })];
+    expect(labels(bands(view({ status: "ready", events }))["north-america"]!)).toEqual(["Next Major"]);
+    expect(labels(regionBand(events, "emea"))).toEqual(["Online Series"]);
   });
 
-  it("says so in one line in a region with nothing to show, with the submit link, including when every event there is over", () => {
-    const html = view({ status: "ready", events: [online("NA event"), dated("Over", "2026-01-01", { region: "emea" })] });
-    const shown = bands(html);
-    expect(shown["north-america"]).toContain("NA event");
-    for (const region of ["emea", "asia"] as const) {
-      expect(shown[region]).toContain('<div class="stack"><p class="muted">No events listed for ');
-      expect(shown[region]).toContain('<span class="small muted"><span class="ext">Submit or edit an event</span></span>');
-      expect(headings(shown[region]!)).toEqual([]);
+  it("says so in one line, and only that, in a region with nothing to show, including when every event there is over", () => {
+    const events = [online("NA event"), dated("Over", "2026-01-01", { region: "emea" })];
+    expect(bands(view({ status: "ready", events }))["north-america"]).toContain("NA event");
+    for (const [region, name] of [["emea", "EMEA"], ["asia", "Asia"]] as const) {
+      expect(regionBand(events, region)).toContain(`<div class="band-body"><p class="muted">No events listed for ${name} yet.</p></div>`);
     }
-    expect(shown.emea).toContain("No events listed for EMEA yet.");
-    expect(shown.asia).toContain("No events listed for Asia yet.");
+  });
+
+  it("says so on the page itself when North America has nothing to show", () => {
+    const html = view({ status: "ready", events: [online("Euro", { region: "emea" })] });
+    expect(bands(html)["north-america"]).toContain('<div class="band-body"><p class="muted">No events listed for North America yet.</p></div>');
   });
 
   it("puts each event in its own region's band", () => {
-    const html = view({ status: "ready", events: [online("Online One"), dated("Major One", "2030-01-01"), online("Euro", { region: "emea" })] });
-    expect(headings(bands(html)["north-america"]!)).toEqual(["Major One", "Online One"]);
-    expect(headings(bands(html).emea!)).toEqual(["Euro"]);
+    const events = [online("Online One"), dated("Major One", "2030-01-01"), online("Euro", { region: "emea" })];
+    expect(headings(bands(view({ status: "ready", events }))["north-america"]!)).toEqual(["Major One", "Online One"]);
+    expect(headings(regionBand(events, "emea"))).toEqual(["Euro"]);
   });
 });
 

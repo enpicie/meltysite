@@ -1,7 +1,7 @@
 /**
- * The nav both pages filter with (docs/events-resources-design.md, section 3): an `All …`
- * pill first and selected, then one pill per option carrying its count. An option with no
- * items is dimmed and still selectable, so it is never a wasted click.
+ * The nav both pages filter with (docs/events-resources-design.md, section 3): one pill per
+ * option carrying its count, after an `All …` pill when the page gives one an `allLabel`. An
+ * option with no items is dimmed and still selectable, so it is never a wasted click.
  *
  * This is deliberately not a tab set: selecting a pill filters the one scroll instead of
  * swapping panels, and the page's regions all stay in the document. So it is a single-select
@@ -32,6 +32,10 @@ export function pillAfterKey(key: string, at: number, last: number): number | un
   return Object.hasOwn(moves, key) ? moves[key] : undefined;
 }
 
+/**
+ * With an `allLabel`, the `All …` pill comes first and `null` selects it. Without one there is
+ * no All pill, and a selection is always one of the options.
+ */
 export function FilterPills({
   label,
   allLabel,
@@ -40,14 +44,17 @@ export function FilterPills({
   onSelect,
 }: {
   label: string;
-  allLabel: string;
+  allLabel?: string;
   options: readonly FilterOption[];
   selected: string | null;
   onSelect: (id: string | null) => void;
 }) {
-  const ids: readonly (string | null)[] = [null, ...options.map((option) => option.id)];
+  const hasAll = allLabel !== undefined;
+  const optionIds = options.map((option) => option.id);
+  const ids: readonly (string | null)[] = hasAll ? [null, ...optionIds] : optionIds;
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
-  // An id that isn't one of the options (a region that stopped existing, say) reads as All.
+  // An id that isn't one of the pills (a region that stopped existing, say) reads as the
+  // first pill: All where there is one, else the first option.
   const at = Math.max(0, ids.indexOf(selected));
 
   const select = (index: number) => {
@@ -64,7 +71,7 @@ export function FilterPills({
   return (
     <div className="pills" role="radiogroup" aria-label={label} onKeyDown={onKeyDown}>
       {ids.map((id, index) => {
-        const option = index === 0 ? undefined : options[index - 1];
+        const option = hasAll ? (index === 0 ? undefined : options[index - 1]) : options[index];
         return (
           <button
             key={id ?? "all"}

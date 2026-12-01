@@ -86,8 +86,6 @@ a.big.fill:hover, button.big.fill:hover { color: var(--accent-ink); background: 
 .panel.wide { max-width: 1040px; }
 .panel h1 { font-size: 22px; letter-spacing: .12em; text-transform: uppercase; }
 .panel p { max-width: 60ch; }
-/* The title with the one control that belongs beside it (the events page's submit link). */
-.panel-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
 .small { font-size: 13px; }
 .stack { display: grid; gap: 10px; }
 .rowlink {
@@ -213,6 +211,4 @@ details .stack { padding: 0 14px 10px; }
   .item-row { grid-template-columns: minmax(0, 1fr); }
   .date-day { font-size: 15px; }
   .date-month, .date-through { font-size: 10px; }
-  /* The submit link stays a button beside the title rather than filling the width. */
-  .panel-head .big { width: auto; }
 }
