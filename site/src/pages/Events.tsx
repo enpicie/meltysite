@@ -122,13 +122,19 @@ export function RegionBand({ region, name, shown, today }: { region: RegionId; n
   );
 }
 
-/** A dated event's card: its date block, its name, its type and how close it is. Majors and regionals list no organizer. */
+/**
+ * A dated event's card: its date block, its name, its description on one clamped line, its
+ * type and how close it is. Majors and regionals list no organizer. The row for an online
+ * event carries no description line: Noah asked for it on the cards (design section 9), and
+ * whether the rows want one too is his to say.
+ */
 export function EventCard({ event, titleId, today }: { event: EventRecord; titleId: string; today: string }) {
   const block = event.start_at ? dateBlock(event.start_at, event.end_at) : undefined;
   return (
     <ItemCard
       media={block && <DateBlock block={block} />}
       heading={event.name}
+      blurb={event.description}
       badge={TYPE_LABELS[event.type]}
       note={proximityLine(event.start_at, today)}
       titleId={titleId}

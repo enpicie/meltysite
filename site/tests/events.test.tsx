@@ -432,6 +432,13 @@ describe("a card and a row", () => {
     );
   });
 
+  it("shows the event's description on the card, as the clamped line, and on no row", () => {
+    const description = "Two days of brackets, with a side bracket on the Sunday.";
+    const card = renderToStaticMarkup(<EventCard event={dated("Example Major", "2030-03-14", { description })} titleId="t" today={TODAY} />);
+    expect(card).toContain(`<span class="item-sub item-blurb">${description}</span>`);
+    expect(renderToStaticMarkup(<EventRow event={online("Example Weekly", { description })} titleId="t" />)).not.toContain("item-blurb");
+  });
+
   it("never has an organizer line: majors and regionals list no organizer", () => {
     const html = renderToStaticMarkup(
       <EventCard event={dated("Example Major", "2030-03-14", { organizer_name: "Example Organizer" })} titleId="t" today={TODAY} />,
