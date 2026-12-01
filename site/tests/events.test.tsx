@@ -409,12 +409,12 @@ describe("the page", () => {
 });
 
 describe("a card and a row", () => {
-  it("is a card with the date block, the name, the host, the type and how close it is, opening a closed modal", () => {
-    const html = renderToStaticMarkup(<EventCard event={dated("Example Major", "2030-03-14", { end_at: at("2030-03-16"), host_name: "Example Host" })} titleId="t" today={TODAY} />);
+  it("is a card with the date block, the name, the type and how close it is, opening a closed modal", () => {
+    const html = renderToStaticMarkup(<EventCard event={dated("Example Major", "2030-03-14", { end_at: at("2030-03-16") })} titleId="t" today={TODAY} />);
     expect(html).toBe(
       '<button type="button" class="item-card" aria-haspopup="dialog">' +
         '<span class="item-media"><span class="date-block"><span class="date-month">MAR</span><span class="date-day">14</span><span class="date-through">–16</span></span></span>' +
-        '<span class="item-text"><strong class="item-heading">Example Major</strong><span class="item-sub">Hosted by Example Host</span></span>' +
+        '<span class="item-text"><strong class="item-heading">Example Major</strong></span>' +
         '<span class="item-meta"><span class="item-badge">Major</span><span class="item-note">In 3 years</span></span>' +
         "</button>" +
         '<dialog class="modal" aria-labelledby="t"></dialog>',
@@ -422,7 +422,7 @@ describe("a card and a row", () => {
   });
 
   it("is a row with the name and how often it runs for an online event, and no date block", () => {
-    const html = renderToStaticMarkup(<EventRow event={online("Example Weekly", { host_name: "Example Host" })} titleId="t" />);
+    const html = renderToStaticMarkup(<EventRow event={online("Example Weekly", { organizer_name: "Example Organizer" })} titleId="t" />);
     expect(html).toBe(
       '<button type="button" class="item-row" aria-haspopup="dialog">' +
         '<span class="item-text"><strong class="item-heading">Example Weekly</strong></span>' +
@@ -432,15 +432,17 @@ describe("a card and a row", () => {
     );
   });
 
-  it("leaves out the host line when there is no host", () => {
-    const html = renderToStaticMarkup(<EventCard event={dated("Example Major", "2030-03-14")} titleId="t" today={TODAY} />);
-    expect(html).not.toContain("Hosted by");
+  it("never has an organizer line: majors and regionals list no organizer", () => {
+    const html = renderToStaticMarkup(
+      <EventCard event={dated("Example Major", "2030-03-14", { organizer_name: "Example Organizer" })} titleId="t" today={TODAY} />,
+    );
+    expect(html).not.toContain("Organized by");
     expect(html).not.toContain("item-sub");
   });
 
   it("renders every value as text, never as markup", () => {
     const attack = '<img src=x onerror="alert(1)">';
-    const event = online(attack, { host_name: attack, frequency: attack, description: attack });
+    const event = online(attack, { organizer_name: attack, frequency: attack, description: attack });
     const rendered = [
       renderToStaticMarkup(<EventRow event={event} titleId="t" />),
       renderToStaticMarkup(<EventCard event={{ ...event, type: "major", start_at: at("2030-03-14") }} titleId="t" today={TODAY} />),
@@ -455,19 +457,19 @@ describe("a card and a row", () => {
 
 describe("the modal", () => {
   const full = online("Example Weekly", {
-    host_name: "Example Host",
-    host_discord_id: "100000000000000001",
+    organizer_name: "Example Organizer",
+    organizer_discord_id: "100000000000000001",
     description: "Line one.\nLine two.",
     event_url: "https://www.start.gg/tournament/example",
     community_url: "https://discord.gg/example",
   });
   const OUT = 'target="_blank" rel="noopener noreferrer"';
 
-  it("has the name as its heading, the type and when, the host linked to their Discord profile, and the description", () => {
+  it("has the name as its heading, the type and when, the organizer linked to their Discord profile, and the description", () => {
     const html = renderToStaticMarkup(<EventDetails event={full} titleId="t" onClose={noop} />);
     expect(html).toContain('<h2 id="t">Example Weekly</h2>');
     expect(html).toContain('<p class="muted">Online · Every Monday</p>');
-    expect(html).toContain(`<p>Hosted by <a href="https://discord.com/users/100000000000000001" ${OUT}><span class="ext">Example Host</span></a></p>`);
+    expect(html).toContain(`<p>Organized by <a href="https://discord.com/users/100000000000000001" ${OUT}><span class="ext">Example Organizer</span></a></p>`);
     expect(html).toContain('<p class="event-description">Line one.\nLine two.</p>');
   });
 
@@ -478,11 +480,11 @@ describe("the modal", () => {
     );
   });
 
-  it("leaves out each button, the host link and the description when they're missing", () => {
-    const html = renderToStaticMarkup(<EventDetails event={online("Bare", { host_name: "Plain Host" })} titleId="t" onClose={noop} />);
+  it("leaves out each button, the organizer link and the description when they're missing", () => {
+    const html = renderToStaticMarkup(<EventDetails event={online("Bare", { organizer_name: "Plain Organizer" })} titleId="t" onClose={noop} />);
     expect(html).not.toContain("event-links");
     expect(html).not.toContain("<a ");
-    expect(html).toContain("<p>Hosted by Plain Host</p>");
+    expect(html).toContain("<p>Organized by Plain Organizer</p>");
     expect(html).not.toContain("event-description");
     const onlyCommunity = renderToStaticMarkup(<EventDetails event={online("C", { community_url: "https://discord.gg/x" })} titleId="t" onClose={noop} />);
     expect(onlyCommunity).toContain(">Community<");

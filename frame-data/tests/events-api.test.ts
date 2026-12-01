@@ -25,7 +25,7 @@ function record(id: string, fields: RawItem): RawItem {
     PK: "ORG#d100000000000000001",
     SK: `EVENT#${id}`,
     event_id: id,
-    organizer_id: "d100000000000000001",
+    owner_id: "d100000000000000001",
     created_at: "2026-12-01T03:12:44Z",
     updated_at: "2026-12-01T03:12:44Z",
     ...fields,
@@ -33,7 +33,7 @@ function record(id: string, fields: RawItem): RawItem {
 }
 
 const online = (id: string, name: string, region = "north-america") =>
-  record(id, { type: "online", region, name, host_name: "Host", host_discord_id: "100000000000000001", frequency: "Every Monday" });
+  record(id, { type: "online", region, name, organizer_name: "Organizer", organizer_discord_id: "100000000000000001", frequency: "Every Monday" });
 const major = (id: string, name: string, start_at: string, region = "north-america") =>
   record(id, { type: "major", region, name, start_at, event_url: "https://www.start.gg/tournament/x" });
 
@@ -88,10 +88,10 @@ describe("GET /events", () => {
     expect(result.headers?.["content-type"]).toBe("application/json; charset=utf-8");
     const body = JSON.parse(result.body!) as EventsResponse;
     expect(body).toEqual({
-      events: [{ type: "online", region: "north-america", name: "Example", host_name: "Host", host_discord_id: "100000000000000001", frequency: "Every Monday" }],
+      events: [{ type: "online", region: "north-america", name: "Example", organizer_name: "Organizer", organizer_discord_id: "100000000000000001", frequency: "Every Monday" }],
       generatedAt: "2026-11-30T12:00:00.000Z",
     });
-    expect(result.body).not.toMatch(/PK|SK|event_id|organizer_id|created_at|updated_at/);
+    expect(result.body).not.toMatch(/PK|SK|event_id|owner_id|organizer_id|created_at|updated_at/);
   });
 
   it("answers an empty table with an empty list, not an error", async () => {

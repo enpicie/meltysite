@@ -22,8 +22,8 @@ const ONLINE = {
   type: "online",
   region: "north-america",
   name: "Example Weekly",
-  host_discord_id: "123456789012345678",
-  host_name: "Example Host",
+  organizer_discord_id: "123456789012345678",
+  organizer_name: "Example Organizer",
   frequency: "Every Monday",
   description: "A weekly bracket.",
   event_url: "https://www.start.gg/tournament/example-weekly",
@@ -34,8 +34,6 @@ const MAJOR = {
   type: "major",
   region: "emea",
   name: "Example Major",
-  host_discord_id: "123456789012345678",
-  host_name: "Example Host",
   start_at: "2030-03-14T16:00:00Z",
   end_at: "2030-03-17T02:00:00Z",
   description: "Three days.",
@@ -48,7 +46,7 @@ const stored = (fields: Record<string, unknown>) => ({
   PK: "ORG#d123456789012345678",
   SK: "EVENT#k7q2mz",
   event_id: "k7q2mz",
-  organizer_id: "d123456789012345678",
+  owner_id: "d123456789012345678",
   created_at: "2026-12-01T03:12:44Z",
   updated_at: "2026-12-01T03:12:44Z",
   ...fields,
@@ -76,7 +74,15 @@ describe("cleanEvent: which records are listed", () => {
   it("never passes the keys, ids, timestamps or any field the page doesn't list", () => {
     const out = cleanEvent(stored({ ...ONLINE, key_hash: "secret", discord_user_id: "1", extra: "x" }))!;
     expect(Object.keys(out).sort()).toEqual(Object.keys(ONLINE).sort());
-    expect(JSON.stringify(out)).not.toMatch(/PK|SK|event_id|organizer_id|created_at|updated_at|key_hash|secret|extra/);
+    expect(JSON.stringify(out)).not.toMatch(/PK|SK|event_id|owner_id|organizer_id|created_at|updated_at|key_hash|secret|extra/);
+  });
+
+  it("lists an event Teatime 1.1.1 saved, without its old owner and host attributes", () => {
+    // Before the rename: the owner as organizer_id, and a host_* pair on every type.
+    const legacy = { organizer_id: "d123456789012345678", host_discord_id: "123456789012345678", host_name: "Old Host" };
+    const { organizer_discord_id: _id, organizer_name: _name, ...noOrganizer } = ONLINE;
+    expect(cleanEvent({ ...stored(noOrganizer), owner_id: undefined, ...legacy })).toEqual(noOrganizer);
+    expect(cleanEvent({ ...stored(MAJOR), owner_id: undefined, ...legacy })).toEqual(MAJOR);
   });
 
   it.each(EVENT_TYPES)("knows the type %s", (type) => {
@@ -124,17 +130,23 @@ describe("cleanEvent: which records are listed", () => {
     expect(cleanEvent(raw)).toBeNull();
   });
 
-  it("keeps the host optional: no host fields, the event still lists", () => {
-    const { host_discord_id: _id, host_name: _name, ...noHost } = ONLINE;
-    expect(cleanEvent(noHost)).toEqual(noHost);
+  it("keeps the organizer optional: no organizer fields, the event still lists", () => {
+    const { organizer_discord_id: _id, organizer_name: _name, ...noOrganizer } = ONLINE;
+    expect(cleanEvent(noOrganizer)).toEqual(noOrganizer);
   });
 
-  it("drops a host id that isn't a Discord id, keeping the event and the host's name", () => {
-    for (const host_discord_id of ["abc", "123", "12345678901234567890123", 123456789012345678, "1234567890123456789 "]) {
-      const out = cleanEvent({ ...ONLINE, host_discord_id })!;
-      expect(out.host_discord_id).toBeUndefined();
-      expect(out.host_name).toBe(ONLINE.host_name);
+  it("drops an organizer id that isn't a Discord id, keeping the event and the organizer's name", () => {
+    for (const organizer_discord_id of ["abc", "123", "12345678901234567890123", 123456789012345678, "1234567890123456789 "]) {
+      const out = cleanEvent({ ...ONLINE, organizer_discord_id })!;
+      expect(out.organizer_discord_id).toBeUndefined();
+      expect(out.organizer_name).toBe(ONLINE.organizer_name);
     }
+  });
+
+  it("drops an organizer from a major or regional, which list none", () => {
+    const organizer = { organizer_discord_id: "123456789012345678", organizer_name: "Example Organizer" };
+    expect(cleanEvent({ ...MAJOR, ...organizer })).toEqual(MAJOR);
+    expect(cleanEvent({ ...MAJOR, type: "regional", ...organizer })).toEqual({ ...MAJOR, type: "regional" });
   });
 });
 
@@ -201,8 +213,8 @@ describe("cleanLink", () => {
 });
 
 describe("caps", () => {
-  it("are the design's: name 80, frequency 60, description 500; host_name 80", () => {
-    expect(TEXT_CAPS).toEqual({ name: 80, host_name: 80, frequency: 60, description: 500 });
+  it("are the design's: name 80, frequency 60, description 500; organizer_name 80", () => {
+    expect(TEXT_CAPS).toEqual({ name: 80, organizer_name: 80, frequency: 60, description: 500 });
   });
 
   it.each(Object.entries(TEXT_CAPS))("cuts %s to %i characters", (field, cap) => {

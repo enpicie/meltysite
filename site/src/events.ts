@@ -253,7 +253,7 @@ export function whenLine(event: EventRecord): string {
   return `${type} · ${days} · Starts ${startTime(event.start_at!)}`;
 }
 
-/** The host's Discord profile, which opens in Discord. */
-export function hostProfileUrl(hostDiscordId: string): string {
-  return `https://discord.com/users/${hostDiscordId}`;
+/** The organizer's Discord profile, which opens in Discord. */
+export function organizerProfileUrl(organizerDiscordId: string): string {
+  return `https://discord.com/users/${organizerDiscordId}`;
 }
