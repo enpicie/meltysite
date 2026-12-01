@@ -209,7 +209,7 @@ details .stack { padding: 0 14px 10px; }
   .item-card .item-media { grid-area: media; }
   .item-card .item-text { grid-area: text; }
   .item-card .item-meta { grid-area: meta; }
-  .item-card .item-meta, .item-row .item-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; justify-items: start; text-align: left; }
+  .item-card .item-meta, .item-row .item-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; text-align: left; }
   .item-row { grid-template-columns: minmax(0, 1fr); }
   .date-day { font-size: 15px; }
   .date-month, .date-through { font-size: 10px; }

@@ -4,7 +4,7 @@
  * site-shared/config.ts; each server's icon from DISCORD_ICONS (discordIcons.ts, generated
  * by `npm run discord:icons`). The dialog itself (open, close, focus, content mounted only while
  * open, so no invite link is in the page until then) is the site's one modal, Modal.tsx; the
- * tabs are RegionTabs.tsx, which the events page uses too.
+ * tabs are RegionTabs.tsx, which this modal is now the only user of.
  */
 import { DISCORD } from "meltysite-site-shared/config";
 import { discordInviteCode } from "meltysite-site-shared/discordInvite";

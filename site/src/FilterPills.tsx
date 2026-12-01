@@ -26,7 +26,10 @@ export interface FilterOption {
 export function pillAfterKey(key: string, at: number, last: number): number | undefined {
   const forward = at === last ? 0 : at + 1;
   const back = at === 0 ? last : at - 1;
-  return { ArrowRight: forward, ArrowDown: forward, ArrowLeft: back, ArrowUp: back, Home: 0, End: last }[key];
+  const moves: Record<string, number> = { ArrowRight: forward, ArrowDown: forward, ArrowLeft: back, ArrowUp: back, Home: 0, End: last };
+  // Own properties only, so a key named like one of Object's own ("constructor", "toString")
+  // is a key we don't handle rather than whatever it inherits.
+  return Object.hasOwn(moves, key) ? moves[key] : undefined;
 }
 
 export function FilterPills({
