@@ -169,7 +169,8 @@ list, and a link that isn't `https` on the host list, is dropped; long text is c
 handler picks the endpoint by the path's last segment (`createRouter` in `api/src/handler.ts`).
 
 In fixture mode the dev API serves `api/dev/events-fixture.json` (fictional events, plus a
-PROFILE and a bad record that never reach the page); in `dynamodb` mode it reads
+PROFILE and a bad record that never reach the page), or under the root `npm run dev`,
+your git-ignored `api/dev/events.local.json` when it exists; in `dynamodb` mode it reads
 `teatime-data-prod`.
 
 ### Settings

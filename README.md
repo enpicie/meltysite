@@ -41,8 +41,8 @@ Needs Node 22 or newer. From the repo root.
 
 **While working on the site:** `npm run dev`, then open http://127.0.0.1:5200. It serves the
 whole site on that one address, from source: the site pages at `/`, `/learn/` and `/events/`,
-the frame data page at `/frame-data/` (with its fixture API on 5201, which also serves the Events
-page its example events at `/api/events`), and the sprite viewer at
+the frame data page at `/frame-data/` (with its dev API on 5201, which also serves the Events
+page its events at `/api/events`; see "Local data" below), and the sprite viewer at
 `/sprite-viewer/` (reading `MBAACC_DATA` from `sprite-viewer/.env.local`). Saving a file in
 `site/`, `frame-data/`, `sprite-viewer/` or `site-shared/` updates the open page, with no
 rebuild. Ctrl+C stops it. Node 22.18 or later. One exception: the sprite viewer's data server
@@ -55,6 +55,7 @@ the built `dist/`, with no live reload; rebuild to see a change.
 ```sh
 npm install        # once
 npm run dev        # the whole site from source on http://127.0.0.1:5200, with live reload (above)
+npm run dev:live   # the same, with the API reading the real tables, read-only (see "Local data")
 npm run build      # builds every package, then assembles dist/: the site at /, frame data at /frame-data/,
                    # the sprite viewer at /sprite-viewer/ (no game data in it)
 npm run preview    # serves dist/ on http://127.0.0.1:5189, with /api going to frame-data's fixture API (on 5191:
@@ -64,6 +65,25 @@ npm run preview    # serves dist/ on http://127.0.0.1:5189, with /api going to f
                    # Node 22.18 or later. Without MBAACC_DATA the viewer says it has no data; the rest works.
 npm run check      # typecheck, tests and build for every package
 ```
+
+### Local data
+
+`npm run dev` and `npm run dev:live` run the same site; only where the API reads from differs.
+
+- **`npm run dev`: sample data, offline.** Frame data comes from the scraper repo's `data/`
+  folder; events from `frame-data/api/dev/events-fixture.json`. To try your own dummy events,
+  copy that file to `frame-data/api/dev/events.local.json` (git-ignored) and edit it: while it
+  exists, `npm run dev` serves it instead, and the API says at start which file it reads.
+  Your events go through the same rules as real ones, so one that breaks a rule (an unknown
+  region, a missing start time) is left out, with a warning in the API log, as it would be live.
+- **`npm run dev:live`: the real tables** (`MBAACC-Frame-Data` and Teatime's
+  `teatime-data-prod`, us-east-2), to check the site against what is really there. Read-only:
+  it only ever reads, and it says so at start. It needs an AWS login with read access to
+  both tables: `aws login`, or `AWS_PROFILE` set to a profile that has it. If the read fails
+  (not logged in, no access), the page shows its error state and the API log says why in one
+  line; it never falls back to sample data.
+
+Both use ports 5200 and 5201; `SITE_DEV_PORT` and `DEV_API_PORT` change them.
 
 While working on one package:
 

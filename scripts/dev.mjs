@@ -1,14 +1,18 @@
 // The whole site on one local address while you work on it, with live reload:
 //
-//   npm run dev      http://127.0.0.1:5200
+//   npm run dev        http://127.0.0.1:5200, on sample data (SITE_DEV_PORT / DEV_API_PORT to change)
+//   npm run dev:live   the same, with the API reading the real tables (DynamoDB, us-east-2),
+//                      read-only, with your AWS login; passes --source=dynamodb to the API
 //
 // One Node HTTP server, with each package's own Vite dev server mounted on it in middleware
 // mode, using that package's own vite.config.ts (plugins included), so editing a source file
 // in site/, frame-data/, sprite-viewer/ or site-shared/ updates the open page:
 //   /                the site pages (site/)
-//   /frame-data/     the frame data page (frame-data/web/), /api going to its fixture API
+//   /frame-data/     the frame data page (frame-data/web/), /api going to its dev API
 //                    (/api/frame-data, and /api/events for the events page), started here as
-//                    a child process on 5201
+//                    a child process on 5201. On sample data, events come from
+//                    frame-data/api/dev/events.local.json when it exists (git-ignored: copy
+//                    events-fixture.json to make it), else from events-fixture.json
 //   /sprite-viewer/  the sprite viewer, with /__data reading MBAACC_DATA
 //                    (sprite-viewer/.env.local) in place, read-only, as its own dev server does:
 //                    only the files the characters in site-shared/characters.ts read, worked
@@ -21,16 +25,17 @@
 // Ctrl+C stops the server and the API child. Needs Node 22.18 or later (it loads the viewer's
 // vite.config.ts). `npm run preview` is different: it serves the built dist/, as deployed.
 import { spawn } from "node:child_process";
-import { statSync } from "node:fs";
+import { existsSync, statSync } from "node:fs";
 import { createServer as createHttpServer } from "node:http";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { createServer, loadEnv } from "vite";
+import { eventsFile } from "../frame-data/api/dev/local-data.ts";
 
 const HOST = "127.0.0.1";
-const PORT = 5200;
-const API_PORT = 5201;
+const PORT = Number(process.env.SITE_DEV_PORT ?? 5200);
+const API_PORT = Number(process.env.DEV_API_PORT ?? 5201);
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const siteDir = join(root, "site");
 const frameData = join(root, "frame-data");
@@ -47,13 +52,15 @@ try {
   process.exit(1);
 }
 
-// frame-data's own dev API (fixture mode), as `npm run preview` runs it. Its vite.config.ts
-// reads FRAME_DATA_API_PORT for the /api proxy, so set it before loading that config.
+// frame-data's own dev API, as `npm run preview` runs it, plus this script's arguments
+// (dev:live's --source=dynamodb) and your local events file. Its vite.config.ts reads
+// FRAME_DATA_API_PORT for the /api proxy, so set it before loading that config.
 process.env.FRAME_DATA_API_PORT = String(API_PORT);
+process.env.EVENTS_FIXTURE_FILE = eventsFile(process.env, (path) => existsSync(join(frameData, path)));
 // Run with tsx as a loader inside one node process (not tsx's own CLI, which starts a second
 // node process that killing the first would leave running on Windows).
 const tsxLoader = pathToFileURL(createRequire(join(frameData, "package.json")).resolve("tsx/esm")).href;
-const api = spawn(process.execPath, ["--import", tsxLoader, "api/dev/server.ts"], { cwd: frameData, env: process.env, stdio: "inherit" });
+const api = spawn(process.execPath, ["--import", tsxLoader, "api/dev/server.ts", ...process.argv.slice(2)], { cwd: frameData, env: process.env, stdio: "inherit" });
 
 // The viewer's game data at /__data (its dev build fetches that path), read in place.
 const dataDir = (loadEnv("development", spriteViewer, "").MBAACC_DATA ?? "").trim();
