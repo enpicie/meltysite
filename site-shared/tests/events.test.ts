@@ -183,7 +183,7 @@ describe("cleanEvent: links", () => {
 });
 
 describe("cleanEvent: images", () => {
-  it("keeps both images, one, or none on a major or regional", () => {
+  it("keeps both images, one, or none on any type", () => {
     expect(cleanEvent(stored({ ...MAJOR, ...IMAGES }))).toEqual({ ...MAJOR, ...IMAGES });
     expect(cleanEvent({ ...MAJOR, type: "regional", ...IMAGES })).toEqual({ ...MAJOR, type: "regional", ...IMAGES });
     expect(cleanEvent({ ...MAJOR, icon_url: IMAGES.icon_url })).toEqual({ ...MAJOR, icon_url: IMAGES.icon_url });
@@ -191,8 +191,10 @@ describe("cleanEvent: images", () => {
     expect(cleanEvent(MAJOR)).toEqual(MAJOR);
   });
 
-  it("drops the images from an online event, which has none", () => {
-    expect(cleanEvent(stored({ ...ONLINE, ...IMAGES }))).toEqual(ONLINE);
+  it("keeps an online event's images, from the tournament its start.gg link leads to", () => {
+    expect(cleanEvent(stored({ ...ONLINE, ...IMAGES }))).toEqual({ ...ONLINE, ...IMAGES });
+    expect(cleanEvent({ ...ONLINE, icon_url: IMAGES.icon_url, banner_url: "https://evil.example/a.jpg" }))
+      .toEqual({ ...ONLINE, icon_url: IMAGES.icon_url });
   });
 
   it("drops an image on a host that isn't on IMAGE_HOSTS, keeping the event and the other image", () => {
