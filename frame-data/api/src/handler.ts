@@ -1,7 +1,7 @@
 /**
  * The HTTP layer: read-only endpoints that each return one whole table as JSON.
  * createReadHandler is the mechanics they share; createHandler is frame data's endpoint,
- * createEventsHandler (events.ts) the events one, and createRouter picks between them by path.
+ * and createRouter picks an endpoint by path.
  *
  * Takes the Lambda payload format 2.0 event, which both a Function URL and an
  * API Gateway HTTP API send, so either can sit in front of it.
@@ -192,9 +192,9 @@ export function createReadHandler(endpoint: ReadEndpoint, options: ReadOptions):
 }
 
 /**
- * One Lambda, several endpoints: picks the handler by the path's last segment, so it works
- * behind API Gateway (/<stage>/events), a Function URL (/events) and the dev server
- * (/api/events). Any other path gets a 404 in the same error shape.
+ * One Lambda, one or more endpoints: picks the handler by the path's last segment, so it works
+ * behind API Gateway (/<stage>/frame-data), a Function URL (/frame-data) and the dev server
+ * (/api/frame-data). Any other path gets a 404 in the same error shape.
  */
 export function createRouter(routes: Readonly<Record<string, Handler>>, allowedOrigins: readonly string[]): Handler {
   return async (event) => {

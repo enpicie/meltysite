@@ -12,10 +12,9 @@ and its *Push to DynamoDB* workflow. This page only displays what that pushed.
 ```
 frame-data/
   web/            the page: Vite + React + TypeScript, built to static files (web/dist/)
-  api/src/        one Lambda, two read-only endpoints: /frame-data (this page) and
-                  /events (the site's events page, events.ts); each Scans its table, returns JSON
-  api/dev/        local server that runs the same handler on your machine, and the
-                  example events it serves (events-fixture.json)
+  api/src/        one Lambda, one read-only endpoint: /frame-data (this page); it Scans its
+                  table and returns JSON
+  api/dev/        local server that runs the same handler on your machine
   api/build.mjs   bundles the Lambda to api/dist/index.mjs
   shared/         the response type, used by both sides
   tests/          vitest: handler and display helpers
@@ -155,42 +154,21 @@ differs from the API's Crescent, Half, Full.
 - Reads are eventually consistent (half the cost of `ConsistentRead`). A push shows up
   within seconds, plus whatever the caches above hold.
 
-### `GET /events`
-
-The same Lambda answers the site's events page (`site/src/pages/Events.tsx`), reading the
-table Teatime writes (`teatime-data-prod`; `docs/events-design.md`). It returns
-`{ "events": [ ... ], "generatedAt": "..." }`, and shares everything above: methods, CORS,
-caching, gzip, the memory cache and the error shape (its 500 text is its own). Only `EVENT#`
-records under an `ORG#` key leave; organizer `PROFILE`s and any other record never do.
-Each event goes through `site-shared/events.ts`, which the page applies again: an unknown
-type or region, a missing required field, or a major or regional with no start time
-(`start_at`, UTC) or no usable event link leaves a record out (logged as a warning); every field the page doesn't
-list, and a link that isn't `https` on the host list, is dropped; long text is cut. The
-handler picks the endpoint by the path's last segment (`createRouter` in `api/src/handler.ts`).
-
-In fixture mode the dev API serves `api/dev/events-fixture.json` (fictional events, plus a
-PROFILE and a bad record that never reach the page), or under the root `npm run dev`,
-your git-ignored `api/dev/events.local.json` when it exists; in `dynamodb` mode it reads
-`teatime-data-prod`.
-
 ### Settings
 
 | Variable | Where | Default | Meaning |
 |---|---|---|---|
 | `TABLE_NAME` | Lambda, dev API | `MBAACC-Frame-Data` | Table to Scan |
-| `EVENTS_TABLE_NAME` | Lambda, dev API | `teatime-data-prod` | Table `/events` Scans |
-| `TABLE_REGION` | Lambda, dev API | `us-east-2` | Both tables' region |
+| `TABLE_REGION` | Lambda, dev API | `us-east-2` | The table's region |
 | `ALLOWED_ORIGINS` | Lambda, dev API | `*` | Comma-separated origins allowed to read from a browser; `*` = any |
 | `CACHE_MAX_AGE` | Lambda, dev API | `300` (dev: `0`) | `Cache-Control` max-age, seconds; `0` sends `no-cache` |
 | `MEMORY_CACHE_SECONDS` | Lambda, dev API | `60` (dev: `0`) | How long a warm Lambda reuses its last read |
 | `FRAME_DATA_SOURCE` | dev API | `fixture` | `fixture` or `dynamodb` (`--source=` wins) |
 | `FRAME_DATA_FIXTURE_DIR` | dev API | `../../mizuumi-frame-data-scraper/data` | Fixture directory |
-| `EVENTS_FIXTURE_FILE` | dev API | `api/dev/events-fixture.json` | The example events (a JSON list of table records) |
 | `FRAME_DATA_API_PORT` | dev API, Vite proxy | `5185` | Local API port |
 | `FRAME_DATA_WEB_PORT` | Vite | `5184` | Local page port |
 | `AWS_PROFILE` | dev API | SDK default | Credentials for `start:dynamodb` |
 | `VITE_API_URL` | `npm run build:web` | `/api/frame-data` | The API URL the built page calls (baked in at build time) |
-| `VITE_EVENTS_URL` | the site's build | `/api/events` | The events URL the built events page calls |
 
 In the Lambda these are set by Terraform (`terraform/backend/` at the repo root)
 from `.github/deployment.env` and the variables' defaults.
@@ -224,9 +202,7 @@ after the tests and before the site is built:
     (OpenTofu, `TF_VAR_app_name=meltysite-backend`, state at
     `projects/meltysite/<env>/backend.tfstate` in `<account-id>-terraform-state`);
   - reads the `api_url` output, checks that a `GET` returns `200`, and hands the URL to the
-    site's build, which bakes it into this page as `VITE_API_URL`; likewise `events_url`,
-    baked into the events page as `VITE_EVENTS_URL`. The smoke test checks frame data only,
-    so an empty or missing events table (Teatime's) can't fail a release.
+    site's build, which bakes it into this page as `VITE_API_URL`.
 
 **AWS roles** come from `aws-tf-iam-roles`. It owns the roles and publishes each role's
 ARN as an `enpicie` **organization secret**, so this repo adds no secrets of its own. Its
@@ -247,20 +223,18 @@ policy in aws-tf-iam-roles only lets these roles create and pass roles with that
 | Resource | Name | Notes |
 |---|---|---|
 | Lambda function | `meltysite-backend-<env>` (`<app_name>-<env>`) | `nodejs22.x`, arm64, 256 MB, 15 s; handler `index.handler`; code from the S3 zip |
-| IAM role and inline policy | `LambdaExecutionRole-<function>` | `dynamodb:Scan` on the two tables; write to its own log group |
+| IAM role and inline policy | `LambdaExecutionRole-<function>` | `dynamodb:Scan` on the frame data table; write to its own log group |
 | CloudWatch log group | `/aws/lambda/<function>` | 30-day retention |
-| HTTP API (API Gateway v2) | `<function>-api` | Routes `GET`, `HEAD`, `OPTIONS` on `/frame-data` and `/events`; anything else is API Gateway's 404 |
+| HTTP API (API Gateway v2) | `<function>-api` | Routes `GET`, `HEAD`, `OPTIONS` on `/frame-data`; anything else is API Gateway's 404 |
 | Stage | `<env>`, auto-deploy | Throttled: 10 requests/s steady, burst 20 |
 
 Output **`api_url`** is the endpoint:
-`https://<id>.execute-api.us-east-2.amazonaws.com/<env>/frame-data`; **`events_url`** is the
-same with `/events`.
+`https://<id>.execute-api.us-east-2.amazonaws.com/<env>/frame-data`.
 
 | Variable | Default | Notes |
 |---|---|---|
 | `allowed_origins` | `*` | From `ALLOWED_ORIGINS` in `deployment.env`. Set to the site's origin(s) once you know them, e.g. `https://melty.example` |
 | `table_name` / `table_region` | `MBAACC-Frame-Data` / `us-east-2` | |
-| `events_table_name` | `teatime-data-prod` | From `EVENTS_TABLE_NAME` in `deployment.env`; Teatime creates and writes it |
 | `cache_max_age_seconds` | `300` | |
 | `memory_cache_seconds` | `60` | |
 | `throttle_rate_limit` / `throttle_burst_limit` | `10` / `20` | The cost cap; see below |
@@ -269,17 +243,15 @@ same with `/events`.
 
 ### What the deployed function may do
 
-The execution role allows exactly one data action, on two tables:
+The execution role allows exactly one data action, on one table:
 
 ```json
 { "Effect": "Allow", "Action": "dynamodb:Scan",
   "Resource": "arn:aws:dynamodb:us-east-2:<account>:table/MBAACC-Frame-Data" }
-{ "Effect": "Allow", "Action": "dynamodb:Scan",
-  "Resource": "arn:aws:dynamodb:us-east-2:<account>:table/teatime-data-prod" }
 ```
 
 plus `logs:CreateLogStream` and `logs:PutLogEvents` on its own log group. API Gateway may
-invoke the function only for this API's stage and the `/frame-data` and `/events` paths.
+invoke the function only for this API's stage and the `/frame-data` path.
 
 ### What anonymous traffic can cost
 

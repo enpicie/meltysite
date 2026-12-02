@@ -1,5 +1,5 @@
 /**
- * The site's one modal, used by the home page's Download and Discord buttons and the events page's cards.
+ * The site's one modal, used by the home page's Download and Discord buttons.
  *
  * A native <dialog> opened with showModal(): the browser holds focus inside, closes it on
  * Escape and makes the page behind inert. It also closes on its Close button and on a click

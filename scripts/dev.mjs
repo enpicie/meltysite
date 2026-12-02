@@ -9,10 +9,7 @@
 // in site/, frame-data/, sprite-viewer/ or site-shared/ updates the open page:
 //   /                the site pages (site/)
 //   /frame-data/     the frame data page (frame-data/web/), /api going to its dev API
-//                    (/api/frame-data, and /api/events for the events page), started here as
-//                    a child process on 5201. On sample data, events come from
-//                    frame-data/api/dev/events.local.json when it exists (git-ignored: copy
-//                    events-fixture.json to make it), else from events-fixture.json
+//                    (/api/frame-data), started here as a child process on 5201
 //   /sprite-viewer/  the sprite viewer, with /__data reading MBAACC_DATA
 //                    (sprite-viewer/.env.local) in place, read-only, as its own dev server does:
 //                    only the files the characters in site-shared/characters.ts read, worked
@@ -25,13 +22,12 @@
 // Ctrl+C stops the server and the API child. Needs Node 22.18 or later (it loads the viewer's
 // vite.config.ts). `npm run preview` is different: it serves the built dist/, as deployed.
 import { spawn } from "node:child_process";
-import { existsSync, statSync } from "node:fs";
+import { statSync } from "node:fs";
 import { createServer as createHttpServer } from "node:http";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { createServer, loadEnv } from "vite";
-import { eventsFile } from "../frame-data/api/dev/local-data.ts";
 
 const HOST = "127.0.0.1";
 const PORT = Number(process.env.SITE_DEV_PORT ?? 5200);
@@ -53,10 +49,9 @@ try {
 }
 
 // frame-data's own dev API, as `npm run preview` runs it, plus this script's arguments
-// (dev:live's --source=dynamodb) and your local events file. Its vite.config.ts reads
-// FRAME_DATA_API_PORT for the /api proxy, so set it before loading that config.
+// (dev:live's --source=dynamodb). Its vite.config.ts reads FRAME_DATA_API_PORT for the
+// /api proxy, so set it before loading that config.
 process.env.FRAME_DATA_API_PORT = String(API_PORT);
-process.env.EVENTS_FIXTURE_FILE = eventsFile(process.env, (path) => existsSync(join(frameData, path)));
 // Run with tsx as a loader inside one node process (not tsx's own CLI, which starts a second
 // node process that killing the first would leave running on Windows).
 const tsxLoader = pathToFileURL(createRequire(join(frameData, "package.json")).resolve("tsx/esm")).href;

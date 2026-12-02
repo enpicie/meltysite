@@ -50,7 +50,7 @@ describe("URLs", () => {
 describe("pages", () => {
   it("builds every page listed in vite.config.ts, and lists every page folder", () => {
     for (const page of PAGES) expect(existsSync(join(SITE, page)), page).toBe(true);
-    for (const folder of ["learn", "events"]) expect(PAGES).toContain(`${folder}/index.html`);
+    for (const folder of ["learn"]) expect(PAGES).toContain(`${folder}/index.html`);
   });
 
   it("has no Get the Game page any more: /get/ is not built (2026-11-24, the Download modal replaced it)", () => {

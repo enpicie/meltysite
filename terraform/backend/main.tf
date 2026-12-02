@@ -26,7 +26,7 @@ resource "aws_cloudwatch_log_group" "lambda" {
 
 resource "aws_lambda_function" "frame_data_api" {
   function_name = local.function_name
-  description   = "GET-only, read-only frame data and events for the meltysite frame data and events pages"
+  description   = "GET-only, read-only frame data for the meltysite frame data page"
   s3_bucket     = data.aws_s3_bucket.lambda_bucket.id
   s3_key        = data.aws_s3_object.lambda_zip_latest.key
   handler       = "index.handler"
@@ -41,7 +41,6 @@ resource "aws_lambda_function" "frame_data_api" {
   environment {
     variables = {
       TABLE_NAME           = var.table_name
-      EVENTS_TABLE_NAME    = var.events_table_name
       TABLE_REGION         = var.table_region
       ALLOWED_ORIGINS      = var.allowed_origins
       CACHE_MAX_AGE        = tostring(var.cache_max_age_seconds)
