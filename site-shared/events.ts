@@ -41,7 +41,8 @@ export const MAX_LINK_LENGTH = 2000;
 
 /**
  * One event as the page gets it. Online events have `frequency` and may have an organizer (the
- * person shown); majors and regionals have times, may have images, and never an organizer.
+ * person shown); majors and regionals have times and never an organizer. Any of them may have
+ * images, from the start.gg tournament its event link leads to.
  */
 export interface EventRecord {
   type: EventType;
@@ -57,9 +58,9 @@ export interface EventRecord {
   description?: string;
   event_url?: string;
   community_url?: string;
-  /** The square icon of its start.gg tournament (start.gg's "profile" image); majors and regionals only. */
+  /** The square icon of its start.gg tournament (start.gg's "profile" image). */
   icon_url?: string;
-  /** The wide header of its start.gg tournament (start.gg's "banner" image); majors and regionals only. */
+  /** The wide header of its start.gg tournament (start.gg's "banner" image). */
   banner_url?: string;
 }
 
@@ -125,7 +126,7 @@ function cleanDiscordId(value: unknown): string | undefined {
  *   - left out: a type or region that isn't known; no name; an online event with no frequency;
  *     a major or regional with no usable start_at or no usable event_url (both required);
  *   - dropped from it: every field not on EventRecord, and the fields of the other type
- *     (an online event's times and images, a major's frequency and organizer); a link that isn't
+ *     (an online event's times, a major's frequency and organizer); a link that isn't
  *     https on LINK_HOSTS; an image link that isn't https on IMAGE_HOSTS; an organizer id that
  *     isn't a Discord id; an end_at that isn't a UTC time on or after start_at;
  *   - cut: text longer than TEXT_CAPS.
@@ -143,6 +144,8 @@ export function cleanEvent(raw: unknown): EventRecord | null {
     description: cleanText(record.description, TEXT_CAPS.description),
     event_url: cleanLink(record.event_url),
     community_url: cleanLink(record.community_url),
+    icon_url: cleanImageLink(record.icon_url),
+    banner_url: cleanImageLink(record.banner_url),
   };
 
   if (type === "online") {
@@ -157,8 +160,6 @@ export function cleanEvent(raw: unknown): EventRecord | null {
     event.start_at = start;
     const end = cleanTimestamp(record.end_at);
     if (end && end >= start) event.end_at = end;
-    optional.icon_url = cleanImageLink(record.icon_url);
-    optional.banner_url = cleanImageLink(record.banner_url);
   }
 
   for (const [key, value] of Object.entries(optional)) {
