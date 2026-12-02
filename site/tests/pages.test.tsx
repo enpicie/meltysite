@@ -1,5 +1,5 @@
 /**
- * The four views, rendered to markup: what each one shows, in what order, and the link
+ * The views, rendered to markup: what each one shows, in what order, and the link
  * helpers and art slots. Nothing here depends on today's config values; what the views
  * do with a null or a set URL is in configStates.test.tsx.
  */
@@ -8,7 +8,6 @@ import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { ExternalLink, Page, Row } from "../src/Page.tsx";
-import { Events } from "../src/pages/Events.tsx";
 import { Home, StageArt } from "../src/pages/Home.tsx";
 import { Learn } from "../src/pages/Learn.tsx";
 import { escapeHtml } from "./withConfig.ts";
@@ -87,20 +86,5 @@ describe("Learn Melty", () => {
   it("has the wireframe's four rows, in order", () => {
     const titles = [...render(<Learn />).matchAll(/<strong class="ext">([^<]*)<\/strong>/g)].map((m) => m[1]);
     expect(titles).toEqual(["Beginner’s guide", "Beginner characters", "Mizuumi wiki", "Match videos"]);
-  });
-});
-
-describe("Events", () => {
-  // The page's states, tabs, cards and modal are in events.test.tsx.
-  const html = render(<Events />);
-
-  // The panel runs wider than a panel of prose, for the bands (docs/events-resources-design.md, section 6).
-  it("is the inner page's one wide panel, titled Events, with no example placeholder left", () => {
-    expect(html).toMatch(/^<main id="content" class="stage gutter" tabindex="-1"><section class="panel wide" aria-labelledby="panel-title"><h1 id="panel-title">Events<\/h1>/);
-    expect(html).not.toContain('class="example"');
-  });
-
-  it("has no form or input: it only reads (organizers use the Teatime bot)", () => {
-    expect(html).not.toMatch(/<(form|input|select|textarea)/);
   });
 });

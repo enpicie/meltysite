@@ -37,14 +37,8 @@ variable "table_name" {
   default     = "MBAACC-Frame-Data"
 }
 
-variable "events_table_name" {
-  description = "Teatime's DynamoDB table the API reads events from (read-only: Scan only; Teatime creates and writes it)"
-  type        = string
-  default     = "teatime-data-prod"
-}
-
 variable "table_region" {
-  description = "Region of both DynamoDB tables"
+  description = "Region of the DynamoDB table"
   type        = string
   default     = "us-east-2"
 }

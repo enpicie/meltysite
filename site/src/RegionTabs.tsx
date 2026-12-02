@@ -1,7 +1,6 @@
 /**
  * One tab per region, the first open: the home page's Discord modal, which is the only
- * thing that uses this. (The events page used to; since 2026-11-30 it filters one scroll
- * with FilterPills.tsx instead of swapping panels, so it is a radiogroup, not tabs.)
+ * thing that uses this.
  * WAI-ARIA tabs with automatic activation: arrow keys (and Home/End) move between tabs and
  * show that region; only the selected tab is in the Tab order. `idPrefix` keeps the ids
  * unique on the page.

@@ -1,9 +1,9 @@
 name: 'Build and Deploy Backend via Terraform'
 
-# The site's read-only API (/frame-data and /events): a Lambda behind an API Gateway HTTP API
+# The site's read-only API (/frame-data): a Lambda behind an API Gateway HTTP API
 # (terraform/backend), the mechanics adomi-san-bot uses. It runs before the frontend is built
-# and gives the frontend build its URLs (outputs api_url and events_url): the frame data and
-# events pages need them at build time.
+# and gives the frontend build its URL (output api_url): the frame data page needs it at
+# build time.
 
 on:
   workflow_call:
@@ -36,10 +36,6 @@ on:
         description: DynamoDB table the API reads frame data from
         required: true
         type: string
-      events_table_name:
-        description: Teatime's DynamoDB table the API reads events from
-        required: true
-        type: string
       allowed_origins:
         description: Comma-separated CORS origins ("*" for any)
         required: true
@@ -52,9 +48,6 @@ on:
       api_url:
         description: The frame data endpoint (terraform/backend output api_url)
         value: ${{ jobs.deploy-backend.outputs.api_url }}
-      events_url:
-        description: The events endpoint (terraform/backend output events_url)
-        value: ${{ jobs.deploy-backend.outputs.events_url }}
     secrets:
       AWS_ROLE_ARN_S3:
         required: true
@@ -99,7 +92,6 @@ jobs:
       BACKEND_NAME: ${{ inputs.app_name }}-backend
     outputs:
       api_url: ${{ steps.get-api-url.outputs.api_url }}
-      events_url: ${{ steps.get-api-url.outputs.events_url }}
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
@@ -148,21 +140,15 @@ jobs:
             TF_VAR_node_runtime=${{ inputs.node_version }}
             TF_VAR_architecture=${{ inputs.lambda_architecture }}
             TF_VAR_table_name=${{ inputs.table_name }}
-            TF_VAR_events_table_name=${{ inputs.events_table_name }}
             TF_VAR_allowed_origins=${{ inputs.allowed_origins }}
 
-      - name: Get API URLs
+      - name: Get API URL
         id: get-api-url
         run: |
           API_URL=$(tofu -chdir=./terraform/backend output -raw api_url)
           echo "api_url=$API_URL" >> $GITHUB_OUTPUT
           echo "[debug] api_url=$API_URL"
-          EVENTS_URL=$(tofu -chdir=./terraform/backend output -raw events_url)
-          echo "events_url=$EVENTS_URL" >> $GITHUB_OUTPUT
-          echo "[debug] events_url=$EVENTS_URL"
 
-      # Frame data only, on purpose: the events table is Teatime's, so an empty or missing
-      # events table must not fail a release. The events page shows its own error state.
       - name: Smoke test API
         run: |
           STATUS=$(curl -s -o /dev/null -w '%{http_code}' "${{ steps.get-api-url.outputs.api_url }}")

@@ -1,7 +1,7 @@
 # The site: one private S3 bucket behind one CloudFront distribution, through the same
 # module and version as find-my-fgc's terraform/frontend. The release uploads the whole
 # built site (the frontend-dist artifact, the root dist/) to the bucket root, and stores each
-# page folder's index.html under the folder's own key as well (learn/, events/, frame-data/,
+# page folder's index.html under the folder's own key as well (learn/, frame-data/,
 # sprite-viewer/): the module's default_root_object covers / only, and CloudFront asks S3 for
 # the key learn/ when /learn/ is requested. See .github/workflows/workflow-deploy.yml.
 

@@ -1,12 +1,11 @@
 /**
- * The offline sources, served in Scan-sized pages so local runs go through the same
+ * The offline source, served in Scan-sized pages so local runs go through the same
  * pagination as DynamoDB:
- *   fixtureScan      every *.json file under a directory, one item each (frame data: the
- *                    scraper repo's data/, which mirrors the table minus content_hash)
- *   fixtureFileScan  one .json file holding a list of items (the example events)
+ *   fixtureScan  every *.json file under a directory, one item each (frame data: the
+ *                scraper repo's data/, which mirrors the table minus content_hash)
  */
 import { readdir, readFile } from "node:fs/promises";
-import { basename, join, relative } from "node:path";
+import { join, relative } from "node:path";
 import type { RawItem, ScanFn } from "./items.ts";
 
 async function jsonFiles(dir: string): Promise<string[]> {
@@ -41,18 +40,5 @@ export function fixtureScan(dir: string, pageSize = 25): ScanFn {
         }
       }),
     );
-  }, pageSize);
-}
-
-export function fixtureFileScan(file: string, pageSize = 25): ScanFn {
-  return paged(async () => {
-    let items: unknown;
-    try {
-      items = JSON.parse(await readFile(file, "utf8"));
-    } catch (error) {
-      throw new Error(`${basename(file)}: ${(error as Error).message}`);
-    }
-    if (!Array.isArray(items)) throw new Error(`${basename(file)}: expected a list of items`);
-    return items as RawItem[];
   }, pageSize);
 }

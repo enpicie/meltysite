@@ -21,8 +21,8 @@ resource "aws_iam_role" "lambda_exec_role" {
   }
 }
 
-# Read-only: the only data action is Scan, on the two tables it reads (frame data, and
-# Teatime's events table, which Teatime creates and writes). Logs only to its own group.
+# Read-only: the only data action is Scan, on the frame data table it reads.
+# Logs only to its own group.
 resource "aws_iam_role_policy" "lambda_policy" {
   name = "${local.function_name}-policy"
   role = aws_iam_role.lambda_exec_role.id
@@ -35,12 +35,6 @@ resource "aws_iam_role_policy" "lambda_policy" {
         Effect   = "Allow"
         Action   = "dynamodb:Scan"
         Resource = "arn:${data.aws_partition.current.partition}:dynamodb:${var.table_region}:${data.aws_caller_identity.current.account_id}:table/${var.table_name}"
-      },
-      {
-        Sid      = "ScanEventsTable"
-        Effect   = "Allow"
-        Action   = "dynamodb:Scan"
-        Resource = "arn:${data.aws_partition.current.partition}:dynamodb:${var.table_region}:${data.aws_caller_identity.current.account_id}:table/${var.events_table_name}"
       },
       {
         Sid      = "WriteOwnLogs"

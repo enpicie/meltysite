@@ -145,7 +145,7 @@ export const HOME_ART: { landscape: string | null; portrait: string | null } = {
 
 // ---- the sidebar ---------------------------------------------------------------
 /** Pages that can be marked as the current one. */
-export type PageId = "home" | "learn" | "events" | "frame-data" | "sprite-viewer";
+export type PageId = "home" | "learn" | "frame-data" | "sprite-viewer";
 
 type NavItem = {
   label: string;
