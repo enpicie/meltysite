@@ -126,9 +126,9 @@ export function RegionBand({ region, name, shown, today }: { region: RegionId; n
  * A dated event's card: its icon box and its date box, then its name, its description on one
  * clamped line, its type and how close it is. The two boxes lead because they are what a
  * visitor scans for (design section 9, 2026-12-01); the page composes them and `ItemCard`
- * knows only that its media slot holds something. An event with no icon gets no icon box —
- * the date leads and the card is one box narrower, rather than carrying a frame around
- * nothing. Majors and regionals list no organizer. The row for an online event carries no
+ * knows only that its media slot holds something. Both boxes are always there — an event
+ * with no usable icon shows the placeholder (`EventIcon`), so the date boxes line up down a
+ * band. Majors and regionals list no organizer. The row for an online event carries no
  * description line: Noah asked for it on the cards (design section 9), and whether the rows
  * want one too is his to say.
  */
@@ -138,7 +138,7 @@ export function EventCard({ event, titleId, today }: { event: EventRecord; title
     <ItemCard
       media={
         <>
-          {event.icon_url && <EventIcon src={event.icon_url} />}
+          <EventIcon src={event.icon_url} />
           {block && <DateBlock block={block} />}
         </>
       }
@@ -158,15 +158,33 @@ export function EventRow({ event, titleId }: { event: EventRecord; titleId: stri
 }
 
 /**
- * The icon box: the event's start.gg tournament icon, already checked by `cleanImageLink`
- * (site-shared/events.ts) before it reached the page. Decorative — the event's name is right
- * beside it — so it carries no alt text, and it loads lazily like all card media (design
- * section 5).
+ * The placeholder for an event with no usable icon (design section 9, 2026-12-01): a file in
+ * the repo at site/public/notfound.png, served from the site's root. A local asset and not a
+ * value off the record, so it does not go through `cleanImageLink` and widens no allowlist.
  */
-function EventIcon({ src }: { src: string }) {
+const PLACEHOLDER_ICON = "/notfound.png";
+
+/**
+ * The icon box: the event's start.gg tournament icon, already checked by `cleanImageLink`
+ * (site-shared/events.ts) before it reached the page. Where there is no usable icon — no
+ * `icon_url` on the record, or one that passed the allowlist and then fails to load — the box
+ * shows the placeholder rather than framing nothing (design section 9, 2026-12-01): to a
+ * visitor both are "no usable icon here", and the box always being there is what lines the
+ * date boxes up down a band. Decorative — the event's name is right beside it — so it carries
+ * no alt text, and it loads lazily like all card media (design section 5).
+ *
+ * The state holds the src that failed rather than a flag, which is what keeps the fallback
+ * from looping: once it is in use the img has no error handler at all, so a placeholder that
+ * itself fails to load has nothing to re-enter. It also means a record whose `icon_url`
+ * changes under a retry (the page refetches in place, and a card outlives that) is tried
+ * again instead of staying written off.
+ */
+function EventIcon({ src }: { src?: string }) {
+  const [broken, setBroken] = useState<string>();
+  const usable = src && src !== broken ? src : undefined;
   return (
     <span className="event-box">
-      <img src={src} alt="" loading="lazy" />
+      <img src={usable ?? PLACEHOLDER_ICON} alt="" loading="lazy" onError={usable ? () => setBroken(usable) : undefined} />
     </span>
   );
 }
