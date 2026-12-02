@@ -44,7 +44,6 @@ describe("SiteNav", () => {
     const html = nav("home");
     expect(entry(html, "Home")).toContain('href="/"');
     expect(entry(html, "Learn Melty")).toContain('href="/learn/"');
-    expect(entry(html, "Events")).toContain('href="/events/"');
     expect(entry(html, "Frame data")).toContain('href="/frame-data/"');
     expect(entry(html, "Sprite viewer")).toContain('href="/sprite-viewer/"');
   });
@@ -56,7 +55,9 @@ describe("SiteNav", () => {
 
   it("opens outside links in a new tab with the arrow mark and no opener or referrer", () => {
     const html = nav("home");
-    for (const [label, href] of [["Watch Melty", URLS.watchMelty], ["Match Database", URLS.matchDatabase], ["Wiki", URLS.wiki]]) {
+    // Events joined this list on 2026-12-02: melty.here owns the calendar, so the sidebar
+    // leaves the site for it like any other outside link.
+    for (const [label, href] of [["Events", URLS.eventsCalendar], ["Watch Melty", URLS.watchMelty], ["Match Database", URLS.matchDatabase], ["Wiki", URLS.wiki]]) {
       const attrs = entry(html, label!);
       expect(attrs).toContain('class="navlink ext"');
       expect(attrs).toContain(`href="${href}"`);
@@ -70,7 +71,6 @@ describe("SiteNav", () => {
   it.each([
     ["home", "Home"],
     ["learn", "Learn Melty"],
-    ["events", "Events"],
     ["frame-data", "Frame data"],
     ["sprite-viewer", "Sprite viewer"],
   ] as const)("marks %s as the current page, and nothing else", (page, label) => {
