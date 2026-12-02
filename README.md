@@ -54,7 +54,7 @@ the built `dist/`, with no live reload; rebuild to see a change.
 ```sh
 npm install        # once
 npm run dev        # the whole site from source on http://127.0.0.1:5200, with live reload (above)
-npm run dev:live   # the same, with the API reading the real tables, read-only (see "Local data")
+npm run dev:live   # the same, with the API reading the real table, read-only (see "Local data")
 npm run build      # builds every package, then assembles dist/: the site at /, frame data at /frame-data/,
                    # the sprite viewer at /sprite-viewer/ (no game data in it)
 npm run preview    # serves dist/ on http://127.0.0.1:5189, with /api going to frame-data's fixture API (on 5191:
@@ -74,7 +74,7 @@ npm run check      # typecheck, tests and build for every package
 - **`npm run dev:live`: the real table** (`MBAACC-Frame-Data`, us-east-2), to check the site
   against what is really there. Read-only:
   it only ever reads, and it says so at start. It needs an AWS login with read access to
-  both tables: `aws login`, or `AWS_PROFILE` set to a profile that has it. If the read fails
+  the frame data table: `aws login`, or `AWS_PROFILE` set to a profile that has it. If the read fails
   (not logged in, no access), the page shows its error state and the API log says why in one
   line; it never falls back to sample data.
 
