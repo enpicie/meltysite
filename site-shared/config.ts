@@ -44,6 +44,11 @@ export const URLS = {
   matchDatabase: "https://mbaacc.melty.games/",
   /** The sidebar's Wiki entry (2026-11-25, Noah's address). */
   wiki: "https://mizuumi.wiki/w/Melty_Blood/MBAACC",
+  /**
+   * The sidebar's Events entry (2026-12-02): melty.here owns the events calendar, not this
+   * site. One page per game there; `/aacc` is this community's.
+   */
+  eventsCalendar: "https://melty.here/aacc",
   steam: "https://store.steampowered.com/app/411370/Melty_Blood_Actress_Again_Current_Code/",
   /** "Installer not working?" fallback in the Download modal. */
   manual: {
@@ -152,15 +157,20 @@ type NavItem = {
 };
 
 /**
- * The sidebar, top to bottom. Groups are separated by a rule: site sections, tools,
+ * The sidebar, top to bottom. Groups are separated by a rule: the site's own sections, tools,
  * outside links. Site links are root-absolute with a trailing slash; each one is a real
  * index.html in the built site.
+ *
+ * Events is the one exception, and deliberately so (2026-12-02): it is an outside link sitting
+ * in the first group rather than the last, because the calendar moved to melty.here and Noah
+ * asked for the entry to stay where visitors already look for it. A group is a place in the
+ * site, not a promise about where a link points.
  */
 export const NAV_GROUPS: readonly (readonly NavItem[])[] = [
   [
     { label: "Home", href: "/", page: "home" },
     { label: "Learn Melty", href: "/learn/", page: "learn" },
-    { label: "Events", href: "/events/", page: "events" },
+    { label: "Events", href: URLS.eventsCalendar, external: true },
   ],
   [
     { label: "Frame data", href: "/frame-data/", page: "frame-data" },
