@@ -202,9 +202,10 @@ details .stack { padding: 0 14px 10px; }
    are what make possible. .item-sub's overflow-wrap has nothing to do while nowrap holds. */
 .item-blurb { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .item-meta { display: grid; gap: 4px; justify-items: end; text-align: right; }
-/* --line-soft, the same as .item-media above (2026-12-01): the two sit at one depth inside
-   the card, so they take one line value, and the quieter of the two — the card's own --edge
-   is the boundary that does the work, and the badge's own word is what carries its meaning. */
+/* --line-soft, the same as the .event-box boxes on the card's other side (2026-12-01): the
+   two sit at one depth inside the card, so they take one line value, and the quieter of the
+   two — the card's own --edge is the boundary that does the work, and the badge's own word is
+   what carries its meaning. (.item-media itself paints nothing, border included.) */
 .item-badge { font-family: var(--display); font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); border: 1px solid var(--line-soft); padding: 2px 6px; }
 .item-note { font-size: 12px; letter-spacing: .06em; color: var(--muted); }
 
@@ -212,9 +213,10 @@ details .stack { padding: 0 14px 10px; }
 /* One of the card's two leading boxes — the icon, then the date (section 9, 2026-12-01).
    Neat squares, the same size as each other: Noah, "icons are forced into squares for at
    least startgg and this is just clean". The frame lives here rather than on .item-media so
-   there is one box per thing and not a box around the pair, and a card with no icon simply
-   has one fewer of these. The square also fits the date better than 16:9 did — a cross-month
-   range runs to three lines (AUG / 30 / –SEP 01) with room to spare. */
+   there is one box per thing and not a box around the pair. Every dated card carries both of
+   them — an event with no usable icon shows the placeholder (section 9, amended 2026-12-01),
+   so the date boxes line up down a band. The square also fits the date better than 16:9 did —
+   a cross-month range runs to three lines (AUG / 30 / –SEP 01) with room to spare. */
 .event-box { width: 76px; aspect-ratio: 1; overflow: hidden; display: grid; place-items: center; background: var(--panel); border: 1px solid var(--line-soft); }
 /* The card's date block: the month over the day, the rest of a range beneath. */
 .date-block { display: grid; justify-items: center; align-content: center; font-family: var(--display); line-height: 1.1; }

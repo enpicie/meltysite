@@ -47,6 +47,8 @@ const NOW = Date.parse("2026-11-30T18:00:00Z"); // noon that Monday in Chicago
 const at = (date: string) => `${date}T16:00:00Z`;
 /** An icon link as the record carries it: already past cleanImageLink, so https on images.start.gg. */
 const ICON = "https://images.start.gg/images/tournament/0/image.jpg";
+// The icon box's placeholder as the page renders it (site/public/notfound.png, design section 9).
+const PLACEHOLDER_IMG = '<img src="/notfound.png" alt="" loading="lazy"/>';
 const online = (name: string, extra: Partial<EventRecord> = {}): EventRecord => ({ type: "online", region: "north-america", name, frequency: "Every Monday", ...extra });
 /** A major starting at 16:00 UTC on `date` (see `at`). */
 const dated = (name: string, date: string, extra: Partial<EventRecord> = {}): EventRecord => ({
@@ -427,10 +429,9 @@ describe("a card and a row", () => {
     );
   });
 
-  it("leaves the icon box out, rather than framing nothing, when the event has no icon", () => {
+  it("keeps the icon box and shows the placeholder, so the date boxes line up, when the event has no icon", () => {
     const html = renderToStaticMarkup(<EventCard event={dated("Example Major", "2030-03-14")} titleId="t" today={TODAY} />);
-    expect(html).toContain('<span class="item-media"><span class="event-box date-block">');
-    expect(html).not.toContain("<img");
+    expect(html).toContain(`<span class="item-media"><span class="event-box">${PLACEHOLDER_IMG}</span><span class="event-box date-block">`);
   });
 
   it("is a row with the name and how often it runs for an online event, and no date block", () => {
@@ -468,7 +469,9 @@ describe("a card and a row", () => {
       renderToStaticMarkup(<EventDetails event={event} titleId="t" onClose={noop} />),
     ];
     for (const html of rendered) {
-      expect(html).not.toContain("<img");
+      // The card's own placeholder img is markup the page renders (section 9, 2026-12-01);
+      // every other <img in the output would have come from the record, which is the attack.
+      expect(html.replaceAll(PLACEHOLDER_IMG, "")).not.toContain("<img");
       expect(html).toContain(escapeHtml(attack));
     }
   });
