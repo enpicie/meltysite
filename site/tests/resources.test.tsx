@@ -158,7 +158,7 @@ const image: Resource = {
 
 describe("the card", () => {
   it("says what kind of thing it is", () => {
-    expect([video, short, playlist, doc, bareDoc, image].map(kindLabel)).toEqual(["Video", "YouTube Short", "YouTube Playlist", "Doc · Google Docs", "Doc · Evernote", "Image"]);
+    expect([video, short, playlist, doc, bareDoc, image].map(kindLabel)).toEqual(["Video", "YouTube Short", "YouTube Playlist", "Doc · Google Docs", "Doc · Evernote", "Infographic"]);
   });
 
   it("shows a video as YouTube's thumbnail under a play mark", () => {
@@ -190,7 +190,7 @@ describe("the card", () => {
   });
 
   it("names who made it under the title, and no one where no one is named", () => {
-    expect(render(<ResourceCard resource={doc} titleId="t" />)).toContain('<span class="item-sub item-byline">By enpicie</span>');
+    expect(render(<ResourceCard resource={doc} titleId="t" />)).toContain('<span class="item-sub item-byline">by enpicie</span>');
     expect(render(<ResourceCard resource={bareDoc} titleId="t" />)).not.toContain("item-byline");
   });
 
@@ -216,7 +216,7 @@ describe("the modal", () => {
     const html = render(<ResourceContent resource={video} />);
     expect(html).toContain('<div class="player"><iframe src="https://www.youtube-nocookie.com/embed/yKPJWNZ8Idw" title="A video"');
     expect(html).toContain("<p>What it shows.</p>");
-    expect(html).toContain('<p class="small muted">By Someone</p>');
+    expect(html).toContain('<p class="small muted">by Someone</p>');
     expect(html).toContain('<a class="big" href="https://www.youtube.com/watch?v=yKPJWNZ8Idw" target="_blank" rel="noopener noreferrer"><span class="ext">Watch on YouTube</span></a>');
   });
 
@@ -224,7 +224,7 @@ describe("the modal", () => {
     const html = render(<ResourceContent resource={short} />);
     expect(html).toContain('<div class="player short"><iframe src="https://www.youtube-nocookie.com/embed/dOcWDzeoelw"');
     expect(html).toContain('href="https://www.youtube.com/shorts/dOcWDzeoelw"');
-    expect(html).not.toContain("By ");
+    expect(html).not.toContain("by ");
   });
 
   it("plays a playlist as a series, and links to the playlist", () => {
@@ -236,7 +236,7 @@ describe("the modal", () => {
   it("gives a doc its description and a link to it, named for where it lives", () => {
     const html = render(<ResourceContent resource={doc} />);
     expect(html).toBe(
-      '<p>What it covers.</p><p class="small muted">By enpicie</p>' +
+      '<p>What it covers.</p><p class="small muted">by enpicie</p>' +
         `<a class="big" href="https://docs.google.com/document/d/${DOC}/edit?usp=sharing" target="_blank" rel="noopener noreferrer"><span class="ext">Open in Google Docs</span></a>`,
     );
   });

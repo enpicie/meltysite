@@ -38,7 +38,7 @@ export function kindLabel(resource: Resource): string {
     return link?.type === "playlist" ? "YouTube Playlist" : link?.short ? "YouTube Short" : "Video";
   }
   if (resource.kind === "doc") return `Doc · ${resource.source}`;
-  return "Image";
+  return "Infographic";
 }
 
 export function ResourceCard({ resource, titleId }: { resource: Resource; titleId: string }) {
@@ -47,7 +47,7 @@ export function ResourceCard({ resource, titleId }: { resource: Resource; titleI
       media={<Thumbnail resource={resource} />}
       kind={kindLabel(resource)}
       heading={resource.title}
-      byline={resource.credit && `By ${resource.credit}`}
+      byline={resource.credit && `by ${resource.credit}`}
       blurb={resource.description}
       wide={resource.wide}
       titleId={titleId}
@@ -122,7 +122,7 @@ function PageMark() {
 
 /** Who made it, when that is known. */
 function Credit({ credit }: { credit?: string }) {
-  return credit ? <p className="small muted">By {credit}</p> : null;
+  return credit ? <p className="small muted">by {credit}</p> : null;
 }
 
 /**
