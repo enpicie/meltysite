@@ -289,25 +289,29 @@ root `README.md`.
 
 ## The game data on the site (once)
 
-**Not handled yet, and where it lives on the deployed site is an open decision.** The game
-will never be updated, so the data only needs copying and uploading once, by hand. But the
-release uploads the whole site to the bucket root with `aws s3 sync --delete` (the shared
-`enpicie/gh-action-workflow-s3-upload` action, as find-my-fgc does): anything in the bucket that
-isn't in the release's build is deleted, on every release. Game data uploaded by hand to the
-site's bucket under `/sprite-viewer/data/` would be gone after the next release, so don't
-upload it there.
+The game will never be updated, so the data only needs copying and uploading once, by hand. It
+lives in the site's bucket, `meltysite-frontend`, under `sprite-viewer/data/`, which is
+`/sprite-viewer/data/` on the site (decided 2026-12-03).
 
-Until that's decided, the deployed sprite viewer has no data. On a wide screen it shows its
+Every release mirrors the bucket to the build with `aws s3 sync --delete` (the shared
+`enpicie/gh-action-workflow-s3-upload` action, as find-my-fgc does), and the data is never in
+the build. The release therefore passes the action `exclude: sprite-viewer/data/*`
+(`.github/workflows/workflow-deploy.yml`, action v1.1.0). The sync neither uploads to nor
+deletes from an excluded path, so a release leaves the data alone.
+
+Until it is uploaded, the deployed sprite viewer has no data. On a wide screen it shows its
 "Couldn't load the game data from /sprite-viewer/data: …" line in the footer (the missing
 `index.json` is answered with the home page, by the CloudFront rule that answers every missing
 file with `/index.html`, so the reason given is that `index.json` is not JSON). On a screen
 900px wide or less it shows the narrow-screen line and reads no data, as everywhere.
 
-What doesn't depend on that decision is the copy, step 1 below. Once the data has a home, the
-upload is files first and `index.json` last (so the page never lists a file that isn't there
-yet), with long-lived cache headers and `index.json` sent as `application/json` (the page
-checks it is JSON). If the data ends up anywhere other than `/sprite-viewer/data` on the site,
-build with `VITE_DATA_URL` set to where it is.
+The upload has three rules:
+
+- files first and `index.json` last, so the page never lists a file that isn't there yet;
+- long-lived cache headers;
+- `index.json` sent as `application/json`, because the page checks that it is JSON.
+
+The other files are read as raw bytes, so their content type doesn't matter.
 
 1. Copy what the listed characters read (the served set, see
    [The character list](#the-character-list), from `MBAACC_DATA` as set in `.env.local`) to a
@@ -326,11 +330,39 @@ build with `VITE_DATA_URL` set to where it is.
    inside the repo or the data folder, or one that isn't empty, and it only reads the data
    folder.
 
-2. Upload it: not written yet, because where to is the open decision above. Browsers may
-   keep these files for a year (the cache headers above), which is fine for data that never
-   changes; if it ever does, upload under a new folder and point `VITE_DATA_URL` at it rather
-   than overwriting.
+2. Upload it. This must come after the first release, which creates the bucket, and needs
+   `aws login` first. Run these from the folder step 1 made (here
+   `C:\Users\iknow\Documents\meltysite-sprite-data`).
 
-3. Once it's uploaded and the site is rebuilt if `VITE_DATA_URL` changed, open the site's
-   `/sprite-viewer/` on a wide screen; akiha opens in Crescent, and the footer starts with
-   `Site`.
+   First the files, everything but `index.json`:
+
+   ```
+   aws s3 sync . s3://meltysite-frontend/sprite-viewer/data/ --exclude index.json --cache-control "public, max-age=31536000, immutable"
+   ```
+
+   Then `index.json`, last:
+
+   ```
+   aws s3 cp index.json s3://meltysite-frontend/sprite-viewer/data/index.json --content-type application/json --cache-control "public, max-age=31536000"
+   ```
+
+   Browsers may keep these files for a year, which is fine for data that never changes. If it
+   ever does change, upload it under a new folder and build with `VITE_DATA_URL` pointing at
+   it, rather than overwriting.
+
+3. Clear CloudFront's copy of the folder. Until the data was there, CloudFront answered
+   `index.json` with the home page, and it may still be holding that answer. First find the
+   distribution's ID:
+
+   ```
+   aws cloudfront list-distributions --query "DistributionList.Items[?contains(Origins.Items[0].DomainName, 'meltysite-frontend.')].Id" --output text
+   ```
+
+   Then clear the folder, with that ID in place of `<ID>`:
+
+   ```
+   aws cloudfront create-invalidation --distribution-id <ID> --paths "/sprite-viewer/data/*"
+   ```
+
+4. Open the site's `/sprite-viewer/` on a wide screen. akiha opens in Crescent, and the footer
+   starts with `Site`. No release is needed: the page already reads `/sprite-viewer/data/`.

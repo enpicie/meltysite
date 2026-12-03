@@ -60,14 +60,19 @@ jobs:
           echo "[debug] bucket_name=$BUCKET"
 
       # aws s3 sync artifact/ s3://<bucket>/ --delete: anything in the bucket that isn't in
-      # the artifact is deleted, on every release.
+      # the artifact is deleted, on every release, so no stale build file is served. Except
+      # sprite-viewer/data/: the sprite viewer's game data, never in the build, uploaded once
+      # by hand (sprite-viewer/README.md, "The game data on the site (once)"). The sync
+      # neither uploads to nor deletes from an excluded path.
       - name: Upload dist to S3
-        uses: enpicie/gh-action-workflow-s3-upload@v1.0.1
+        uses: enpicie/gh-action-workflow-s3-upload@v1.1.0
         with:
           artifact_name: frontend-dist
           bucket_name: ${{ steps.get-bucket.outputs.bucket_name }}
           aws_region: ${{ inputs.aws_region }}
           aws_role_arn: ${{ secrets.AWS_ROLE_ARN_S3_CLOUDFRONT }}
+          exclude: |
+            sprite-viewer/data/*
 
       # The module's default_root_object answers / only, and CloudFront asks S3 for the key
       # learn/ when /learn/ is requested. So every folder of the artifact that holds an
