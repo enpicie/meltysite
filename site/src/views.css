@@ -29,7 +29,7 @@ a.big:hover, button.big:hover { border-color: var(--accent); color: var(--accent
 /* The filled button had no hover: it deepens (and keeps its white text, 6:1 or more). */
 a.big.fill:hover, button.big.fill:hover { color: var(--accent-ink); background: var(--accent-fill-hover); border-color: var(--accent-fill-hover); }
 
-/* ---- the modal (Modal.tsx: the Download and Discord modals, native <dialog>), styled as the inner pages' panel ---- */
+/* ---- the modal (Modal.tsx: the Download and Discord modals, native <dialog>): a framed box on --panel ---- */
 .modal {
   width: min(640px, calc(100vw - 32px)); max-height: calc(100dvh - min(10vh, 80px) - 16px);
   /* Top-anchored, not centred: switching to a shorter region mustn't move the tabs. */
@@ -75,10 +75,13 @@ a.big.fill:hover, button.big.fill:hover { color: var(--accent-ink); background: 
 .tab:hover { color: var(--ink); }
 .tab[aria-selected="true"] { color: var(--ink); border-color: var(--accent); box-shadow: inset 0 -3px 0 var(--accent); }
 
-/* ---- inner page: one centred panel ---- */
+/* ---- inner page: one centred column ----
+   No box of its own (2026-12-02, UI refinement, N1 of the 2026-11-25 review): it is the only
+   group on the page and the sidebar edge already sets it apart, so a border and fill around it
+   grouped nothing, and at 375px its border and padding took about 70px of line width. The
+   rows inside keep their borders. */
 .panel {
   width: 100%; max-width: 640px; text-align: left;
-  background: var(--panel); border: 1px solid var(--edge); padding: 26px;
   display: grid; gap: 18px;
 }
 /* A panel of bands may run wider than a panel of prose; the prose inside it stays bounded
@@ -117,14 +120,59 @@ details .stack { padding: 0 14px 10px; }
   .stage { padding-block: 24px; gap: 18px; }
   .buttons { flex-direction: column; align-items: stretch; width: 100%; gap: 8px; }
   .big { min-width: 0; width: 100%; padding: 12px 14px; }
-  .panel, .modal-body { padding: 18px; }
+  .modal-body { padding: 18px; }
 }
+
+/* ---- the resources page (pages/Learn.tsx): what fills a card's media slot, and the modal's
+   player and image (docs/events-resources-design.md, 2026-12-02 amendment). Each thumbnail
+   fills the slot edge to edge; what it shows says what kind of thing the card is. ---- */
+.thumb { position: absolute; inset: 0; display: block; overflow: hidden; }
+.thumb img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; }
+.thumb-video { background: var(--panel); }
+.thumb-video img { object-position: center; }
+/* The play mark: a dark rounded plate with a white triangle, over the video's own thumbnail. */
+.thumb-play {
+  position: absolute; left: 50%; top: 50%; width: 40px; height: 28px; transform: translate(-50%, -50%);
+  background: rgb(0 0 0 / .72); border-radius: 6px;
+}
+.thumb-play::after {
+  content: ""; position: absolute; left: 50%; top: 50%; transform: translate(-35%, -50%);
+  border-style: solid; border-width: 7px 0 7px 12px; border-color: transparent transparent transparent #fff;
+}
+/* A doc: its opening lines set as a page, fading out at the foot, where it lives in the corner. */
+.thumb-doc {
+  display: grid; align-content: start; gap: 4px; padding: 10px 12px;
+  background: color-mix(in srgb, var(--ink) 6%, var(--panel));
+}
+.thumb-doc::after {
+  content: ""; position: absolute; inset: auto 0 0 0; height: 55%;
+  background: linear-gradient(transparent, color-mix(in srgb, var(--ink) 6%, var(--panel)) 70%);
+}
+.thumb-doc-heading { font-family: var(--display); font-weight: 700; font-size: 12px; line-height: 1.25; }
+.thumb-doc-text { font-size: 10px; line-height: 1.45; color: var(--muted); }
+/* A picture of the doc's first page, where Google gives one: over the opening lines, its top
+   showing, which is where a doc's title is. */
+.thumb-doc .thumb-page { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; object-fit: cover; object-position: top; }
+/* Where the doc lives, and the page mark in the corner, on a strip of the page's own colour
+   across the foot, so neither the fading lines nor the page picture run under the label. */
+.thumb-tag {
+  position: absolute; inset: auto 0 0 0; z-index: 2; padding: 3px 10px 5px 12px;
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  background: color-mix(in srgb, var(--ink) 6%, var(--panel));
+  font-family: var(--mono); font-size: 11px; color: var(--muted);
+}
+.thumb-mark { flex: none; display: block; }
+/* The modal's player: 16:9, or upright for a Short. Only there while the modal is open. */
+.player { aspect-ratio: 16 / 9; background: #000; }
+.player.short { aspect-ratio: 9 / 16; width: min(100%, 320px); justify-self: center; }
+.player iframe { display: block; width: 100%; height: 100%; border: 0; }
+.infographic { display: block; width: 100%; height: auto; }
 
 /* ---- the shared signboard components (SectionBand, SubGroup, ItemCard, ItemRow,
    FilterPills), built for the events page and kept when it left this repo on 2026-12-02 for
-   the resources page, which is specified against them (docs/events-resources-design.md,
-   section 3). Nothing renders them today, so they are unused rather than dead: Noah ruled
-   them kept. Only the tokens above: no new colours. ---- */
+   the resources page (docs/events-resources-design.md, section 3). The resources page uses
+   SectionBand, SubGroup and ItemCard; ItemRow and FilterPills are unused, and kept by Noah's
+   ruling. Only the tokens above: no new colours. ---- */
 
 /* The pills: one row that filters the scroll below them. Dimmed where a group has nothing,
    and still selectable, so it is never a wasted click. */
@@ -150,13 +198,12 @@ details .stack { padding: 0 14px 10px; }
 .pill.empty[aria-checked="true"] { border-style: solid; }
 
 /* A band: a bounded region of the page, with its tag on the top edge (Noah's ruling,
-   2026-12-01, design section 9). What bounds it is mostly the fill: the band is --stage
-   inside the panel's --panel, the same step the panel itself is drawn with against the page.
-   The border is --line and not --edge on purpose — the panel outside it and the cards inside
-   it are both --edge, and a fourth box at that strength would be competing with the thing it
-   contains. The tag takes the surrounding --panel, so it reads as a strip laid on the band's
-   top edge rather than a row inside it, and the dots sit at the corner the device wants them
-   at. The body is where banner art can go later (section 7) without anything here committing
+   2026-12-01, design section 9). Its border bounds it, and it is --line and not --edge on
+   purpose: the cards inside it are --edge, and a box at that strength around them would compete
+   with the thing it contains. (The panel around the bands has had no box of its own since
+   2026-12-02, so the band's --stage fill is the page's.) The tag takes --panel, so it reads as
+   a strip laid on the band's top edge rather than a row inside it, and the dots sit at the
+   corner the device wants them at. The body is where banner art can go later (section 7) without anything here committing
    to it. */
 .bands { display: grid; gap: 28px; }
 .band { display: grid; background: var(--stage); border: 1px solid var(--line); }
@@ -177,11 +224,21 @@ details .stack { padding: 0 14px 10px; }
 
 /* A card and a row: the button that opens the item's modal. */
 .item-card, .item-row {
-  cursor: pointer; text-align: left; min-width: 0; display: grid; align-items: center; gap: 14px;
-  background: var(--stage); border: 1px solid var(--edge); padding: 12px 14px;
+  cursor: pointer; text-align: left; min-width: 0; display: grid; border: 1px solid var(--edge);
 }
-.item-card { flex: 1 1 420px; grid-template-columns: auto minmax(0, 1fr) auto; }
-.item-row { flex: 1 1 100%; grid-template-columns: minmax(0, 1fr) auto; }
+.item-row { flex: 1 1 100%; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 14px; padding: 12px 14px; background: var(--stage); }
+/* The card (2026-12-02 amendment, Noah: "image thumbnail taking the right side (flush with
+   borders, not a smaller box inside card)"): its words, then its media, which runs the card's
+   full height against the right border. At least 16:9 tall, so a thumbnail is never a strip. */
+.item-card {
+  --item-media-w: 208px;
+  flex: 1 1 420px; grid-template-columns: minmax(0, 1fr) var(--item-media-w);
+  min-height: calc(var(--item-media-w) * 9 / 16); padding: 0; background: var(--panel);
+}
+/* A wide card has its row to itself; the rest pair up where two fit. */
+.item-card.wide { flex-basis: 100%; }
+.item-card .item-text { padding: 12px 14px; align-content: center; }
+.item-card .item-media { display: block; position: relative; overflow: hidden; border-left: 1px solid var(--edge); }
 .item-card:hover, .item-row:hover { border-color: var(--accent); background: var(--hover); }
 /* The media slot: a bare slot that imposes no ratio and paints nothing — not a frame, just a
    place to put something. A page's own content sizes and frames whatever goes here, so the
@@ -192,15 +249,21 @@ details .stack { padding: 0 14px 10px; }
 .item-media { display: grid; grid-auto-flow: column; gap: 8px; place-items: center; }
 .item-media img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; }
 .item-text { display: grid; gap: 2px; min-width: 0; }
+/* What the item is (Video, Doc · Google Docs), over its title. */
+.item-kind { font-family: var(--mono); font-size: 12px; color: var(--muted); }
 /* An 80-character name with no spaces still wraps, on a card and in the modal's heading. */
 .item-heading { font-family: var(--display); letter-spacing: .06em; text-transform: uppercase; overflow-wrap: anywhere; }
 .item-sub { font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
-/* The clamped line (section 3): the item's own words, exactly one line of them at every
-   width, ellipsised where they do not fit; the whole text is in the modal. nowrap is what
-   holds the line to one: a single unbroken token is cut at the card's edge rather than
-   widening it, which the minmax(0, 1fr) column and .item-text's min-width: 0 are what make
-   possible. .item-sub's overflow-wrap has nothing to do while nowrap holds. */
-.item-blurb { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Who made it, between the title and the description: the same small size as the description,
+   in --ink so it reads apart from the description's --muted. */
+.item-byline { font-size: 13px; }
+/* On the card the title is written as Noah wrote it, not in capitals. */
+.item-card .item-heading { font-size: 16px; letter-spacing: .02em; text-transform: none; }
+/* The clamped description (section 3, two lines since 2026-12-02): the item's own words, at
+   most two lines at every width, ellipsised where they run over; the whole text is in the
+   modal. .item-sub's overflow-wrap breaks a long unbroken token inside the two lines rather
+   than letting it widen the card. */
+.item-blurb { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
 .item-meta { display: grid; gap: 4px; justify-items: end; text-align: right; }
 /* --line-soft, a step quieter than the card's own --edge: the badge sits inside a boundary
    that is already drawn, and its own word is what carries its meaning, so its edge only has
@@ -211,7 +274,7 @@ details .stack { padding: 0 14px 10px; }
 
 /* ---- narrow: a card takes the whole line rather than sitting two-up ---- */
 @media (max-width: 900px) {
-  .item-card { flex-basis: 100%; gap: 10px; }
+  .item-card { flex-basis: 100%; }
 }
 /* A phone: the pills scroll sideways in one row instead of wrapping onto several, and the
    badge and the note sit under the name rather than squeezing it. */
@@ -237,12 +300,11 @@ details .stack { padding: 0 14px 10px; }
   .pills[data-more="start"] { -webkit-mask-image: var(--fade-start); mask-image: var(--fade-start); }
   .pills[data-more="start end"] { -webkit-mask-image: var(--fade-both); mask-image: var(--fade-both); }
 }
+/* A phone: the card stays a card, its media narrower. */
 @media (max-width: 560px) {
-  .item-card { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "media text" "media meta"; align-items: start; }
-  .item-card .item-media { grid-area: media; }
-  .item-card .item-text { grid-area: text; }
-  .item-card .item-meta { grid-area: meta; }
-  .item-card .item-meta, .item-row .item-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; text-align: left; }
+  .item-card { --item-media-w: 112px; }
+  .item-card .item-text { padding: 10px 12px; }
+  .item-row .item-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; text-align: left; }
   .item-row { grid-template-columns: minmax(0, 1fr); }
   .item-media { gap: 6px; }
 }

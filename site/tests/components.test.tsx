@@ -3,8 +3,8 @@
  * (site/src/SectionBand.tsx, SubGroup.tsx, ItemCard.tsx, ItemRow.tsx, FilterPills.tsx):
  * what each one renders, and the rules that belong to the component rather than to a page —
  * SubGroup rendering nothing at all when it has no items, and the pills being a
- * single-select group rather than a tab set. How the events page uses them is
- * events.test.tsx.
+ * single-select group rather than a tab set. How the resources page uses them is
+ * resources.test.tsx.
  */
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
@@ -71,36 +71,35 @@ describe("SubGroup", () => {
 });
 
 describe("ItemCard", () => {
-  it("is the media slot, the heading and its lines, and the badge and note, as one button that opens a modal", () => {
-    const html = render(
-      <ItemCard media={<i>slot</i>} heading="Example Major" lines={["Organized by Someone", "Second line"]} badge="Major" note="In 3 weeks" titleId="t" content={noContent} />,
-    );
-    expect(html).toBe(
+  it("is its words (the kind, the title, the description) then its media, as one button that opens a modal", () => {
+    expect(render(<ItemCard media={<i>slot</i>} kind="Video" heading="Example" blurb="What it is." titleId="t" content={noContent} />)).toBe(
       '<button type="button" class="item-card" aria-haspopup="dialog">' +
+        '<span class="item-text"><span class="item-kind">Video</span><strong class="item-heading">Example</strong><span class="item-sub item-blurb">What it is.</span></span>' +
         '<span class="item-media"><i>slot</i></span>' +
-        '<span class="item-text"><strong class="item-heading">Example Major</strong><span class="item-sub">Organized by Someone</span><span class="item-sub">Second line</span></span>' +
-        '<span class="item-meta"><span class="item-badge">Major</span><span class="item-note">In 3 weeks</span></span>' +
         "</button>" +
         '<dialog class="modal" aria-labelledby="t"></dialog>',
     );
   });
 
-  it("leaves out a line that is missing or empty, and the whole corner when there is no badge and no note", () => {
-    const html = render(<ItemCard media={null} heading="Bare" lines={[undefined, ""]} titleId="t" content={noContent} />);
-    expect(html).not.toContain("item-sub");
-    expect(html).not.toContain("item-meta");
-    expect(html).toContain('<span class="item-media"></span>');
-  });
-
-  it("carries the clamped line last, after the lines it was given", () => {
-    const html = render(<ItemCard media={null} heading="H" lines={["A line"]} blurb="Two days of brackets." titleId="t" content={noContent} />);
-    expect(html).toContain('<span class="item-sub">A line</span><span class="item-sub item-blurb">Two days of brackets.</span></span>');
-  });
-
-  it("has no clamped line where there is nothing to clamp, rather than an empty one", () => {
-    for (const blurb of [undefined, ""]) {
-      expect(render(<ItemCard media={null} heading="H" blurb={blurb} titleId="t" content={noContent} />)).not.toContain("item-blurb");
+  it("leaves out the kind and the description where there are none, rather than empty ones", () => {
+    for (const missing of [undefined, ""]) {
+      const html = render(<ItemCard media={null} kind={missing} heading="Bare" blurb={missing} titleId="t" content={noContent} />);
+      expect(html).not.toContain("item-kind");
+      expect(html).not.toContain("item-blurb");
+      expect(html).toContain('<span class="item-media"></span>');
     }
+  });
+
+  it("puts who made it between the title and the description, and nothing where no one is named", () => {
+    expect(render(<ItemCard media={null} heading="H" byline="By Alps" blurb="B" titleId="t" content={noContent} />)).toContain(
+      '<strong class="item-heading">H</strong><span class="item-byline">By Alps</span><span class="item-sub item-blurb">B</span>',
+    );
+    for (const byline of [undefined, ""]) expect(render(<ItemCard media={null} heading="H" byline={byline} titleId="t" content={noContent} />)).not.toContain("item-byline");
+  });
+
+  it("marks a wide card, which takes its row to itself, and only a wide one", () => {
+    expect(render(<ItemCard media={null} heading="H" wide titleId="t" content={noContent} />)).toMatch(/^<button type="button" class="item-card wide"/);
+    expect(render(<ItemCard media={null} heading="H" titleId="t" content={noContent} />)).toMatch(/^<button type="button" class="item-card"/);
   });
 
   it("keeps the modal shut until it is opened", () => {

@@ -4,7 +4,7 @@
  */
 import * as fs from "node:fs";
 import { SiteNav } from "meltysite-site-shared/SiteNav";
-import { SITE_NAME, URLS, type PageId } from "meltysite-site-shared/config";
+import { SITE_NAME, URLS, WORDMARK, type PageId } from "meltysite-site-shared/config";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it } from "vitest";
 import { ALL_SET, escapeHtml, resetConfig, withConfig } from "./withConfig.ts";
@@ -28,9 +28,11 @@ describe("SiteNav", () => {
   it("lists the logo, then the site sections, a rule, the tools, a rule, and the outside links", () => {
     const html = nav("home");
     expect(html.indexOf('class="logo"')).toBeLessThan(html.indexOf('class="sidelinks"'));
-    // The logo is whatever the site name in config is (CSS shows it in capitals); other
-    // names are tried in configStates.test.tsx.
-    expect(html).toContain(`<a class="logo" href="/">${escapeHtml(SITE_NAME)}</a>`);
+    // The logo is the wordmark image, named by the site name in config (CSS shows it only in
+    // the phone bar); other names are tried in configStates.test.tsx.
+    expect(html).toContain(
+      `<a class="logo" href="/"><img src="${WORDMARK.src}" alt="${escapeHtml(SITE_NAME)}" width="${WORDMARK.width}" height="${WORDMARK.height}"/></a>`,
+    );
     expect(sequence(html)).toEqual([
       "Home", "Learn Melty", "Events",
       "---",

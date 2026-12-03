@@ -72,7 +72,8 @@ export function Row({ title, sub, href, icon }: { title: string; sub?: string; h
 }
 
 /**
- * The inner pages: one centred panel, titled. `wide` lets a panel of bands run wider than a
+ * The inner pages: one centred column, titled, with no box of its own (views.css, .panel).
+ * `wide` lets a panel of bands run wider than a
  * panel of prose, which stays bounded either way (docs/events-resources-design.md, section 6).
  */
 export function Panel({ title, wide, children }: { title: string; wide?: boolean; children: ReactNode }) {

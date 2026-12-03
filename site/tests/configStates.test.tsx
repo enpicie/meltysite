@@ -1,9 +1,10 @@
 /**
  * What the views and the sidebar do with config values, both ways: an undecided (null)
  * URL renders in its place as plain text, a set one renders as a link to exactly that
- * address; the logo shows whatever SITE_NAME is; the home art appears only when set.
+ * address; the logo's alt text is whatever SITE_NAME is; the home art appears only when set.
  * Each test picks its own values (withConfig.ts), so it holds whatever config.ts holds.
  */
+import { WORDMARK } from "meltysite-site-shared/config";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it } from "vitest";
 import { ALL_NULL, ALL_SET, escapeHtml, resetConfig, withConfig } from "./withConfig.ts";
@@ -13,9 +14,9 @@ afterEach(resetConfig);
 const OUT = 'target="_blank" rel="noopener noreferrer"';
 
 describe("the site name", () => {
-  it.each(["Melty Blood AACC", "Some New Name", "Tom & Jerry's <Melty>"])("shows %j as the logo", async (name) => {
+  it.each(["Melty Blood AACC", "Some New Name", "Tom & Jerry's <Melty>"])("names the logo %j", async (name) => {
     const { SiteNav } = await withConfig({ SITE_NAME: name });
-    expect(renderToStaticMarkup(<SiteNav current="home" />)).toContain(`<a class="logo" href="/">${escapeHtml(name)}</a>`);
+    expect(renderToStaticMarkup(<SiteNav current="home" />)).toContain(`<a class="logo" href="/"><img src="${WORDMARK.src}" alt="${escapeHtml(name)}"`);
   });
 });
 
@@ -72,27 +73,5 @@ describe("the Download modal", () => {
       expect(html).toContain(`<a href="${href}" ${OUT}><span class="ext">${label}</span></a>`);
     }
     expect(html.match(/href=/g)).toHaveLength(5);
-  });
-});
-
-describe("Learn Melty", () => {
-  it("renders the four rows as plain rows while their URLs are null", async () => {
-    const { Learn } = await withConfig(ALL_NULL);
-    const html = renderToStaticMarkup(<Learn />);
-    expect(html.match(/<div class="rowlink">/g)).toHaveLength(4);
-    expect(html).not.toContain("href=");
-  });
-
-  it("links each row to its own URL once set", async () => {
-    const { Learn } = await withConfig(ALL_SET);
-    const html = renderToStaticMarkup(<Learn />);
-    const { learn } = ALL_SET.URLS;
-    const rows = [...html.matchAll(/<a class="rowlink" href="([^"]*)" target="_blank" rel="noopener noreferrer"><strong class="ext">([^<]*)<\/strong>/g)].map((m) => [m[2], m[1]]);
-    expect(rows).toEqual([
-      ["Beginner’s guide", learn.beginnersGuide],
-      ["Beginner characters", learn.beginnerCharacters],
-      ["Mizuumi wiki", learn.mizuumiWiki],
-      ["Match videos", learn.matchVideos],
-    ]);
   });
 });
