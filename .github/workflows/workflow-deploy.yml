@@ -34,7 +34,7 @@ jobs:
       # find-my-fgc's setup: the first apply then waits until the certificate's DNS validation
       # record is added by hand at the DNS provider, and the domain needs a CNAME to the
       # distribution.
-      DOMAIN_NAME: ''
+      DOMAIN_NAME: 'play.melty.here'
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
