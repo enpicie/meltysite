@@ -1,8 +1,8 @@
 /**
  * The home page's Download button and its modal (2026-11-24; it replaced the Get the Game
  * page at /get/). Noah's text (DOWNLOAD in site-shared/config.ts), the one download button
- * (the single INSTALLER_URL), the Steam version, and the parts to download by hand if the
- * installer doesn't work. The dialog itself is the site's one modal, Modal.tsx.
+ * (the single INSTALLER_URL), the Steam version, Poverty Caster, and the parts to download by
+ * hand if the installer doesn't work. The dialog itself is the site's one modal, Modal.tsx.
  */
 import { DOWNLOAD, INSTALLER_URL, URLS } from "meltysite-site-shared/config";
 import { ModalBody, ModalButton } from "./Modal.tsx";
@@ -29,6 +29,7 @@ export function DownloadContent({ onClose }: { onClose: () => void }) {
       <hr className="rule" />
       <div className="stack">
         <Row title="Steam version" sub={DOWNLOAD.steamLine} href={URLS.steam} />
+        <Row title="Poverty Caster" sub={DOWNLOAD.povertyCasterLine} href={URLS.povertyCaster} />
         <details>
           {/* PLACEHOLDER: disclosure wording */}
           <summary>Installer not working? Download the parts yourself</summary>

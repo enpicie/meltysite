@@ -11,8 +11,8 @@
 // ---- the name ------------------------------------------------------------------
 /**
  * The site's name, in normal case (ruled 2026-11-24). It is the page titles' suffix
- * (%SITE_NAME% in each index.html, and frame-data's own titles) and the sidebar logo,
- * which CSS shows in capitals.
+ * (%SITE_NAME% in each index.html, and frame-data's own titles) and the phone bar's
+ * wordmark's alt text (below).
  */
 export const SITE_NAME = "Melty Blood AACC";
 /**
@@ -27,6 +27,161 @@ export const HOME_LOGO: { src: string; alt: string; width: number; height: numbe
   width: 933,
   height: 332,
 };
+/**
+ * The phone bar's title (SiteNav): the "MELTY BLOOD" lettering lifted out of logo.png, its
+ * white outline and red fill kept and the emblem behind it cut away (Noah, 2026-12-02: "even
+ * better if we can get a png of the lifted text"). site/public/wordmark.png, 3x the 22px it is
+ * shown at; `width` and `height` are its natural size. Its alt text is SITE_NAME. The wide
+ * sidebar has no title.
+ */
+export const WORDMARK: { src: string; width: number; height: number } = {
+  src: "/wordmark.png",
+  width: 469,
+  height: 66,
+};
+
+// ---- the resources (/learn/) -----------------------------------------------------
+/**
+ * One resource on the resources page (docs/events-resources-design.md: §2.2, §4.2 and the
+ * 2026-12-02 amendment). Every one is a wide card that opens a modal:
+ * - `video`: a YouTube video (`url`, any of youtube.com/watch, /shorts/ or youtu.be) or playlist
+ *   (youtube.com/playlist?list=). The modal plays it and links out to YouTube; the card's
+ *   thumbnail is the video's own. YouTube gives a playlist none, so `cover` names one of its
+ *   videos (by id) whose thumbnail fronts it.
+ * - `doc`: a written doc hosted elsewhere. The modal holds the description and a link to it,
+ *   named by `source`. The card's thumbnail is `excerpt`, the doc's opening lines, set as text;
+ *   without one it is the title.
+ * - `image`: an infographic in site/public. The modal shows it whole; `thumb` is its top,
+ *   cropped for the card; `url` links to the original once there is one.
+ * `credit` is who made it, shown on the card under the title and in the modal (Noah, 2026-12-02:
+ * "we should also have a note to denote the author"); a factual reference with no author has
+ * none. Cards sit two to a row where there is room;
+ * `wide` gives a card its row to itself (Noah, 2026-12-02: "lets make beginner video guide
+ * wide").
+ */
+export type Resource = (
+  | { kind: "video"; title: string; description: string; url: string; cover?: string; credit?: string }
+  | { kind: "doc"; title: string; description: string; url: string; source: string; excerpt?: { heading: string; text: string }; credit?: string }
+  | { kind: "image"; title: string; description: string; image: { src: string; width: number; height: number }; thumb: string; url: string | null; credit?: string }
+) & { wide?: boolean };
+
+/** A category on the resources page: its name, then its sub-groups in display order. */
+export type ResourceCategory = { name: string; groups: readonly { name: string; items: readonly Resource[] }[] };
+
+/**
+ * Noah's starter set, 2026-12-02, as he grouped it. The titles are his. PLACEHOLDER: every
+ * description is taken from the source itself (the video's own title, the doc's own opening
+ * lines, the note's own title, the infographic's heading) until he writes his own. The Evernote
+ * note serves its text only to a browser, so its lines were read from it in one (2026-12-02).
+ */
+export const RESOURCES: readonly ResourceCategory[] = [
+  {
+    name: "Beginner",
+    groups: [
+      {
+        name: "Mechanics",
+        items: [
+          {
+            kind: "video",
+            title: "Beginner Video Guide",
+            description: "Melty Blood Beginner’s Complete Guide to Gameplay.",
+            url: "https://youtu.be/yKPJWNZ8Idw",
+            credit: "Alps",
+            wide: true,
+          },
+          {
+            kind: "image",
+            title: "Moon mechanics infographic",
+            description: "MBAACC Moons Starter Guide.",
+            image: { src: "/resources/moons-starter-guide.webp", width: 1000, height: 2000 },
+            thumb: "/resources/moons-starter-guide-thumb.webp",
+            url: null, // PLACEHOLDER: Noah will find the original
+            credit: "enpicie",
+          },
+          {
+            kind: "doc",
+            title: "Mechanics overview",
+            description: "Compiled list of mechanics that are good to know when starting off in MBAACC.",
+            url: "https://docs.google.com/document/d/1_-o-1UpulqEX6C8_EhjMc-wgdwWEETDepGHzILzfnQY/edit?usp=sharing",
+            source: "Google Docs",
+            excerpt: {
+              heading: "MBAACC Mechanics for Beginners",
+              text: "Rebeat: short for reverse beat; system mechanic allowing C/H moon to cancel “backwards” to any normal that hasn’t been used in the string yet.",
+            },
+          },
+        ],
+      },
+      {
+        name: "Strategy",
+        items: [
+          {
+            kind: "video",
+            title: "Escaping the corner",
+            description: "Escaping the Corner in MBAACC.",
+            url: "https://youtube.com/shorts/dOcWDzeoelw",
+            credit: "enpicie",
+            wide: true,
+          },
+          {
+            kind: "doc",
+            title: "How to Learn MBAACC",
+            description: "Intended to make learning Melty make sense to players of different fighting game experience levels.",
+            url: "https://docs.google.com/document/d/1IByGNk6nI1ftfXxJJ99GqEZH_qkiDLZKL6JyFQ1eXuE/edit?usp=sharing",
+            source: "Google Docs",
+            excerpt: {
+              heading: "About this Guide",
+              text: "MBAACC is an old game with 93 characters, many system mechanics, and a lot of jank.",
+            },
+            credit: "enpicie",
+            wide: true,
+          },
+        ],
+      },
+    ],
+  },
+  {
+    name: "Experienced",
+    groups: [
+      {
+        name: "Gameplay",
+        items: [
+          {
+            kind: "video",
+            title: "Movement discussion",
+            description: "Foundations for Melty Blood movement.",
+            url: "https://www.youtube.com/watch?v=mYRYyAH7mVE",
+            credit: "j.g.",
+          },
+        ],
+      },
+      {
+        name: "Mentality",
+        items: [
+          {
+            kind: "doc",
+            title: "General Advice guide",
+            description: "Melty Mumblings by Butterfree, archived, with a character study list.",
+            url: "https://share.evernote.com/note/ccd22107-9fc3-4143-9794-52c15988267c",
+            source: "Evernote",
+            excerpt: {
+              heading: "Finding Melty Blood Information",
+              text: "New players to the game typically struggle to find the relevant resources for Melty Blood.",
+            },
+            credit: "butterfree",
+          },
+          {
+            kind: "video",
+            title: "Melty Yapping streams",
+            description: "Stream VODs discussing strategy for learning and improving at Melty",
+            url: "https://www.youtube.com/playlist?list=PL3NbUEgkeU7zhT-KzgEr6Sa9xKHPxxyyI",
+            cover: "gmpeEiNzUTw", // the playlist's first video, as YouTube's oEmbed reported it on 2026-12-02
+            credit: "enpicie",
+          },
+        ],
+      },
+    ],
+  },
+];
 
 // ---- the download --------------------------------------------------------------
 /**
@@ -50,18 +205,13 @@ export const URLS = {
    */
   eventsCalendar: "https://melty.here/aacc",
   steam: "https://store.steampowered.com/app/411370/Melty_Blood_Actress_Again_Current_Code/",
+  /** The Download modal's Poverty Caster row (2026-12-03, Noah's address). */
+  povertyCaster: "https://povertycaster.com/",
   /** "Installer not working?" fallback in the Download modal. */
   manual: {
     gameFiles: null, // PLACEHOLDER: undecided
     cccaster: null, // PLACEHOLDER: undecided
     concerto: null, // PLACEHOLDER: undecided
-  },
-  /** The four rows on Learn Melty. */
-  learn: {
-    beginnersGuide: null, // PLACEHOLDER: undecided
-    beginnerCharacters: null, // PLACEHOLDER: undecided
-    mizuumiWiki: null, // PLACEHOLDER: undecided
-    matchVideos: null, // PLACEHOLDER: undecided
   },
 } as const satisfies UrlTree;
 
@@ -72,15 +222,17 @@ type UrlTree = { readonly [key: string]: string | null | UrlTree };
  * Noah's text for the Download modal (2026-11-24), as he wrote it: `title` is the modal's
  * heading (and its accessible name); `intro` is the text under
  * the heading, one string per paragraph; `steamLine` is the line under the "Steam version"
- * row. The modal's button is INSTALLER_URL (above); the Steam row and the "Installer not
- * working?" downloads link to URLS.steam and URLS.manual.
+ * row, `povertyCasterLine` the line under the "Poverty Caster" row (2026-12-03). The modal's
+ * button is INSTALLER_URL (above); the Steam row, the Poverty Caster row and the "Installer
+ * not working?" downloads link to URLS.steam, URLS.povertyCaster and URLS.manual.
  */
-export const DOWNLOAD: { title: string; intro: readonly string[]; steamLine: string } = {
+export const DOWNLOAD: { title: string; intro: readonly string[]; steamLine: string; povertyCasterLine: string } = {
   title: "Download Melty Blood",
   intro: [
     'MBAACC "community edition" is the standard for playing online with rollback netcode through CCCaster or Concerto. The community edition is also the standard for offline play and supports many additional tools such as Extended Training Mode and Replay Takeover.',
   ],
   steamLine: "Buy the game on Steam to support the developers.",
+  povertyCasterLine: "In-Development new experience for playing Melty with new netcode and lobbies. Requires community edition downloaded first.",
 };
 
 // ---- the Discord modal (home page "Discord" button) ---------------------------

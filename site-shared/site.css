@@ -84,16 +84,16 @@ button, input, select { font: inherit; color: inherit; }
 .side {
   position: sticky; top: 0; align-self: start; height: 100vh; overflow-y: auto;
   background: var(--panel); border-right: 1px solid var(--line);
-  padding: 18px 14px 18px max(16px, env(safe-area-inset-left, 0px));
+  padding: 32px 14px 18px max(16px, env(safe-area-inset-left, 0px));
   display: grid; gap: 18px; align-content: start;
 }
-.sidetop { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-/* letter-spacing .1em (was .14em) keeps "MELTY BLOOD AACC" on one line in the 200px sidebar:
-   163.6px of the 169px available in Space Grotesk 15px (ruled 2026-11-24, "Fit on one line"). */
-.logo {
-  font-family: var(--display); font-weight: 700; letter-spacing: .1em;
-  text-decoration: none; text-transform: uppercase; /* the name is stored in normal case (config.ts) */
-}
+/* On a wide screen the sidebar has no title (2026-12-02, Noah: the site name "does not need to
+   be the header on the nav"): the list starts a little down from the top, hence the 32px above.
+   The phone bar keeps a title beside Menu ("melty blood aacc header can go back in for
+   mobile"), so this row shows only there (below). The title is the logo's lettering as an image
+   (WORDMARK in config.ts), 22px tall. */
+.sidetop { display: none; align-items: center; justify-content: space-between; gap: 12px; }
+.logo img { display: block; height: 22px; width: auto; }
 /* The small text button: the sidebar's Menu and a modal's Close (site/src/Modal.tsx). One rule. */
 .menu, .modal-close {
   cursor: pointer; background: none; border: 1px solid var(--edge); padding: 4px 12px;
@@ -114,13 +114,14 @@ a.navlink:hover { color: var(--ink); }
 /* A no-break space, so the arrow never wraps onto a line of its own ("Match Database" takes two lines in the sidebar). */
 .ext::after { content: "\00a0↗"; color: var(--muted); }
 
-/* ---- narrow: the site sidebar folds into a bar with a Menu button ---- */
+/* ---- narrow: the site sidebar folds into a bar: the site name, and a Menu button ---- */
 @media (max-width: 720px) {
   .shell { grid-template-columns: minmax(0, 1fr); min-height: 0; }
   .side {
     position: static; height: auto; border-right: 0; border-bottom: 1px solid var(--line); gap: 8px;
     padding: 10px max(16px, env(safe-area-inset-right, 0px)) 10px max(16px, env(safe-area-inset-left, 0px));
   }
+  .sidetop { display: flex; }
   .menu { display: block; }
   .modal-close { min-height: var(--control-h); }
   /* 44px to tap, the text centred in it. */

@@ -6,7 +6,7 @@
  * What markup can't show: the repo's tests run in Node with no DOM, so showModal(), focus,
  * Escape and the backdrop click are proven in the browser run (build report, "Download modal").
  */
-import { DISCORD, DOWNLOAD } from "meltysite-site-shared/config";
+import { DISCORD, DOWNLOAD, URLS } from "meltysite-site-shared/config";
 import { discordInviteCode } from "meltysite-site-shared/discordInvite";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it } from "vitest";
@@ -39,7 +39,7 @@ describe("the Download modal's content", () => {
     expect(html).toContain(`<h2 id="download-title">${escapeHtml(DOWNLOAD.title)}</h2><button type="button" class="modal-close">Close</button>`);
   });
 
-  it("shows the text from config, then the installer, Steam, and the parts, in that order", () => {
+  it("shows the text from config, then the installer, Steam, Poverty Caster, and the parts, in that order", () => {
     const parts = [
       '<h2 id="download-title">',
       ...DOWNLOAD.intro.map((paragraph) => `<p>${escapeHtml(paragraph)}</p>`),
@@ -47,6 +47,8 @@ describe("the Download modal's content", () => {
       '<hr class="rule"/>',
       "Steam version",
       `<span class="sub">${escapeHtml(DOWNLOAD.steamLine)}</span>`,
+      `<a class="rowlink" href="${URLS.povertyCaster}" target="_blank" rel="noopener noreferrer"><strong class="ext">Poverty Caster</strong>`,
+      `<span class="sub">${escapeHtml(DOWNLOAD.povertyCasterLine)}</span>`,
       "<details><summary>Installer not working? Download the parts yourself</summary>",
       ...["Game files", "CCCaster", "Concerto"].map((part) => `<span class="ext">${part}</span>`),
       "Extract them into the same folder.",

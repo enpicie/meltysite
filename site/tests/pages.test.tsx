@@ -3,7 +3,7 @@
  * helpers and art slots. Nothing here depends on today's config values; what the views
  * do with a null or a set URL is in configStates.test.tsx.
  */
-import { HOME_LOGO } from "meltysite-site-shared/config";
+import { HOME_LOGO, RESOURCES } from "meltysite-site-shared/config";
 import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
@@ -83,8 +83,12 @@ describe("StageArt", () => {
 });
 
 describe("Learn Melty", () => {
-  it("has the wireframe's four rows, in order", () => {
-    const titles = [...render(<Learn />).matchAll(/<strong class="ext">([^<]*)<\/strong>/g)].map((m) => m[1]);
-    expect(titles).toEqual(["Beginner’s guide", "Beginner characters", "Mizuumi wiki", "Match videos"]);
+  it("is a band per category and a sub-group per section, with every resource as a card, in config's order", () => {
+    const html = render(<Learn />);
+    const shown = [...html.matchAll(/<h2 class="band-name"[^>]*>([^<]*)<\/h2>|<h3 class="subgroup-label">([^<]*)<\/h3>|<strong class="item-heading">([^<]*)<\/strong>/g)].map(
+      (m) => m[1] ?? m[2] ?? m[3],
+    );
+    const expected = RESOURCES.flatMap((category) => [category.name, ...category.groups.flatMap((group) => [group.name, ...group.items.map((item) => item.title)])]);
+    expect(shown).toEqual(expected);
   });
 });

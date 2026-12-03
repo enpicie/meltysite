@@ -1,10 +1,11 @@
 /**
  * The site sidebar from design/wireframe.html: the same list on every page, with the
- * current page marked. On a phone it folds into a bar with a Menu button.
+ * current page marked. On a phone it folds into a bar with the wordmark (a link home) and a
+ * Menu button; on a wide screen that row is hidden, so the list has no title (site.css, .sidetop).
  * The list itself lives in config.ts (NAV_GROUPS). A link with no URL shows as plain text.
  */
 import { Fragment, useState } from "react";
-import { HOME_URL, NAV_GROUPS, SITE_NAME, type PageId } from "./config.ts";
+import { HOME_URL, NAV_GROUPS, SITE_NAME, WORDMARK, type PageId } from "./config.ts";
 
 /** `current`: the page rendering the sidebar; its sidebar item is marked as the current page. */
 export function SiteNav({ current }: { current: PageId }) {
@@ -12,7 +13,9 @@ export function SiteNav({ current }: { current: PageId }) {
   return (
     <aside className={`side${open ? " open" : ""}`}>
       <div className="sidetop">
-        <a className="logo" href={HOME_URL}>{SITE_NAME}</a>
+        <a className="logo" href={HOME_URL}>
+          <img src={WORDMARK.src} alt={SITE_NAME} width={WORDMARK.width} height={WORDMARK.height} />
+        </a>
         <button
           type="button"
           className="menu"
