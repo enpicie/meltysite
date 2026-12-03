@@ -91,8 +91,8 @@ export const RESOURCES: readonly ResourceCategory[] = [
           },
           {
             kind: "image",
-            title: "Moon mechanics infographic",
-            description: "MBAACC Moons Starter Guide.",
+            title: "Moons Starter Guide",
+            description: "Overview and description of each moon’s specialties and core mechanics.",
             image: { src: "/resources/moons-starter-guide.webp", width: 1000, height: 2000 },
             thumb: "/resources/moons-starter-guide-thumb.webp",
             url: null, // PLACEHOLDER: Noah will find the original

@@ -91,8 +91,8 @@ describe("ItemCard", () => {
   });
 
   it("puts the description right under the title and who made it after, quieter, and nothing where no one is named", () => {
-    expect(render(<ItemCard media={null} heading="H" byline="By Alps" blurb="B" titleId="t" content={noContent} />)).toContain(
-      '<strong class="item-heading">H</strong><span class="item-blurb">B</span><span class="item-sub item-byline">By Alps</span>',
+    expect(render(<ItemCard media={null} heading="H" byline="by Alps" blurb="B" titleId="t" content={noContent} />)).toContain(
+      '<strong class="item-heading">H</strong><span class="item-blurb">B</span><span class="item-sub item-byline">by Alps</span>',
     );
     for (const byline of [undefined, ""]) expect(render(<ItemCard media={null} heading="H" byline={byline} titleId="t" content={noContent} />)).not.toContain("item-byline");
   });

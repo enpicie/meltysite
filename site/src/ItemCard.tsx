@@ -26,7 +26,7 @@ export function ItemCard({
   media: ReactNode;
   kind?: string;
   heading: string;
-  /** Who made it ("By Alps"), under the description and quieter than it. */
+  /** Who made it ("by Alps"), under the description and quieter than it. */
   byline?: string;
   blurb?: string;
   /** Takes the whole row rather than sharing it (views.css, .item-card.wide). */
