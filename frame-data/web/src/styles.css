@@ -55,10 +55,12 @@
 .moon-icon { width: 20px; height: 20px; display: block; flex: none; }
 .moon:hover .moon-face { color: var(--ink); background: var(--panel); }
 /* Selected: an accent outline and underline rather than an accent fill, so the
-   icons' blue glow and white faces stay readable. */
+   icons' blue glow and white faces stay readable. The segments overlap by 1px and every .moon
+   is positioned (for its input), so a later one paints over an earlier one's right border:
+   z-index lifts the selected one above its neighbours, so its outline shows on all four sides. */
 .moon input:checked + .moon-face {
   color: var(--ink); background: var(--panel); border-color: var(--accent);
-  box-shadow: inset 0 -3px 0 var(--accent); position: relative;
+  box-shadow: inset 0 -3px 0 var(--accent); position: relative; z-index: 1;
 }
 .moon input:focus-visible + .moon-face { outline: 2px solid var(--focus); outline-offset: 2px; position: relative; z-index: 1; }
 .search { flex: 1 1 220px; max-width: 360px; margin-left: auto; }
