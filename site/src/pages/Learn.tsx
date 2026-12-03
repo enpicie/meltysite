@@ -34,7 +34,8 @@ export function Learn() {
 export function kindLabel(resource: Resource): string {
   if (resource.kind === "video") {
     const link = youtubeLink(resource.url);
-    return link?.type === "playlist" ? "Playlist" : link?.short ? "Short" : "Video";
+    // "YouTube" on the two a visitor might not place (Noah, 2026-12-03); a video is plain "Video".
+    return link?.type === "playlist" ? "YouTube Playlist" : link?.short ? "YouTube Short" : "Video";
   }
   if (resource.kind === "doc") return `Doc · ${resource.source}`;
   return "Image";

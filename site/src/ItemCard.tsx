@@ -1,8 +1,7 @@
 /**
  * One item you can open (docs/events-resources-design.md, section 3, and its 2026-12-02
- * amendment): a wide card, its words on the left — the kind, the item's title, who made it, its
- * description —
- * and its media on the right, running the card's full height and touching its border. The
+ * amendment): a wide card, its words on the left — the kind, the item's title, its description,
+ * and, quieter at the foot, who made it — and its media on the right, running the card's full height and touching its border. The
  * whole card is the button that opens the item's modal, the site's one modal (Modal.tsx).
  *
  * `blurb` is the description, clamped to two lines by views.css and shown whole in the modal.
@@ -27,7 +26,7 @@ export function ItemCard({
   media: ReactNode;
   kind?: string;
   heading: string;
-  /** Who made it ("By Alps"), under the title. */
+  /** Who made it ("By Alps"), under the description and quieter than it. */
   byline?: string;
   blurb?: string;
   /** Takes the whole row rather than sharing it (views.css, .item-card.wide). */
@@ -40,8 +39,8 @@ export function ItemCard({
       <span className="item-text">
         {kind && <span className="item-kind">{kind}</span>}
         <strong className="item-heading">{heading}</strong>
-        {byline && <span className="item-byline">{byline}</span>}
-        {blurb && <span className="item-sub item-blurb">{blurb}</span>}
+        {blurb && <span className="item-blurb">{blurb}</span>}
+        {byline && <span className="item-sub item-byline">{byline}</span>}
       </span>
       <span className="item-media">{media}</span>
     </>

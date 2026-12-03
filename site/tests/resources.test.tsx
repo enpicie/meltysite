@@ -158,7 +158,7 @@ const image: Resource = {
 
 describe("the card", () => {
   it("says what kind of thing it is", () => {
-    expect([video, short, playlist, doc, bareDoc, image].map(kindLabel)).toEqual(["Video", "Short", "Playlist", "Doc · Google Docs", "Doc · Evernote", "Image"]);
+    expect([video, short, playlist, doc, bareDoc, image].map(kindLabel)).toEqual(["Video", "YouTube Short", "YouTube Playlist", "Doc · Google Docs", "Doc · Evernote", "Image"]);
   });
 
   it("shows a video as YouTube's thumbnail under a play mark", () => {
@@ -190,7 +190,7 @@ describe("the card", () => {
   });
 
   it("names who made it under the title, and no one where no one is named", () => {
-    expect(render(<ResourceCard resource={doc} titleId="t" />)).toContain('<span class="item-byline">By enpicie</span>');
+    expect(render(<ResourceCard resource={doc} titleId="t" />)).toContain('<span class="item-sub item-byline">By enpicie</span>');
     expect(render(<ResourceCard resource={bareDoc} titleId="t" />)).not.toContain("item-byline");
   });
 

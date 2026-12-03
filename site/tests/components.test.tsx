@@ -74,7 +74,7 @@ describe("ItemCard", () => {
   it("is its words (the kind, the title, the description) then its media, as one button that opens a modal", () => {
     expect(render(<ItemCard media={<i>slot</i>} kind="Video" heading="Example" blurb="What it is." titleId="t" content={noContent} />)).toBe(
       '<button type="button" class="item-card" aria-haspopup="dialog">' +
-        '<span class="item-text"><span class="item-kind">Video</span><strong class="item-heading">Example</strong><span class="item-sub item-blurb">What it is.</span></span>' +
+        '<span class="item-text"><span class="item-kind">Video</span><strong class="item-heading">Example</strong><span class="item-blurb">What it is.</span></span>' +
         '<span class="item-media"><i>slot</i></span>' +
         "</button>" +
         '<dialog class="modal" aria-labelledby="t"></dialog>',
@@ -90,9 +90,9 @@ describe("ItemCard", () => {
     }
   });
 
-  it("puts who made it between the title and the description, and nothing where no one is named", () => {
+  it("puts the description right under the title and who made it after, quieter, and nothing where no one is named", () => {
     expect(render(<ItemCard media={null} heading="H" byline="By Alps" blurb="B" titleId="t" content={noContent} />)).toContain(
-      '<strong class="item-heading">H</strong><span class="item-byline">By Alps</span><span class="item-sub item-blurb">B</span>',
+      '<strong class="item-heading">H</strong><span class="item-blurb">B</span><span class="item-sub item-byline">By Alps</span>',
     );
     for (const byline of [undefined, ""]) expect(render(<ItemCard media={null} heading="H" byline={byline} titleId="t" content={noContent} />)).not.toContain("item-byline");
   });

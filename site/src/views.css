@@ -254,16 +254,16 @@ details .stack { padding: 0 14px 10px; }
 /* An 80-character name with no spaces still wraps, on a card and in the modal's heading. */
 .item-heading { font-family: var(--display); letter-spacing: .06em; text-transform: uppercase; overflow-wrap: anywhere; }
 .item-sub { font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
-/* Who made it, between the title and the description: the same small size as the description,
-   in --ink so it reads apart from the description's --muted. */
-.item-byline { font-size: 13px; }
+/* The description matters more than the author (Noah, 2026-12-03): the description sits right
+   under the title in --ink, and who made it goes quieter at the foot in .item-sub's --muted. */
+.item-byline { margin-top: 4px; }
 /* On the card the title is written as Noah wrote it, not in capitals. */
 .item-card .item-heading { font-size: 16px; letter-spacing: .02em; text-transform: none; }
 /* The clamped description (section 3, two lines since 2026-12-02): the item's own words, at
    most two lines at every width, ellipsised where they run over; the whole text is in the
-   modal. .item-sub's overflow-wrap breaks a long unbroken token inside the two lines rather
-   than letting it widen the card. */
-.item-blurb { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+   modal. overflow-wrap breaks a long unbroken token inside the two lines rather than letting it
+   widen the card. */
+.item-blurb { font-size: 13px; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
 .item-meta { display: grid; gap: 4px; justify-items: end; text-align: right; }
 /* --line-soft, a step quieter than the card's own --edge: the badge sits inside a boundary
    that is already drawn, and its own word is what carries its meaning, so its edge only has
