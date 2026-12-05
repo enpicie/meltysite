@@ -69,6 +69,7 @@ jobs:
     with:
       node_version: ${{ needs.config.outputs.node_runtime }}
       api_url: ${{ needs.deploy-backend.outputs.api_url }}
+      current_codle_stats_url: ${{ needs.deploy-backend.outputs.current_codle_stats_url }}
 
   deploy:
     needs: [config, build]

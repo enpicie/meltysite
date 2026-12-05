@@ -1,7 +1,8 @@
 /**
  * The HTTP layer: read-only endpoints that each return one whole table as JSON.
  * createReadHandler is the mechanics they share; createHandler is frame data's endpoint,
- * and createRouter picks an endpoint by path.
+ * and createRouter picks an endpoint by path. Current Codle's stats endpoint
+ * (current-codle-stats.ts), which also writes, uses corsHeaders, header and preflight from here.
  *
  * Takes the Lambda payload format 2.0 event, which both a Function URL and an
  * API Gateway HTTP API send, so either can sit in front of it.
@@ -59,7 +60,7 @@ interface Payload {
   gzip: Buffer;
 }
 
-function header(headers: APIGatewayProxyEventV2["headers"] | undefined, name: string): string | undefined {
+export function header(headers: APIGatewayProxyEventV2["headers"] | undefined, name: string): string | undefined {
   if (!headers) return undefined;
   for (const [key, value] of Object.entries(headers)) if (key.toLowerCase() === name) return value;
   return undefined;
@@ -92,21 +93,26 @@ function errorResponse(
 }
 
 /**
- * A preflight succeeds only for an allowed origin asking for GET or HEAD. The
- * requested headers are echoed back (the data is public and no credentials are
- * involved), as long as they are plain header names.
+ * A preflight succeeds only for an allowed origin asking for one of `methods` (frame data: GET or
+ * HEAD). The requested headers are echoed back (no credentials are involved), as long as they are
+ * plain header names. `allow` is the endpoint's Allow header.
  */
-function preflight(event: APIGatewayProxyEventV2, cors: Record<string, string>): APIGatewayProxyStructuredResultV2 {
-  const base = { allow: ALLOW, "cache-control": "no-store" };
+export function preflight(
+  event: APIGatewayProxyEventV2,
+  cors: Record<string, string>,
+  methods: readonly string[] = READ_METHODS,
+  allow: string = ALLOW,
+): APIGatewayProxyStructuredResultV2 {
+  const base = { allow, "cache-control": "no-store" };
   const method = header(event.headers, "access-control-request-method")?.trim().toUpperCase();
-  if (!method || !cors["access-control-allow-origin"] || !READ_METHODS.includes(method)) {
+  if (!method || !cors["access-control-allow-origin"] || !methods.includes(method)) {
     // Not a preflight, or one we refuse: no CORS grant, so the browser blocks the real request.
     return { statusCode: 204, headers: { ...cors, ...base } };
   }
   const headers: Record<string, string> = {
     ...cors,
     ...base,
-    "access-control-allow-methods": READ_METHODS.join(", "),
+    "access-control-allow-methods": methods.join(", "),
     "access-control-max-age": PREFLIGHT_MAX_AGE,
   };
   const requested = header(event.headers, "access-control-request-headers")?.trim();

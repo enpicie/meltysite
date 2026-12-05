@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="description" content="Current Codle: a daily Melty Blood Actress Again Current Code guessing game. One still of a move's boxes; guess the moon, the character and the move." />
+    <meta name="color-scheme" content="dark" />
+    <!-- The site name in the title and the font links come from site-shared/vite-plugin.ts -->
+    <title>Current Codle · %SITE_NAME%</title>
+  </head>
+  <body>
+    <a class="skip-link" href="#app">Skip to the game</a>
+    <div class="shell">
+      <!-- The site sidebar: the shared SiteNav, mounted by src/site.ts -->
+      <div id="site-nav" class="site-nav"></div>
+      <div class="view">
+        <main id="app" class="gutter">
+          <h1>Current Codle</h1>
+          <p class="muted" id="day"></p>
+          <details class="rules" open>
+            <summary>How to play</summary>
+            <ol>
+              <li>One move a day, the same for everyone.</li>
+              <li>You see one frame of the move's boxes, without the sprite. Red is an attack box, green a hurtbox, white the collision box; other colours are projectile, clash and special boxes.</li>
+              <li>The character faces right. Jump moves are drawn from the ground.</li>
+              <li><strong>Guess the moon, the character and the move. Type the move as you would for the frame data bot: 236A, j.236C.</strong></li>
+              <li><strong>Green is right, red is wrong. A yellow move is partly right and shows the part that matched: its first step or its last button. A move with the same attack boxes as the answer counts as right.</strong></li>
+              <li>You get 10 guesses, and can give up after 5.</li>
+            </ol>
+          </details>
+          <p class="notice" id="notice" hidden></p>
+
+          <div id="game" hidden>
+            <section aria-label="The move, boxes only">
+              <canvas id="stage"></canvas>
+            </section>
+
+            <!-- The guess reads as notation, C-Akiha j.236A: moon, character, then the move typed as for
+                 the frame data bot. Unset parts are greyed. -->
+            <form id="guess" novalidate>
+              <div class="composer">
+                <select name="moon" required aria-label="Moon">
+                  <option value="" selected disabled hidden>?</option>
+                  <option value="crescent">C</option>
+                  <option value="full">F</option>
+                  <option value="half">H</option>
+                </select><span class="dash" aria-hidden="true">-</span><select name="character" required aria-label="Character">
+                  <option value="" selected disabled hidden>Character</option>
+                </select>
+                <input class="move" name="move" required autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="j.236C" aria-label="Move" aria-describedby="move-hint move-status" />
+              </div>
+              <p class="hint muted" id="move-hint">Type the move as you would for the frame data bot. Directions are given in numpad notation.</p>
+              <p class="hint status" id="move-status"></p>
+              <div class="submit-row">
+                <button type="submit" class="primary" disabled>Guess</button>
+                <span id="count" aria-live="polite"></span>
+                <button type="button" id="give-up" disabled>Give up</button>
+              </div>
+            </form>
+
+            <table id="rows">
+              <thead>
+                <tr><th>Moon</th><th>Character</th><th>Move</th></tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+
+            <section id="end" hidden aria-live="polite">
+              <p id="result"></p>
+              <figure id="reveal">
+                <img id="answer-image" alt="" hidden />
+                <figcaption id="answer"></figcaption>
+              </figure>
+              <p class="muted" id="same"></p>
+              <pre id="squares" aria-label="Your guesses as squares: green right, yellow partly right, red wrong"></pre>
+              <button type="button" class="primary" id="copy">Copy result</button>
+              <p class="muted" id="copied" role="status"></p>
+              <textarea id="share" readonly hidden rows="5"></textarea>
+
+              <section id="stats" aria-labelledby="stats-title">
+                <h2 id="stats-title">Your stats</h2>
+                <dl>
+                  <div><dd id="s-played"></dd><dt>Played</dt></div>
+                  <div><dd id="s-solved"></dd><dt>Solved</dt></div>
+                  <div><dd id="s-streak"></dd><dt>Streak</dt></div>
+                  <div><dd id="s-max"></dd><dt>Best streak</dt></div>
+                </dl>
+                <h3>Guesses to solve</h3>
+                <ol id="s-bars"></ol>
+                <p class="hint muted">Kept in this browser only.</p>
+              </section>
+
+              <!-- Stats across players (src/tally-client.ts): shown only when the service answered. -->
+              <section id="tally" aria-labelledby="t-title" hidden>
+                <h2 id="t-title"></h2>
+                <dl>
+                  <div><dd id="t-players"></dd><dt>Players</dt></div>
+                  <div><dd id="t-solved"></dd><dt>Solved</dt></div>
+                  <div><dd id="t-average"></dd><dt>Average guesses</dt></div>
+                </dl>
+                <h3>Guesses to solve</h3>
+                <ol id="t-bars"></ol>
+                <p class="hint muted">Everyone who finished this puzzle. Nothing about you is kept.</p>
+              </section>
+            </section>
+          </div>
+        </main>
+      </div>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

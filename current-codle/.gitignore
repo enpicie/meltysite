@@ -1,0 +1,15 @@
+node_modules/
+dist/
+.env*.local
+# The data folder `npm run answers` builds (CODLE_DATA in .env.local): its answer files hold the
+# game's boxes, so it is never committed.
+/data/
+# The move data `npm run match` writes (CODLE_MOVE_DATA in .env.local), and beside it the record
+# of what is omitted: derived from the game's files and the wiki's images, so never committed. Not
+# under data/, which is served to players.
+/move-data.json
+/move-data-omitted.json
+# What `npm run match` writes: its report pages, and in images/ the frame data images
+# `npm run match:images` downloads from the wiki once (the wiki's, never committed). Not under
+# data/, which is served to players.
+/match-report/

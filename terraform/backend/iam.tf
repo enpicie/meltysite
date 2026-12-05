@@ -21,8 +21,8 @@ resource "aws_iam_role" "lambda_exec_role" {
   }
 }
 
-# Read-only: the only data action is Scan, on the frame data table it reads.
-# Logs only to its own group.
+# Frame data: Scan only, on the frame data table. Current Codle's stats: add to a row
+# (UpdateItem) and read one (GetItem), on that game's own table only. Logs only to its own group.
 resource "aws_iam_role_policy" "lambda_policy" {
   name = "${local.function_name}-policy"
   role = aws_iam_role.lambda_exec_role.id
@@ -35,6 +35,12 @@ resource "aws_iam_role_policy" "lambda_policy" {
         Effect   = "Allow"
         Action   = "dynamodb:Scan"
         Resource = "arn:${data.aws_partition.current.partition}:dynamodb:${var.table_region}:${data.aws_caller_identity.current.account_id}:table/${var.table_name}"
+      },
+      {
+        Sid      = "CountCurrentCodleStats"
+        Effect   = "Allow"
+        Action   = ["dynamodb:UpdateItem", "dynamodb:GetItem"]
+        Resource = aws_dynamodb_table.current_codle_stats.arn
       },
       {
         Sid      = "WriteOwnLogs"

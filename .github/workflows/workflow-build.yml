@@ -11,6 +11,10 @@ on:
         description: The deployed frame data API's URL (the api_url output of terraform/backend), baked into the frame data page
         required: true
         type: string
+      current_codle_stats_url:
+        description: Current Codle's stats endpoint (the current_codle_stats_url output of terraform/backend), baked into the game page
+        required: true
+        type: string
 
 # The backend half (the Lambda bundle) is built in workflow-deploy-backend.yml, which runs
 # before this one: the frame data page needs the deployed API's URL at build time.
@@ -30,15 +34,23 @@ jobs:
 
       # Without it the page would fall back to /api/frame-data, which the deployed site
       # doesn't serve, and the release would publish a frame data page that can't load.
+      # The stats address is checked the same way, on purpose: the game plays without the service,
+      # but stopping the release beats shipping a game whose stats are silently off.
       - name: Check the API URL is set
         env:
           VITE_API_URL: ${{ inputs.api_url }}
+          VITE_CURRENT_CODLE_STATS_URL: ${{ inputs.current_codle_stats_url }}
         run: |
           if [ -z "$VITE_API_URL" ]; then
             echo "::error::api_url is empty: the deploy-backend job gave no API URL to build the frame data page against."
             exit 1
           fi
+          if [ -z "$VITE_CURRENT_CODLE_STATS_URL" ]; then
+            echo "::error::current_codle_stats_url is empty: the deploy-backend job gave no stats URL to build Current Codle against."
+            exit 1
+          fi
           echo "VITE_API_URL=$VITE_API_URL"
+          echo "VITE_CURRENT_CODLE_STATS_URL=$VITE_CURRENT_CODLE_STATS_URL"
 
       # Every package, then scripts/assemble.mjs lays out dist/ as the site is served:
       # / (with /learn/), /frame-data/ and /sprite-viewer/.
@@ -46,6 +58,7 @@ jobs:
         run: npm run build
         env:
           VITE_API_URL: ${{ inputs.api_url }}
+          VITE_CURRENT_CODLE_STATS_URL: ${{ inputs.current_codle_stats_url }}
 
       - name: Upload dist artifact
         uses: actions/upload-artifact@v4

@@ -1,5 +1,6 @@
 // Puts the built pages together into one dist/ at the repo root, laid out as the site
-// is served: the site package at /, the frame data page at /frame-data/.
+// is served: the site package at /, the frame data page at /frame-data/, the sprite viewer at
+// /sprite-viewer/, Current Codle at /current-codle/.
 // Run by `npm run build` after each package has built.
 import { cp, mkdir, rm, stat } from "node:fs/promises";
 import { dirname, join } from "node:path";
@@ -15,6 +16,10 @@ const PARTS = [
   // Built for base /sprite-viewer/. Its game data is never here: the preview serves it from
   // MBAACC_DATA; where the deployed site keeps it is undecided (sprite-viewer/README.md).
   ["sprite-viewer/dist", "sprite-viewer"],
+  // Built for base /current-codle/. Its data folder (the answer files and the valid guesses) is
+  // never here: the preview serves it from CODLE_DATA; nothing puts it on the deployed site yet
+  // (current-codle/README.md).
+  ["current-codle/dist", "current-codle"],
 ];
 
 await rm(out, { recursive: true, force: true });

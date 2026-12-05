@@ -32,7 +32,7 @@ variable "architecture" {
 }
 
 variable "table_name" {
-  description = "DynamoDB table the API reads (read-only: Scan only)"
+  description = "DynamoDB table the API reads frame data from (read-only: Scan only)"
   type        = string
   default     = "MBAACC-Frame-Data"
 }
@@ -71,6 +71,18 @@ variable "throttle_burst_limit" {
   description = "Burst requests the API Gateway stage accepts above the steady rate"
   type        = number
   default     = 20
+}
+
+variable "stats_throttle_rate_limit" {
+  description = "Steady-state requests per second the Current Codle stats routes accept before answering 429, apart from the frame data route's limit. A player sends once when they finish and reads once per later load."
+  type        = number
+  default     = 5
+}
+
+variable "stats_throttle_burst_limit" {
+  description = "Burst requests the Current Codle stats routes accept above their steady rate"
+  type        = number
+  default     = 10
 }
 
 variable "reserved_concurrency" {

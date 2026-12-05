@@ -1,0 +1,261 @@
+// The page: the site's sidebar and CSS, then the game: it counts the day's puzzle number, fetches
+// that answer's file and the valid guesses, shows the still, and takes guesses.
+import './site.ts';
+import './style.css';
+import { CHARACTERS, characterName } from './bot.ts';
+import { LAUNCH, dayOf, localPuzzle, puzzleNumber } from './daily.ts';
+import { MOONS, dataUrl, loadAnswer, loadGuesses, type Answer, type AnswerMove, type Moon, type MoveNames } from './data.ts';
+import { GIVE_UP_AFTER, MAX_GUESSES, canGiveUp, ending, giveUp, openDay, over, play, sameBoxes, shareText, solved, squares, type Day, type Store } from './game.ts';
+import { FIELDS, guessOf, matched, type Guess, type Mark, type MoveMark } from './guess.ts';
+import { drawStill } from './stage.ts';
+import { readResults, recordResult, statsOf } from './stats.ts';
+import type { Tally } from './tally.ts';
+import { sendPending, tallyFor, tallyUrl, type TallyDeps } from './tally-client.ts';
+
+const $ = <T extends HTMLElement>(id: string): T => {
+  const el = document.getElementById(id);
+  if (!el) throw new Error(`#${id} is missing from index.html`);
+  return el as T;
+};
+
+const MOON_LETTER: Record<Moon, string> = { crescent: 'C', full: 'F', half: 'H' };
+const MARK_WORD: Record<Mark, string> = { green: 'right', yellow: 'partly right', red: 'wrong' };
+
+/** A yellow move's title, for a reader who can't see the colour or the part shown: what matched, in words. */
+function matchedWords(m: MoveMark): string {
+  const parts = [m.firstStep && `the first step ${m.firstStep}`, m.lastButton && `the last button ${m.lastButton}`].filter((part) => part !== '');
+  return `${MARK_WORD.yellow}: ${parts.join(' and ')}`;
+}
+
+function notice(text: string): void {
+  const p = $('notice');
+  p.textContent = text;
+  p.hidden = false;
+}
+
+/** localStorage, or null where the browser refuses it (private windows, blocked site data). */
+function storage(): Store {
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+}
+
+/** A guess's cells as a row shows them, in FIELDS order. */
+const cells = (g: Guess): string[] => [MOON_LETTER[g.moon], characterName(g.character), g.move];
+
+/** A move as notation, read the way a guess is: `F-Akiha j.236C`. */
+const notation = (m: Pick<AnswerMove, 'character' | 'moon' | 'input'>): string => `${MOON_LETTER[m.moon]}-${characterName(m.character)} ${m.input}`;
+
+async function main(): Promise<void> {
+  const { day, picked, ignored } = dayOf(window.location.search, new Date(), import.meta.env.DEV);
+  const number = puzzleNumber(day);
+  $('day').textContent = number >= 1 ? `#${number} · ${day}` : day;
+  if (number < 1) {
+    notice(`Current Codle starts on ${LAUNCH}.`);
+    return;
+  }
+  if (ignored !== undefined) notice(`?day=${ignored} isn't a date (YYYY-MM-DD), so this is today's game.`);
+
+  // The only two files the game reads: this puzzle's answer, and the valid guesses.
+  let answer: Answer;
+  let names: MoveNames;
+  try {
+    const base = dataUrl(import.meta.env);
+    [answer, names] = await Promise.all([loadAnswer(base, number), loadGuesses(base)]);
+  } catch (e) {
+    // In dev, say what to do about it; on the site there is nothing a player can do.
+    const fix = import.meta.env.DEV ? ' Run npm run answers in current-codle (see current-codle/README.md) and restart the dev server.' : '';
+    notice(`Couldn't load this game: ${e instanceof Error ? e.message : String(e)}.${fix}`);
+    return;
+  }
+
+  const store = storage();
+  let state: Day = openDay(names, day, answer, store);
+  $('game').hidden = false;
+
+  // The move: one still, boxes only (Noah, 2026-12-03: a static image, not the animation).
+  const stage = $<HTMLCanvasElement>('stage');
+  const draw = () => drawStill(stage, answer.boxes, answer.view);
+  draw();
+  window.addEventListener('resize', draw);
+
+  // The guess form.
+  const form = $<HTMLFormElement>('guess');
+  const field = (name: string) => form.elements.namedItem(name) as HTMLInputElement | HTMLSelectElement;
+  const characterSelect = field('character') as HTMLSelectElement;
+  const options = CHARACTERS.map((c) => new Option(c.name, c.path));
+  for (const o of options.sort((a, b) => a.text.localeCompare(b.text))) characterSelect.add(o);
+  const moveField = field('move') as HTMLInputElement;
+  const moveStatus = $('move-status');
+  const submit = form.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+
+  /** The form as a guess, or null while a part is unset or the move isn't one the frame data has. */
+  function formGuess(): Guess | null {
+    const moon = field('moon').value;
+    const character = field('character').value;
+    if (!MOONS.includes(moon as Moon) || !character) return null;
+    return guessOf(moon as Moon, character, moveField.value, names);
+  }
+  function refreshForm(): void {
+    const g = formGuess();
+    const moon = field('moon').value as Moon;
+    const character = field('character').value;
+    const typed = moveField.value.trim();
+    // Refused like the frame data bot refuses it: no such move for that moon and character.
+    const refused = !g && typed !== '' && MOONS.includes(moon) && character !== '';
+    moveField.setAttribute('aria-invalid', String(refused));
+    moveStatus.textContent = refused ? `The frame data has no move "${typed}" for ${MOON_LETTER[moon]}-${characterName(character)}.` : '';
+    submit.disabled = over(state) || g === null;
+  }
+  form.addEventListener('input', refreshForm);
+  form.addEventListener('change', refreshForm);
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const g = formGuess();
+    if (!g) return;
+    const was = over(state);
+    state = play(state, g, names, store);
+    render();
+    if (!was && over(state)) void showTally();
+  });
+
+  $('give-up').addEventListener('click', () => {
+    const was = over(state);
+    state = giveUp(state, store);
+    render();
+    if (!was && over(state)) void showTally();
+  });
+
+  $('copy').addEventListener('click', async () => {
+    const text = shareText(state);
+    const share = $<HTMLTextAreaElement>('share');
+    try {
+      await navigator.clipboard.writeText(text);
+      $('copied').textContent = 'Copied.';
+      share.hidden = true;
+    } catch {
+      // No clipboard access (an insecure page, or the browser said no): show it to copy by hand.
+      $('copied').textContent = "Couldn't copy here; select the text below and copy it.";
+      share.value = text;
+      share.hidden = false;
+      share.select();
+    }
+  });
+
+  function render(): void {
+    const tbody = $('rows').querySelector('tbody')!;
+    tbody.replaceChildren(
+      ...state.guesses.map((g, i) => {
+        const tr = document.createElement('tr');
+        cells(g).forEach((text, k) => {
+          const td = document.createElement('td');
+          const row = state.rows[i];
+          const mark = row.marks[k];
+          td.textContent = text;
+          td.className = mark;
+          td.title = `${FIELDS[k]}: ${MARK_WORD[mark]}`;
+          // Only the move is ever yellow: its cell shows the part that matched where the check or cross would be.
+          if (mark === 'yellow') {
+            td.dataset.matched = matched(row.move);
+            td.title = `${FIELDS[k]}: ${matchedWords(row.move)}`;
+          }
+          tr.append(td);
+        });
+        return tr;
+      }),
+    );
+    const n = state.guesses.length;
+    $('count').textContent = n ? `Guesses: ${n} / ${MAX_GUESSES}` : 'Guess the move from its boxes.';
+    for (const el of form.elements) (el as HTMLInputElement).disabled = over(state);
+    const quit = $<HTMLButtonElement>('give-up');
+    quit.disabled = !canGiveUp(state);
+    quit.title = over(state) || canGiveUp(state) ? '' : `You can give up after ${GIVE_UP_AFTER} guesses`;
+    refreshForm();
+
+    $('end').hidden = !over(state);
+    if (over(state)) {
+      const [shown] = answer.moves;
+      const how = ending(state);
+      $('result').textContent = `${how[0].toUpperCase()}${how.slice(1)}.`;
+      $('answer').textContent = notation(shown);
+      const image = $<HTMLImageElement>('answer-image');
+      if (shown.image && image.getAttribute('src') !== shown.image) {
+        // From the wiki at run time, as the frame data tool shows it; left out if it doesn't load.
+        image.onload = () => (image.hidden = false);
+        image.onerror = () => (image.hidden = true);
+        image.alt = `${notation(shown)}, from the frame data`;
+        image.src = shown.image;
+      }
+      $('same').textContent = sameBoxes(answer.moves.map(notation));
+      $('squares').textContent = squares(state);
+      renderStats();
+    }
+  }
+
+  /** The player's own stats. A day played by ?day= is for testing: it shows them but adds nothing to them. */
+  function renderStats(): void {
+    const stats = statsOf(picked ? readResults(store) : recordResult(store, state), localPuzzle(new Date()));
+    $('s-played').textContent = String(stats.played);
+    $('s-solved').textContent = `${stats.solvedPercent}%`;
+    $('s-streak').textContent = String(stats.streak);
+    $('s-max').textContent = String(stats.maxStreak);
+    const most = Math.max(1, ...stats.distribution);
+    const mine = !picked && solved(state) ? state.guesses.length : 0;
+    $('s-bars').replaceChildren(
+      ...stats.distribution.map((count, i) => {
+        const li = document.createElement('li');
+        const bar = document.createElement('span');
+        bar.className = 'bar';
+        bar.style.width = `${(count / most) * 100}%`;
+        bar.textContent = String(count);
+        li.append(bar);
+        if (i + 1 === mine) li.className = 'mine';
+        li.setAttribute('aria-label', `${i + 1} ${i === 0 ? 'guess' : 'guesses'}: ${count}`);
+        return li;
+      }),
+    );
+  }
+  // Stats across players: asked for only once the player has finished, after render() has saved the
+  // result and the player's own stats; never for a day played by ?day=. Nothing here can stop the game.
+  const tally: TallyDeps = { url: tallyUrl(import.meta.env), store, fetch: (...args) => window.fetch(...args), now: () => new Date() };
+  async function showTally(): Promise<void> {
+    renderTally(await tallyFor(state, picked, tally));
+  }
+
+  /** The row for this puzzle, or nothing at all when there is none to show. */
+  function renderTally(t: Tally | null): void {
+    const section = $('tally');
+    section.hidden = t === null || t.finished === 0;
+    if (!t || t.finished === 0) return;
+    $('t-title').textContent = `Everyone on #${t.puzzle}`;
+    $('t-players').textContent = String(t.finished);
+    $('t-solved').textContent = `${Math.round((t.solved / t.finished) * 100)}%`;
+    const total = t.solvedIn.reduce((sum, count, i) => sum + count * (i + 1), 0);
+    $('t-average').textContent = t.solved ? (total / t.solved).toFixed(1) : '–';
+    const most = Math.max(1, ...t.solvedIn);
+    const mine = solved(state) ? state.guesses.length : 0;
+    $('t-bars').replaceChildren(
+      ...t.solvedIn.map((count, i) => {
+        const li = document.createElement('li');
+        const bar = document.createElement('span');
+        bar.className = 'bar';
+        bar.style.width = `${(count / most) * 100}%`;
+        bar.textContent = String(count);
+        li.append(bar);
+        if (i + 1 === mine) li.className = 'mine';
+        li.setAttribute('aria-label', `${i + 1} ${i === 0 ? 'guess' : 'guesses'}: ${count} ${count === 1 ? 'player' : 'players'}`);
+        return li;
+      }),
+    );
+  }
+
+  render();
+  if (!picked) {
+    void sendPending(number, tally);
+    if (over(state)) void showTally();
+  }
+}
+
+void main();

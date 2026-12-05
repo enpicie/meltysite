@@ -297,7 +297,7 @@ export const HOME_ART: { landscape: string | null; portrait: string | null } = {
 
 // ---- the sidebar ---------------------------------------------------------------
 /** Pages that can be marked as the current one. */
-export type PageId = "home" | "learn" | "frame-data" | "sprite-viewer";
+export type PageId = "home" | "learn" | "frame-data" | "sprite-viewer" | "current-codle";
 
 type NavItem = {
   label: string;
@@ -327,6 +327,7 @@ export const NAV_GROUPS: readonly (readonly NavItem[])[] = [
   [
     { label: "Frame data", href: "/frame-data/", page: "frame-data" },
     { label: "Sprite viewer", href: "/sprite-viewer/", page: "sprite-viewer" },
+    { label: "Current Codle", href: "/current-codle/", page: "current-codle" },
   ],
   [
     { label: "Watch Melty", href: URLS.watchMelty, external: true },

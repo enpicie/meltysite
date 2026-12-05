@@ -4,7 +4,11 @@ The site's read-only **Frame data** tool. It shows every move for every MBAACC
 character and moon: hitbox image, first active, active, recovery, frame advantage,
 proration, guard, invuln, and any other field the data has except alt inputs (`alts`, other
 ways of writing a move's input), which only the move search uses. It reads whatever is in
-the `MBAACC-Frame-Data` DynamoDB table and never writes anything.
+the `MBAACC-Frame-Data` DynamoDB table and never writes to it.
+
+The same Lambda also serves Current Codle's stats across players (`/current-codle-stats`,
+"Current Codle's stats endpoint" below). That is the only thing it writes: counters in that
+game's own table, nothing else, and never the frame data table.
 
 Editing stays in the scraper repo's local viewer (`mizuumi-frame-data-scraper/viewer`)
 and its *Push to DynamoDB* workflow. This page only displays what that pushed.
@@ -12,9 +16,11 @@ and its *Push to DynamoDB* workflow. This page only displays what that pushed.
 ```
 frame-data/
   web/            the page: Vite + React + TypeScript, built to static files (web/dist/)
-  api/src/        one Lambda, one read-only endpoint: /frame-data (this page); it Scans its
-                  table and returns JSON
-  api/dev/        local server that runs the same handler on your machine
+  api/src/        one Lambda, two endpoints: /frame-data (this page), read-only, which Scans
+                  its table and returns JSON; and /current-codle-stats (Current Codle), which
+                  adds to and reads that game's counters
+  api/dev/        local server that runs the same handlers on your machine (the stats in a
+                  local file)
   api/build.mjs   bundles the Lambda to api/dist/index.mjs
   shared/         the response type, used by both sides
   tests/          vitest: handler and display helpers
@@ -154,6 +160,41 @@ differs from the API's Crescent, Half, Full.
 - Reads are eventually consistent (half the cost of `ConsistentRead`). A push shows up
   within seconds, plus whatever the caches above hold.
 
+### Current Codle's stats endpoint
+
+`/current-codle-stats` (`api/src/current-codle-stats.ts`) keeps one row per Current Codle
+puzzle number in that game's own table: `finished`, `solved`, `gave_up`, `ran_out` and
+`solved_in_1` to `solved_in_10`, 14 counters and nothing about any player. What a send and a
+row look like, and which puzzles are open, are `current-codle/src/tally.ts`, the file the game
+page is built from too; the launch day is `current-codle/src/daily.ts`. Both are compiled into
+the bundle, so the page and the endpoint count the same puzzle number.
+
+- `POST` with `Content-Type: application/json` and exactly
+  `{"puzzle": 12, "finish": "solved" | "gave-up" | "ran-out", "guesses": 4}` (at most 256
+  bytes): one `UpdateItem` adds 1 to `finished`, to the way the player finished, and (when
+  solved) to `solved_in_<guesses>`, and the answer is the whole row:
+  `{"puzzle":12,"finished":40,"solved":31,"gaveUp":6,"ranOut":3,"solvedIn":[...10 counts]}`.
+  Never cached. A puzzle is taken from two behind the UTC date's puzzle number to one ahead of
+  it: every player's today and yesterday (players run from UTC-12 to UTC+14), and a little more,
+  the number one ahead before anyone has reached it and the oldest after it is nobody's yesterday
+  (`takesResults` in `current-codle/src/tally.ts`). The counter names come from
+  a fixed list in the code, never from the request.
+- `GET ?puzzle=12`: the row for a puzzle up to one ahead of the UTC date's number (today's
+  somewhere in the world) or earlier; a puzzle nobody has finished
+  answers with zeros. Cached 30 s in a warm instance and 30 s in the browser, so it is at most
+  about a minute old.
+- `OPTIONS`: the preflight a cross-origin JSON `POST` causes, by `ALLOWED_ORIGINS`
+  (`Access-Control-Allow-Methods: GET, POST`).
+- Refused with a fixed `{"error": "..."}` and `Cache-Control: no-store`, never echoing the
+  request: a wrong method (`405`), a content type other than JSON (`415`), a body over 256
+  bytes (`413`), anything but exactly those three fields, a number that isn't whole or is out
+  of range, a combination the game can't produce (solved in 1 to 10; gave up after 5 to 9;
+  ran out at 10) (`400`), and a puzzle that doesn't take results now (`400`). A failed table
+  call is a `500` with the cause in the log only.
+- Locally (`npm start`, the root `npm run dev` and `npm run preview`) the dev API counts in
+  `api/dev/current-codle-stats.local` (git-ignored, JSON; `CURRENT_CODLE_STATS_FILE` moves it).
+  Delete the file to start the counts again. It never writes to AWS, in either mode.
+
 ### Settings
 
 | Variable | Where | Default | Meaning |
@@ -163,6 +204,8 @@ differs from the API's Crescent, Half, Full.
 | `ALLOWED_ORIGINS` | Lambda, dev API | `*` | Comma-separated origins allowed to read from a browser; `*` = any |
 | `CACHE_MAX_AGE` | Lambda, dev API | `300` (dev: `0`) | `Cache-Control` max-age, seconds; `0` sends `no-cache` |
 | `MEMORY_CACHE_SECONDS` | Lambda, dev API | `60` (dev: `0`) | How long a warm Lambda reuses its last read |
+| `CURRENT_CODLE_STATS_TABLE` | Lambda | none (Terraform sets it) | Current Codle's stats table; unset, `/current-codle-stats` answers `500` |
+| `CURRENT_CODLE_STATS_FILE` | dev API | `api/dev/current-codle-stats.local` | The local stand-in for that table |
 | `FRAME_DATA_SOURCE` | dev API | `fixture` | `fixture` or `dynamodb` (`--source=` wins) |
 | `FRAME_DATA_FIXTURE_DIR` | dev API | `../../mizuumi-frame-data-scraper/data` | Fixture directory |
 | `FRAME_DATA_API_PORT` | dev API, Vite proxy | `5185` | Local API port |
@@ -202,7 +245,9 @@ after the tests and before the site is built:
     (OpenTofu, `TF_VAR_app_name=meltysite-backend`, state at
     `projects/meltysite/<env>/backend.tfstate` in `<account-id>-terraform-state`);
   - reads the `api_url` output, checks that a `GET` returns `200`, and hands the URL to the
-    site's build, which bakes it into this page as `VITE_API_URL`.
+    site's build, which bakes it into this page as `VITE_API_URL`;
+  - reads the `current_codle_stats_url` output and hands it to the site's build too, which
+    bakes it into Current Codle as `VITE_CURRENT_CODLE_STATS_URL` (no smoke test of it).
 
 **AWS roles** come from `aws-tf-iam-roles`. It owns the roles and publishes each role's
 ARN as an `enpicie` **organization secret**, so this repo adds no secrets of its own. Its
@@ -211,7 +256,7 @@ trust policy accepts any repo in the `enpicie` org, so the repo has to live ther
 | Org secret | Role | Used for |
 |---|---|---|
 | `AWS_ROLE_ARN_S3` | `tf-s3` | Uploading the Lambda zip to the artifact bucket |
-| `AWS_ROLE_ARN_LAMBDA_APIGW_DDB_SQS` | `tf-apigw-ddb-lambda-sqs` | Running Terraform: Lambda, API Gateway, the execution role and its policy, the CloudWatch log group, and the state bucket and lock table |
+| `AWS_ROLE_ARN_LAMBDA_APIGW_DDB_SQS` | `tf-apigw-ddb-lambda-sqs` | Running Terraform: Lambda, API Gateway, the execution role and its policy, the CloudWatch log group, Current Codle's stats table, and the state bucket and lock table |
 
 The Terraform role is the one adomi-san-bot uses. The narrower `AWS_ROLE_ARN_LAMBDA_APIGW`
 lacks the CloudWatch policy, and Terraform needs that policy to tag and read the log group
@@ -223,13 +268,16 @@ policy in aws-tf-iam-roles only lets these roles create and pass roles with that
 | Resource | Name | Notes |
 |---|---|---|
 | Lambda function | `meltysite-backend-<env>` (`<app_name>-<env>`) | `nodejs22.x`, arm64, 256 MB, 15 s; handler `index.handler`; code from the S3 zip |
-| IAM role and inline policy | `LambdaExecutionRole-<function>` | `dynamodb:Scan` on the frame data table; write to its own log group |
+| IAM role and inline policy | `LambdaExecutionRole-<function>` | `dynamodb:Scan` on the frame data table; `dynamodb:UpdateItem` and `dynamodb:GetItem` on Current Codle's stats table only; write to its own log group |
+| DynamoDB table | `<function>-current-codle-stats` (`meltysite-backend-prod-current-codle-stats`) | Current Codle's stats: key `puzzle` (number), pay-per-request, deletion protection and point-in-time recovery on |
 | CloudWatch log group | `/aws/lambda/<function>` | 30-day retention |
-| HTTP API (API Gateway v2) | `<function>-api` | Routes `GET`, `HEAD`, `OPTIONS` on `/frame-data`; anything else is API Gateway's 404 |
-| Stage | `<env>`, auto-deploy | Throttled: 10 requests/s steady, burst 20 |
+| HTTP API (API Gateway v2) | `<function>-api` | Routes `GET`, `HEAD`, `OPTIONS` on `/frame-data`, and `GET`, `POST`, `OPTIONS` on `/current-codle-stats`; anything else is API Gateway's 404 |
+| Stage | `<env>`, auto-deploy | Throttled: 10 requests/s steady, burst 20 (the default for its routes); the stats routes have their own, 5/s, burst 10 |
 
-Output **`api_url`** is the endpoint:
-`https://<id>.execute-api.us-east-2.amazonaws.com/<env>/frame-data`.
+Output **`api_url`** is the frame data endpoint:
+`https://<id>.execute-api.us-east-2.amazonaws.com/<env>/frame-data`. Output
+**`current_codle_stats_url`** is the stats endpoint, the same with `/current-codle-stats`, and
+**`current_codle_stats_table`** the table's name.
 
 | Variable | Default | Notes |
 |---|---|---|
@@ -238,20 +286,25 @@ Output **`api_url`** is the endpoint:
 | `cache_max_age_seconds` | `300` | |
 | `memory_cache_seconds` | `60` | |
 | `throttle_rate_limit` / `throttle_burst_limit` | `10` / `20` | The cost cap; see below |
+| `stats_throttle_rate_limit` / `stats_throttle_burst_limit` | `5` / `10` | The stats routes' own cap, so they can't use up the frame data route's |
 | `reserved_concurrency` | `-1` (off) | Optional extra cap on concurrent Lambda runs |
 | `log_retention_days` | `30` | |
 
 ### What the deployed function may do
 
-The execution role allows exactly one data action, on one table:
+The execution role allows one read on the frame data table and two actions on Current Codle's
+stats table, and nothing on any other table:
 
 ```json
 { "Effect": "Allow", "Action": "dynamodb:Scan",
   "Resource": "arn:aws:dynamodb:us-east-2:<account>:table/MBAACC-Frame-Data" }
+{ "Effect": "Allow", "Action": ["dynamodb:UpdateItem", "dynamodb:GetItem"],
+  "Resource": "<the stats table's ARN>" }
 ```
 
 plus `logs:CreateLogStream` and `logs:PutLogEvents` on its own log group. API Gateway may
-invoke the function only for this API's stage and the `/frame-data` path.
+invoke the function only for this API's stage and the `/frame-data` and
+`/current-codle-stats` paths.
 
 ### What anonymous traffic can cost
 
@@ -259,6 +312,12 @@ The API is public, and with nothing in front of it **every request under the thr
 runs the Lambda**: the caches described under "The API" don't stop that (browser caching
 is per visitor; the 60 s memory cache is per warm instance). Two things bound it:
 
+- **The stats routes' own throttle, 5 requests/s with bursts of 10.** It is set route by
+  route (`route_settings` on the stage), which overrides the stage default for those routes
+  only ([AWS: throttle requests to your HTTP APIs](https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-throttling.html)),
+  so a flood of stats requests is answered `429` without using up the frame data route's
+  allowance. Each counted send is one DynamoDB write; at the cap that is at most about 13
+  million writes a month, which is what bounds the table's cost.
 - **The stage throttle, 10 requests/s with bursts of 20.** Past that, API Gateway answers
   `429 Too Many Requests` itself, without invoking the Lambda or reading the table (the
   page shows its "couldn't load" state with a retry). Raise `throttle_rate_limit` if real

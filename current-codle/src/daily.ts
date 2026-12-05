@@ -1,0 +1,61 @@
+// Which day it is and which puzzle that day plays. Nothing is picked here: the day's puzzle number
+// is counted from the launch day, and the answer with that number was put in the queue ahead of
+// time (scripts/queue.ts).
+//
+// A player's day is the date on their own device, as Wordle's is: the move changes at their own
+// midnight (localDay). So the same puzzle is live somewhere in the world for about 50 hours (from
+// midnight at UTC+14 to midnight at UTC-12), and a player ahead can tell the answer to one behind.
+// The build and the stats service count in UTC (utcDay), and allow for players up to a day either
+// side of it (scripts/queue.ts LEAD_DAYS, tally.ts).
+
+/**
+ * The day puzzle #1 is played, on each player's own calendar. PLACEHOLDER: set this to the
+ * release day before the first release, then run `npm run answers`. After launch it never
+ * changes: it decides every day's number.
+ */
+export const LAUNCH = '2026-12-04';
+
+const DAY = /^(\d{4})-(\d{2})-(\d{2})$/;
+const DAY_MS = 86_400_000;
+
+/** `YYYY-MM-DD` naming a real calendar date. */
+export function isDay(s: string): boolean {
+  const m = DAY.exec(s);
+  if (!m) return false;
+  const date = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
+  return date.toISOString().slice(0, 10) === s;
+}
+
+/** The date in UTC at `now`, `YYYY-MM-DD`: the build's day and the stats service's (tally.ts), never a player's. */
+export const utcDay = (now: Date): string => now.toISOString().slice(0, 10);
+
+const pad = (n: number, width: number): string => String(n).padStart(width, '0');
+
+/** The player's date at `now`, `YYYY-MM-DD`: the year, month and day on the device's clock, in the device's time zone. */
+export const localDay = (now: Date): string => `${pad(now.getFullYear(), 4)}-${pad(now.getMonth() + 1, 2)}-${pad(now.getDate(), 2)}`;
+
+/**
+ * The day to play: the player's date today (localDay). Where `canPick` is true (the dev server
+ * only: Noah, 2026-12-04, "day should not be on live page because then it means people can
+ * manually go to other days"), `?day=YYYY-MM-DD` plays that day instead when it is a real date,
+ * for testing (`picked` is then true), and a `?day` that isn't a date is returned as `ignored`, so
+ * the page can say so. Where it is false, `?day` is not read at all.
+ */
+export function dayOf(search: string, now: Date, canPick: boolean): { day: string; picked: boolean; ignored?: string } {
+  const asked = canPick ? new URLSearchParams(search).get('day') : null;
+  if (asked === null) return { day: localDay(now), picked: false };
+  return isDay(asked) ? { day: asked, picked: true } : { day: localDay(now), picked: false, ignored: asked };
+}
+
+/** The puzzle number `day` plays: 1 on the launch day, one more each day after. Below 1 before launch. */
+export function puzzleNumber(day: string, launch: string = LAUNCH): number {
+  return Math.round((Date.parse(day) - Date.parse(launch)) / DAY_MS) + 1;
+}
+
+/** The page's today: the puzzle number of the player's date at `now` (localDay), for their own stats and streak. */
+export const localPuzzle = (now: Date, launch: string = LAUNCH): number => puzzleNumber(localDay(now), launch);
+
+/** The day puzzle `number` is played. */
+export function dayOfPuzzle(number: number, launch: string = LAUNCH): string {
+  return utcDay(new Date(Date.parse(launch) + (number - 1) * DAY_MS));
+}

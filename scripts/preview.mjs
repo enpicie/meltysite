@@ -6,11 +6,15 @@
 // own dev middleware: nothing is copied and no game file is in dist/. Like the dev server, it
 // serves only the files the characters in site-shared/characters.ts read, worked out when this
 // script starts (restart it after editing that list). With MBAACC_DATA unset that path is a 404
-// and the viewer shows its "couldn't load the game data" state.
+// and the viewer shows its "couldn't load the game data" state. /current-codle/data/ is Current
+// Codle's data folder (the day's answer file and the valid guesses), named by CODLE_DATA
+// (current-codle/.env.local), read in place the same way; with it unset the game says it
+// couldn't load.
 //
 //   npm run preview      http://127.0.0.1:5189   (SITE_PREVIEW_PORT / PREVIEW_API_PORT to change)
 //
-// Needs Node 22.18 or later: it loads the viewer's vite.config.ts (TypeScript) for that middleware.
+// Needs Node 22.18 or later: it loads the viewer's and the game's vite.config.ts (TypeScript) for
+// those middlewares.
 import { spawn } from "node:child_process";
 import { existsSync, statSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -61,11 +65,22 @@ const spriteViewerData = {
   },
 };
 
+// Current Codle's data folder, as the hosted site would serve it at /current-codle/data/.
+const codle = await import(pathToFileURL(join(root, "current-codle", "vite.config.ts")).href);
+const codleDir = codle.dataDir("production");
+if (!codleDir) console.warn("CODLE_DATA isn't set (current-codle/.env.local): Current Codle will have no data.");
+const currentCodleData = {
+  name: "meltysite-preview-current-codle-data",
+  configurePreviewServer(server) {
+    if (codleDir) server.middlewares.use(codle.dataMiddleware(codleDir, `${codle.SITE_BASE}data/`));
+  },
+};
+
 const server = await preview({
   configFile: false,
   root,
   appType: "mpa",
-  plugins: [spriteViewerData],
+  plugins: [spriteViewerData, currentCodleData],
   build: { outDir: "dist" },
   preview: {
     host: HOST,

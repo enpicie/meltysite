@@ -18,21 +18,27 @@ site-shared/   what every page shares: the sidebar (SiteNav.tsx), the tokens and
                in the site name and font links in each page's <head>. Source only, no build.
 site/          the site shell: Home (/, with the Download and Discord modals) and Learn Melty
                (/learn/). Vite + React + TypeScript; each view is its own index.html.
-frame-data/    the frame data page (/frame-data/) and the site's read-only API (/frame-data).
-               See frame-data/README.md.
+frame-data/    the frame data page (/frame-data/) and the site's API: /frame-data (read-only)
+               and /current-codle-stats (Current Codle's counters). See frame-data/README.md.
 sprite-viewer/ the sprite viewer (/sprite-viewer/): plain TypeScript, with the shared sidebar
                mounted on its page. On a screen 900px wide or less (where its bar would not fit
                one row) the page shows a one-line notice in place of the viewer, and the
                viewer doesn't start. See
                sprite-viewer/README.md. Its game data is never in git.
-terraform/     frontend/ (the site: an S3 bucket behind CloudFront) and backend/ (the read-only
-               API: Lambda + API Gateway). See Deploy below.
+current-codle/ Current Codle (/current-codle/), the daily game: one still of a move's boxes, no
+               sprite; guess the moon, the character and the move. Plain TypeScript, with the
+               shared sidebar mounted on its page. Each day's answer is one small file, built
+               ahead of time into a queue from the move data (`npm run match`, then
+               `npm run answers` there). See current-codle/README.md. Its move data and data
+               folder are never in git.
+terraform/     frontend/ (the site: an S3 bucket behind CloudFront) and backend/ (the API:
+               Lambda + API Gateway, and Current Codle's stats table). See Deploy below.
 design/        the wireframe (design/wireframe.html) the layout follows.
 scripts/       dev.mjs (the whole site from source, with live reload), assemble.mjs (builds dist/),
                preview.mjs (serves it) and discord-icons.ts (updates the Discord server icons).
 ```
 
-`site-shared`, `site`, `frame-data` and `sprite-viewer` are npm workspaces: one
+`site-shared`, `site`, `frame-data`, `sprite-viewer` and `current-codle` are npm workspaces: one
 `npm install` at the root, one `package-lock.json` at the root.
 
 ## Commands
@@ -41,9 +47,10 @@ Needs Node 22 or newer. From the repo root.
 
 **While working on the site:** `npm run dev`, then open http://127.0.0.1:5200. It serves the
 whole site on that one address, from source: the site pages at `/` and `/learn/`,
-the frame data page at `/frame-data/` (with its dev API on 5201; see "Local data" below), and
-the sprite viewer at `/sprite-viewer/` (reading `MBAACC_DATA` from `sprite-viewer/.env.local`). Saving a file in
-`site/`, `frame-data/`, `sprite-viewer/` or `site-shared/` updates the open page, with no
+the frame data page at `/frame-data/` (with its dev API on 5201; see "Local data" below),
+the sprite viewer at `/sprite-viewer/` (reading `MBAACC_DATA` from `sprite-viewer/.env.local`), and
+Current Codle at `/current-codle/` (reading the folder `CODLE_DATA` names in `current-codle/.env.local`). Saving a file in
+`site/`, `frame-data/`, `sprite-viewer/`, `current-codle/` or `site-shared/` updates the open page, with no
 rebuild. Ctrl+C stops it. Node 22.18 or later. One exception: the sprite viewer's data server
 works out which game files to serve from `site-shared/characters.ts` when it starts, so after
 editing that list, restart `npm run dev` (see "The character list" in `sprite-viewer/README.md`).
@@ -56,12 +63,15 @@ npm install        # once
 npm run dev        # the whole site from source on http://127.0.0.1:5200, with live reload (above)
 npm run dev:live   # the same, with the API reading the real table, read-only (see "Local data")
 npm run build      # builds every package, then assembles dist/: the site at /, frame data at /frame-data/,
-                   # the sprite viewer at /sprite-viewer/ (no game data in it)
+                   # the sprite viewer at /sprite-viewer/ (no game data in it), Current Codle at
+                   # /current-codle/ (its data folder not in it)
 npm run preview    # serves dist/ on http://127.0.0.1:5189, with /api going to frame-data's fixture API (on 5191:
                    # /api/frame-data)
                    # and /sprite-viewer/data/ reading MBAACC_DATA (sprite-viewer/.env.local) in place, read-only:
                    # only the files the characters in site-shared/characters.ts read.
-                   # Node 22.18 or later. Without MBAACC_DATA the viewer says it has no data; the rest works.
+                   # /current-codle/data/ is the folder CODLE_DATA names (current-codle/.env.local).
+                   # Node 22.18 or later. Without MBAACC_DATA the viewer says it has no data, and without
+                   # CODLE_DATA the game says it couldn't load; the rest works.
 npm run check      # typecheck, tests and build for every package
 ```
 
@@ -78,7 +88,9 @@ npm run check      # typecheck, tests and build for every package
   (not logged in, no access), the page shows its error state and the API log says why in one
   line; it never falls back to sample data.
 
-Both use ports 5200 and 5201; `SITE_DEV_PORT` and `DEV_API_PORT` change them.
+In both, Current Codle's stats across players are counted in a local file,
+`frame-data/api/dev/current-codle-stats.local` (git-ignored; delete it to start again), never in
+AWS. Both use ports 5200 and 5201; `SITE_DEV_PORT` and `DEV_API_PORT` change them.
 
 While working on one package:
 
@@ -115,10 +127,11 @@ GitHub Actions, in the shape of find-my-fgc's pipeline. Push a tag starting with
    origins).
 2. **test**: `workflow-test.yml`, the same tests CI runs on pull requests (`test.yml`).
 3. **deploy-backend**: `workflow-deploy-backend.yml` builds the API's Lambda bundle, uploads
-   it, applies `terraform/backend/` and checks the frame data endpoint answers. Its output is
-   the endpoint's URL. See "Deploy" in `frame-data/README.md`.
+   it, applies `terraform/backend/` and checks the frame data endpoint answers. Its outputs are
+   the frame data endpoint's URL and Current Codle's stats endpoint's URL. See "Deploy" in
+   `frame-data/README.md`.
 4. **build**: `workflow-build.yml`, `npm ci` and `npm run build` at the repo root with
-   `VITE_API_URL` set to that URL; uploads the root `dist/` (the whole site) as the
+   `VITE_API_URL` and `VITE_CURRENT_CODLE_STATS_URL` set to those URLs; uploads the root `dist/` (the whole site) as the
    `frontend-dist` artifact.
 5. **deploy**: `workflow-deploy.yml`:
    - applies `terraform/frontend/` (`enpicie/tf-module-s3-cloudfront-website` v1.2.0; bucket
@@ -150,6 +163,12 @@ all have the slash (`NAV_GROUPS` in `site-shared/config.ts`).
 **The sprite viewer's game data** is not part of any release, and where it lives on the
 deployed site is undecided; until then the deployed sprite viewer has no data. See "The game
 data on the site (once)" in `sprite-viewer/README.md`.
+
+**Current Codle's data folder** (`/current-codle/data/`: one answer file per day and the valid
+guesses) is not part of any release either, and nothing puts it on the deployed site yet: until
+something does, the deployed game says it couldn't load. Files put in the bucket by hand would be
+deleted by the next release's sync, which leaves alone only `sprite-viewer/data/`. See "On the
+deployed site" in `current-codle/README.md`.
 
 **AWS roles** are `enpicie` organization secrets published by `aws-tf-iam-roles`, so this repo
 adds no secrets of its own, but it has to live in the `enpicie` org:

@@ -36,7 +36,7 @@ describe("SiteNav", () => {
     expect(sequence(html)).toEqual([
       "Home", "Learn Melty", "Events",
       "---",
-      "Frame data", "Sprite viewer",
+      "Frame data", "Sprite viewer", "Current Codle",
       "---",
       "Watch Melty", "Match Database", "Wiki",
     ]);
@@ -48,6 +48,7 @@ describe("SiteNav", () => {
     expect(entry(html, "Learn Melty")).toContain('href="/learn/"');
     expect(entry(html, "Frame data")).toContain('href="/frame-data/"');
     expect(entry(html, "Sprite viewer")).toContain('href="/sprite-viewer/"');
+    expect(entry(html, "Current Codle")).toContain('href="/current-codle/"');
   });
 
   it("links the sprite viewer like any other site page: in the tab, no arrow", () => {
@@ -75,6 +76,7 @@ describe("SiteNav", () => {
     ["learn", "Learn Melty"],
     ["frame-data", "Frame data"],
     ["sprite-viewer", "Sprite viewer"],
+    ["current-codle", "Current Codle"],
   ] as const)("marks %s as the current page, and nothing else", (page, label) => {
     const html = nav(page);
     expect(html.match(/aria-current="page"/g)).toHaveLength(1);
