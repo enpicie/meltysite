@@ -3,11 +3,12 @@
  * helpers and art slots. Nothing here depends on today's config values; what the views
  * do with a null or a set URL is in configStates.test.tsx.
  */
-import { HOME_LOGO, RESOURCES } from "meltysite-site-shared/config";
+import { HOME_LOGO, RESOURCES, URLS } from "meltysite-site-shared/config";
 import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { ExternalLink, Page, Row } from "../src/Page.tsx";
+import { Events } from "../src/pages/Events.tsx";
 import { Home, StageArt } from "../src/pages/Home.tsx";
 import { Learn } from "../src/pages/Learn.tsx";
 import { escapeHtml } from "./withConfig.ts";
@@ -90,5 +91,14 @@ describe("Learn Melty", () => {
     );
     const expected = RESOURCES.flatMap((category) => [category.name, ...category.groups.flatMap((group) => [group.name, ...group.items.map((item) => item.title)])]);
     expect(shown).toEqual(expected);
+  });
+});
+
+describe("Events", () => {
+  it("is melty.here's calendar in a frame, named for a screen reader, under a hidden h1", () => {
+    expect(render(<Events />)).toBe(
+      '<main id="content" class="events" tabindex="-1"><h1 class="sr-only">Events</h1>' +
+        `<iframe class="events-frame" src="${URLS.eventsCalendar}" title="Upcoming events, from melty.here"></iframe></main>`,
+    );
   });
 });

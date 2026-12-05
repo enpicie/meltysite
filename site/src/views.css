@@ -308,3 +308,17 @@ details .stack { padding: 0 14px 10px; }
   .item-row { grid-template-columns: minmax(0, 1fr); }
   .item-media { gap: 6px; }
 }
+
+/* ---- Events (/events/): melty.here in a frame, filling the area right of the sidebar ----
+   The frame is as tall as the window and scrolls itself, while the sidebar stays put. On a
+   phone the sidebar is a bar above it, so the page is two grid rows the window's height and
+   the frame takes what the bar leaves (more of it when the menu is closed). Grid rows, not a
+   flex column: the sidebar's align-self: start (site.css) would shrink it to its content's
+   width in a column, and the bar would stop short of the right edge. */
+.events-frame { display: block; width: 100%; height: 100vh; height: 100dvh; border: 0; background: var(--stage); }
+@media (max-width: 720px) {
+  .shell:has(.events) { grid-template-rows: auto minmax(0, 1fr); height: 100vh; height: 100dvh; }
+  .shell:has(.events) > .view { min-height: 0; }
+  .events { height: 100%; }
+  .events-frame { height: 100%; }
+}

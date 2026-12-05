@@ -200,8 +200,8 @@ export const URLS = {
   /** The sidebar's Wiki entry (2026-11-25, Noah's address). */
   wiki: "https://mizuumi.wiki/w/Melty_Blood/MBAACC",
   /**
-   * The sidebar's Events entry (2026-12-02): melty.here owns the events calendar, not this
-   * site. One page per game there; `/aacc` is this community's.
+   * What the Events page (/events/) frames (2026-12-03): melty.here owns the events calendar,
+   * not this site. One page per game there; `/aacc` is this community's.
    */
   eventsCalendar: "https://melty.here/aacc",
   steam: "https://store.steampowered.com/app/411370/Melty_Blood_Actress_Again_Current_Code/",
@@ -297,7 +297,7 @@ export const HOME_ART: { landscape: string | null; portrait: string | null } = {
 
 // ---- the sidebar ---------------------------------------------------------------
 /** Pages that can be marked as the current one. */
-export type PageId = "home" | "learn" | "frame-data" | "sprite-viewer" | "current-codle";
+export type PageId = "home" | "learn" | "events" | "frame-data" | "sprite-viewer" | "current-codle";
 
 type NavItem = {
   label: string;
@@ -311,18 +311,14 @@ type NavItem = {
 /**
  * The sidebar, top to bottom. Groups are separated by a rule: the site's own sections, tools,
  * outside links. Site links are root-absolute with a trailing slash; each one is a real
- * index.html in the built site.
- *
- * Events is the one exception, and deliberately so (2026-12-02): it is an outside link sitting
- * in the first group rather than the last, because the calendar moved to melty.here and Noah
- * asked for the entry to stay where visitors already look for it. A group is a place in the
- * site, not a promise about where a link points.
+ * index.html in the built site. Events is one of them since 2026-12-03: a page of this site
+ * that frames melty.here's calendar (site/src/pages/Events.tsx), so the sidebar stays beside it.
  */
 export const NAV_GROUPS: readonly (readonly NavItem[])[] = [
   [
     { label: "Home", href: "/", page: "home" },
     { label: "Learn Melty", href: "/learn/", page: "learn" },
-    { label: "Events", href: URLS.eventsCalendar, external: true },
+    { label: "Events", href: "/events/", page: "events" },
   ],
   [
     { label: "Frame data", href: "/frame-data/", page: "frame-data" },

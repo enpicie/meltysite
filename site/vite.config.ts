@@ -8,7 +8,7 @@ import { siteHtml } from "../site-shared/vite-plugin.ts";
  * on any static host, with no single-page fallback. Add a page: add its folder with an
  * index.html here and in NAV_GROUPS (site-shared/config.ts) if it goes in the sidebar.
  */
-export const PAGES = ["index.html", "learn/index.html"];
+export const PAGES = ["index.html", "learn/index.html", "events/index.html"];
 
 export default defineConfig({
   // Root-absolute asset URLs: the site is served from /.

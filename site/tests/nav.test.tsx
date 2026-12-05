@@ -46,6 +46,7 @@ describe("SiteNav", () => {
     const html = nav("home");
     expect(entry(html, "Home")).toContain('href="/"');
     expect(entry(html, "Learn Melty")).toContain('href="/learn/"');
+    expect(entry(html, "Events")).toContain('href="/events/"');
     expect(entry(html, "Frame data")).toContain('href="/frame-data/"');
     expect(entry(html, "Sprite viewer")).toContain('href="/sprite-viewer/"');
     expect(entry(html, "Current Codle")).toContain('href="/current-codle/"');
@@ -58,22 +59,22 @@ describe("SiteNav", () => {
 
   it("opens outside links in a new tab with the arrow mark and no opener or referrer", () => {
     const html = nav("home");
-    // Events joined this list on 2026-12-02: melty.here owns the calendar, so the sidebar
-    // leaves the site for it like any other outside link.
-    for (const [label, href] of [["Events", URLS.eventsCalendar], ["Watch Melty", URLS.watchMelty], ["Match Database", URLS.matchDatabase], ["Wiki", URLS.wiki]]) {
+    for (const [label, href] of [["Watch Melty", URLS.watchMelty], ["Match Database", URLS.matchDatabase], ["Wiki", URLS.wiki]]) {
       const attrs = entry(html, label!);
       expect(attrs).toContain('class="navlink ext"');
       expect(attrs).toContain(`href="${href}"`);
       expect(attrs).toContain('target="_blank"');
       expect(attrs).toContain('rel="noopener noreferrer"');
     }
-    // Site links stay in the tab.
+    // Site links stay in the tab, Events with them since 2026-12-03 (it frames melty.here).
     expect(entry(html, "Learn Melty")).not.toContain("target=");
+    expect(entry(html, "Events")).toBe('a class="navlink" href="/events/"');
   });
 
   it.each([
     ["home", "Home"],
     ["learn", "Learn Melty"],
+    ["events", "Events"],
     ["frame-data", "Frame data"],
     ["sprite-viewer", "Sprite viewer"],
     ["current-codle", "Current Codle"],
