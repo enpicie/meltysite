@@ -71,6 +71,9 @@ export function outputSetting(name: string, what: string, keepOut: { name: strin
   return file;
 }
 
+/** The record of what is omitted, beside the move data file `moveData`: `<name>-omitted.json`. */
+export const omittedFile = (moveData: string): string => moveData.replace(/\.json$/i, '-omitted.json');
+
 /** The move data (CODLE_MOVE_DATA), read and checked. It is only ever read here. */
 export function readMoveData(): MoveData {
   const file = needPath('CODLE_MOVE_DATA');

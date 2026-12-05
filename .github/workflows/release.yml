@@ -10,9 +10,11 @@ permissions:
   id-token: write
   contents: read
 
-# find-my-fgc's config -> build -> deploy, with two differences: the tests gate the release,
-# and the backend is deployed before the frontend is built. The frame data page needs the
-# API's URL at build time, and API Gateway only gives it once the backend is applied.
+# find-my-fgc's config -> build -> deploy, with three differences: the tests gate the release,
+# the backend is deployed before the frontend is built, and so are the data buckets. The frame
+# data page needs the API's URL at build time, and API Gateway only gives it once the backend
+# is applied; Current Codle and the sprite viewer need the static data bucket's address the
+# same way (terraform/data).
 jobs:
   config:
     runs-on: ubuntu-latest
@@ -63,13 +65,28 @@ jobs:
       AWS_ROLE_ARN_S3: ${{ secrets.AWS_ROLE_ARN_S3 }}
       AWS_ROLE_ARN_LAMBDA_APIGW_DDB_SQS: ${{ secrets.AWS_ROLE_ARN_LAMBDA_APIGW_DDB_SQS }}
 
+  # Makes sure the data buckets exist and reads the served addresses. Uploads nothing: the
+  # data is uploaded by hand, and nothing in a release touches it.
+  deploy-data:
+    needs: [config, test]
+    uses: ./.github/workflows/workflow-deploy-data.yml
+    with:
+      aws_region: ${{ needs.config.outputs.aws_region }}
+      app_name: ${{ needs.config.outputs.app_name }}
+      deployment_env: ${{ needs.config.outputs.deployment_env }}
+      allowed_origins: ${{ needs.config.outputs.allowed_origins }}
+    secrets:
+      AWS_ROLE_ARN_S3_CLOUDFRONT: ${{ secrets.AWS_ROLE_ARN_S3_CLOUDFRONT }}
+
   build:
-    needs: [config, deploy-backend]
+    needs: [config, deploy-backend, deploy-data]
     uses: ./.github/workflows/workflow-build.yml
     with:
       node_version: ${{ needs.config.outputs.node_runtime }}
       api_url: ${{ needs.deploy-backend.outputs.api_url }}
       current_codle_stats_url: ${{ needs.deploy-backend.outputs.current_codle_stats_url }}
+      current_codle_data_url: ${{ needs.deploy-data.outputs.current_codle_data_url }}
+      sprite_viewer_data_url: ${{ needs.deploy-data.outputs.sprite_viewer_data_url }}
 
   deploy:
     needs: [config, build]

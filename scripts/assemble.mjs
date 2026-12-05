@@ -17,8 +17,8 @@ const PARTS = [
   // MBAACC_DATA; where the deployed site keeps it is undecided (sprite-viewer/README.md).
   ["sprite-viewer/dist", "sprite-viewer"],
   // Built for base /current-codle/. Its data folder (the answer files and the valid guesses) is
-  // never here: the preview serves it from CODLE_DATA; nothing puts it on the deployed site yet
-  // (current-codle/README.md).
+  // never here: the preview serves it from CODLE_DATA, and the deployed page reads it from the
+  // data bucket (terraform/data; current-codle/README.md).
   ["current-codle/dist", "current-codle"],
 ];
 

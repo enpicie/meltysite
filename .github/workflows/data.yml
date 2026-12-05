@@ -1,0 +1,43 @@
+name: 'Data Bucket'
+
+# Makes the data buckets (terraform/data) on their own, without a release: run it once before
+# the first release that reads from them, so the data can be uploaded and checked before any
+# page looks for it. The release applies the same stack, which then changes nothing, and stops
+# if the data is not there (workflow-build.yml).
+
+on:
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  config:
+    runs-on: ubuntu-latest
+    outputs:
+      app_name: ${{ steps.vars.outputs.app_name }}
+      aws_region: ${{ steps.vars.outputs.aws_region }}
+      deployment_env: ${{ steps.vars.outputs.deployment_env }}
+      allowed_origins: ${{ steps.vars.outputs.allowed_origins }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Load deployment config
+        id: vars
+        run: |
+          source .github/deployment.env
+          echo "app_name=$APP_NAME" >> $GITHUB_OUTPUT
+          echo "aws_region=$AWS_REGION" >> $GITHUB_OUTPUT
+          echo "deployment_env=$DEPLOYMENT_ENV" >> $GITHUB_OUTPUT
+          echo "allowed_origins=$ALLOWED_ORIGINS" >> $GITHUB_OUTPUT
+
+  deploy-data:
+    needs: config
+    uses: ./.github/workflows/workflow-deploy-data.yml
+    with:
+      aws_region: ${{ needs.config.outputs.aws_region }}
+      app_name: ${{ needs.config.outputs.app_name }}
+      deployment_env: ${{ needs.config.outputs.deployment_env }}
+      allowed_origins: ${{ needs.config.outputs.allowed_origins }}
+    secrets:
+      AWS_ROLE_ARN_S3_CLOUDFRONT: ${{ secrets.AWS_ROLE_ARN_S3_CLOUDFRONT }}

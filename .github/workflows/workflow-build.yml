@@ -15,9 +15,19 @@ on:
         description: Current Codle's stats endpoint (the current_codle_stats_url output of terraform/backend), baked into the game page
         required: true
         type: string
+      current_codle_data_url:
+        description: Current Codle's data folder in the static data bucket (the current_codle_data_url output of terraform/data), baked into the game page
+        required: true
+        type: string
+      sprite_viewer_data_url:
+        description: The sprite viewer's data folder in the static data bucket (the sprite_viewer_data_url output of terraform/data), baked into the sprite viewer
+        required: true
+        type: string
 
 # The backend half (the Lambda bundle) is built in workflow-deploy-backend.yml, which runs
-# before this one: the frame data page needs the deployed API's URL at build time.
+# before this one: the frame data page needs the deployed API's URL at build time. So does
+# workflow-deploy-data.yml: Current Codle and the sprite viewer need the static data bucket's
+# address at build time.
 jobs:
   build-frontend:
     runs-on: ubuntu-latest
@@ -36,10 +46,14 @@ jobs:
       # doesn't serve, and the release would publish a frame data page that can't load.
       # The stats address is checked the same way, on purpose: the game plays without the service,
       # but stopping the release beats shipping a game whose stats are silently off.
-      - name: Check the API URL is set
+      # And the two data addresses: without them the game and the sprite viewer would look for
+      # their data on the site itself, and the release would publish pages that can't load.
+      - name: Check the build's addresses are set
         env:
           VITE_API_URL: ${{ inputs.api_url }}
           VITE_CURRENT_CODLE_STATS_URL: ${{ inputs.current_codle_stats_url }}
+          VITE_CODLE_DATA_URL: ${{ inputs.current_codle_data_url }}
+          VITE_DATA_URL: ${{ inputs.sprite_viewer_data_url }}
         run: |
           if [ -z "$VITE_API_URL" ]; then
             echo "::error::api_url is empty: the deploy-backend job gave no API URL to build the frame data page against."
@@ -49,8 +63,36 @@ jobs:
             echo "::error::current_codle_stats_url is empty: the deploy-backend job gave no stats URL to build Current Codle against."
             exit 1
           fi
+          if [ -z "$VITE_CODLE_DATA_URL" ]; then
+            echo "::error::current_codle_data_url is empty: the deploy-data job gave no data address to build Current Codle against."
+            exit 1
+          fi
+          if [ -z "$VITE_DATA_URL" ]; then
+            echo "::error::sprite_viewer_data_url is empty: the deploy-data job gave no data address to build the sprite viewer against."
+            exit 1
+          fi
           echo "VITE_API_URL=$VITE_API_URL"
           echo "VITE_CURRENT_CODLE_STATS_URL=$VITE_CURRENT_CODLE_STATS_URL"
+          echo "VITE_CODLE_DATA_URL=$VITE_CODLE_DATA_URL"
+          echo "VITE_DATA_URL=$VITE_DATA_URL"
+
+      # The data is uploaded by hand, never by a release. A release built before the upload
+      # would publish a game and a sprite viewer that can't load, so it stops here instead: each
+      # tool's first file must be at its address (the list of valid guesses; the list of the
+      # sprite data's files), and it must read as JSON: a missing file is answered with an error
+      # or with some other page, never with JSON.
+      - name: Check the data is uploaded
+        env:
+          VITE_CODLE_DATA_URL: ${{ inputs.current_codle_data_url }}
+          VITE_DATA_URL: ${{ inputs.sprite_viewer_data_url }}
+        run: |
+          for FILE in "$VITE_CODLE_DATA_URL/guesses.json" "$VITE_DATA_URL/index.json"; do
+            if ! curl -fsS "$FILE" | node -e "JSON.parse(require('fs').readFileSync(0, 'utf8'))"; then
+              echo "::error::$FILE is not there: upload the data before releasing (current-codle/README.md, 'On the deployed site'; sprite-viewer/README.md, 'The game data on the site (once)')."
+              exit 1
+            fi
+            echo "found $FILE"
+          done
 
       # Every package, then scripts/assemble.mjs lays out dist/ as the site is served:
       # / (with /learn/), /frame-data/ and /sprite-viewer/.
@@ -59,6 +101,8 @@ jobs:
         env:
           VITE_API_URL: ${{ inputs.api_url }}
           VITE_CURRENT_CODLE_STATS_URL: ${{ inputs.current_codle_stats_url }}
+          VITE_CODLE_DATA_URL: ${{ inputs.current_codle_data_url }}
+          VITE_DATA_URL: ${{ inputs.sprite_viewer_data_url }}
 
       - name: Upload dist artifact
         uses: actions/upload-artifact@v4

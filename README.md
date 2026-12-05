@@ -31,8 +31,10 @@ current-codle/ Current Codle (/current-codle/), the daily game: one still of a m
                ahead of time into a queue from the move data (`npm run match`, then
                `npm run answers` there). See current-codle/README.md. Its move data and data
                folder are never in git.
-terraform/     frontend/ (the site: an S3 bucket behind CloudFront) and backend/ (the API:
-               Lambda + API Gateway, and Current Codle's stats table). See Deploy below.
+terraform/     frontend/ (the site: an S3 bucket behind CloudFront), backend/ (the API:
+               Lambda + API Gateway, and Current Codle's stats table) and data/ (the data
+               kept apart from the site: a served bucket behind its own CloudFront
+               address, and a bucket that is never served). See Deploy below.
 design/        the wireframe (design/wireframe.html) the layout follows.
 scripts/       dev.mjs (the whole site from source, with live reload), assemble.mjs (builds dist/),
                preview.mjs (serves it) and discord-icons.ts (updates the Discord server icons).
@@ -130,10 +132,18 @@ GitHub Actions, in the shape of find-my-fgc's pipeline. Push a tag starting with
    it, applies `terraform/backend/` and checks the frame data endpoint answers. Its outputs are
    the frame data endpoint's URL and Current Codle's stats endpoint's URL. See "Deploy" in
    `frame-data/README.md`.
-4. **build**: `workflow-build.yml`, `npm ci` and `npm run build` at the repo root with
-   `VITE_API_URL` and `VITE_CURRENT_CODLE_STATS_URL` set to those URLs; uploads the root `dist/` (the whole site) as the
-   `frontend-dist` artifact.
-5. **deploy**: `workflow-deploy.yml`:
+4. **deploy-data**, alongside deploy-backend: `workflow-deploy-data.yml` applies
+   `terraform/data/` (state at `projects/meltysite/<env>/data.tfstate`): the served bucket
+   `meltysite-static-data` (the same module, v1.3.0, with versioning) and the bucket that is
+   never served, `meltysite-private-data`. It reads the addresses Current Codle's and the
+   sprite viewer's data are served at. It uploads nothing: the data is uploaded by hand.
+   **Data Bucket** (`data.yml`) runs this step alone, from the Actions tab.
+5. **build**: `workflow-build.yml`, `npm ci` and `npm run build` at the repo root with
+   `VITE_API_URL`, `VITE_CURRENT_CODLE_STATS_URL`, `VITE_CODLE_DATA_URL` and `VITE_DATA_URL`
+   set to those addresses. Before building it fetches each tool's first data file
+   (`guesses.json`; the sprite data's `index.json`) and stops the release if either is not
+   there. It uploads the root `dist/` (the whole site) as the `frontend-dist` artifact.
+6. **deploy**: `workflow-deploy.yml`:
    - applies `terraform/frontend/` (`enpicie/tf-module-s3-cloudfront-website` v1.2.0; bucket
      `meltysite-frontend`; state at `projects/meltysite/<env>/frontend.tfstate`);
    - uploads `frontend-dist` to the bucket root with `enpicie/gh-action-workflow-s3-upload`,
@@ -146,32 +156,49 @@ GitHub Actions, in the shape of find-my-fgc's pipeline. Push a tag starting with
    - invalidates CloudFront and prints the site's URL in the run's summary.
 
 The backend goes first because the frame data page needs the API's URL at build time, and
-API Gateway only gives it once the backend is applied.
+API Gateway only gives it once the backend is applied. The data buckets go before the build
+for the same reason: Current Codle and the sprite viewer need the served address at build time.
 
-**The domain.** None today: the site is served at its CloudFront address
-(`https://<id>.cloudfront.net/`), which the release prints. To use a domain, set `DOMAIN_NAME`
-at the top of the deploy job in `workflow-deploy.yml`. The next release then requests a
-certificate in us-east-1 and waits for it: add its DNS validation record by hand at the DNS
-provider (the record is in ACM in the AWS console), then point the domain (a CNAME) at the
-CloudFront address.
+**The domain** is `play.melty.here`, set as `DOMAIN_NAME` at the top of the deploy job in
+`workflow-deploy.yml`. With it empty the site is served at its CloudFront address
+(`https://<id>.cloudfront.net/`), which the release prints. A release with a new domain
+requests a certificate in us-east-1 and waits for it: add its DNS validation record by hand
+at the DNS provider (the record is in ACM in the AWS console), then point the domain (a
+CNAME) at the CloudFront address. The data is not under this domain: the static data bucket
+is served at its own CloudFront address.
 
 **URLs the site has no page for.** The module answers every missing file (S3's 403) with
 `/index.html` and a 200, for single-page apps. So an unknown URL shows the home page, and so
 does a page URL without its trailing slash (`/learn`, `/frame-data`). The sidebar's links
 all have the slash (`NAV_GROUPS` in `site-shared/config.ts`).
 
-**The sprite viewer's game data** is not part of any release, and where it lives on the
-deployed site is undecided; until then the deployed sprite viewer has no data. See "The game
-data on the site (once)" in `sprite-viewer/README.md`.
+**The data** is not part of any release, and no release uploads to its buckets or deletes
+from them (`terraform/data`; Noah, 2026-12-05). Both buckets keep old versions of every file.
 
-**Current Codle's data folder** (`/current-codle/data/`: one answer file per day and the valid
-guesses) is not part of any release either, and nothing puts it on the deployed site yet: until
-something does, the deployed game says it couldn't load. Files put in the bucket by hand would be
-deleted by the next release's sync, which leaves alone only `sprite-viewer/data/`. See "On the
-deployed site" in `current-codle/README.md`.
+| Bucket | Served | Folder | Holds |
+|---|---|---|---|
+| `meltysite-static-data` | at its own CloudFront address, with a CORS header | `current-codle/` | one answer file per day and the valid guesses |
+| | | `sprite-viewer/` | the sprite viewer's game data |
+| `meltysite-private-data` | never: it has no distribution and no bucket policy | `current-codle/` | the record (`queue.json`) and the move data |
+
+**Not applied yet (2026-12-05):** the stack has never run in AWS, and it needs the hosting
+module's v1.3.0 (the `cors_allowed_origins` input), which is not tagged yet. No Terraform tool
+has checked it.
+
+**The sprite viewer's game data** is uploaded by hand, once. Today it is still in the site's
+bucket under `sprite-viewer/data/`, where the release's sync leaves it alone (`exclude` in
+`workflow-deploy.yml`). It moves to the static data bucket by a bucket-to-bucket copy; the
+exclude line and the old copy go only in a later release, after the new copy is checked. See
+"The game data on the site (once)" in `sprite-viewer/README.md`.
+
+**Current Codle's data folder** (one answer file per day and the valid guesses) is not part of
+any release either. It lives in the static data bucket, folder `current-codle/`; it is uploaded by
+hand, and a release stops before building if it is not there. The same upload first copies
+the record and the move data to the private bucket. See "On the deployed site" in `current-codle/README.md`.
 
 **AWS roles** are `enpicie` organization secrets published by `aws-tf-iam-roles`, so this repo
 adds no secrets of its own, but it has to live in the `enpicie` org:
-`AWS_ROLE_ARN_S3_CLOUDFRONT` (the site's Terraform, upload and invalidation), and
+`AWS_ROLE_ARN_S3_CLOUDFRONT` (the site's Terraform, upload and invalidation, and the data
+buckets' Terraform), and
 `AWS_ROLE_ARN_S3` and `AWS_ROLE_ARN_LAMBDA_APIGW_DDB_SQS` (the backend; see
 `frame-data/README.md`).

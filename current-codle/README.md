@@ -179,10 +179,10 @@ served copy the same way, one request per file (for example the live site's
 |---|---|
 | `npm run dev` (repo root, or here) | the dev server answers `<base>data/` from `CODLE_DATA`, read in place on every request, read-only: the answer files and `guesses.json` only; anything else under `<base>data/` is a 404, and with `CODLE_DATA` unset all of it is, so a folder at `current-codle/data/` is not served there as the dev server's own files (`vite.config.ts`) |
 | `npm run preview` (repo root) | the preview answers `/current-codle/data/` from `CODLE_DATA` the same way; the folder is not in `dist/`, so with `CODLE_DATA` unset nothing is there |
-| the deployed site | the page fetches `/current-codle/data/`. **Nothing puts the folder there yet** (below). |
+| the deployed site | the page fetches the `current-codle/` folder of the static data bucket, at the address the release builds in (`VITE_CODLE_DATA_URL`); see "On the deployed site" below |
 
-The built page fetches `data/` under its own base; set `VITE_CODLE_DATA_URL` when building to
-fetch it from somewhere else. If the day's answer file or the valid guesses can't be loaded, or
+The built page fetches `data/` under its own base unless `VITE_CODLE_DATA_URL` was set when
+building; the release sets it to the static data bucket's address. If the day's answer file or the valid guesses can't be loaded, or
 don't read as what they should be, the page says so in a notice and nothing else runs. Before
 the launch day it says when the game starts.
 
@@ -198,7 +198,7 @@ once:
 | 2. Move data | `npm run match` | about 25 minutes (24 and 24.6 on 2026-12-05), no request; reads the game's files and the images, never writes them; settings checked before anything is read; never writes into the game's, the scraper's or the data folder; stops, writing nothing, if the moves omitted by ruling don't hold |
 | 3. Build | `npm run answers` | keeps every played answer and the next week's; stops if one was changed or lost |
 | 4. Check | `npm run answers:check` | the folder matches its record, file by file |
-| 5. Upload | `npm run answers:upload`, then `npm run answers:upload -- --go` | checks the folder first and sends nothing unless it is intact; the first form is a dry run |
+| 5. Upload | `npm run answers:upload`, then `npm run answers:upload -- --go` | checks the folder first and sends nothing unless it is intact; copies the record and the move data to the private bucket, then sends the answers to the served one; the first form is a dry run |
 
 A new match run can change which moves are answers (the frame data, the images or the rules
 changed). Build after it: answers already played and the next week's stay as recorded; the rest
@@ -210,35 +210,66 @@ the live copy is the one that was built.
 The upload needs the AWS CLI, `aws login`, and in `.env.local`:
 
 ```
-CODLE_UPLOAD_TO=s3://<bucket>/<folder>
-CODLE_DISTRIBUTION=<the CloudFront distribution in front of that bucket; optional>
+CODLE_UPLOAD_TO=s3://<the served bucket>/<folder>
+CODLE_PRIVATE_TO=s3://<the bucket that is never served>/<folder>
+CODLE_DISTRIBUTION=<the CloudFront distribution in front of the served bucket; optional>
 ```
+
+The **Data Bucket** workflow's summary prints all three (below).
 
 What the upload does and never does:
 
-- It sends the answer files and `guesses.json`, and only those that differ from what is in the
-  bucket. It never sends the record, `queue.json`: the destination is served to players, and the
-  record lists every upcoming answer (Noah, 2026-12-04: it "should not be publicly readable").
-  So the record exists only in the local data folder until it has a private home: keep a copy
-  of that folder.
-- It never deletes anything from the bucket, and refuses a destination that is a bucket's root.
+- **First, the files that are never served** go to `CODLE_PRIVATE_TO`: the record
+  (`queue.json`), the move data (`CODLE_MOVE_DATA`) and the record of what is omitted beside
+  it. They are what the answers are built from, and before 2026-12-05 they existed only on
+  this PC (Noah: "any files that we depend on should at least be in s3"). If one is missing,
+  or this copy fails, nothing is sent anywhere.
+- **Then the files the page reads** go to `CODLE_UPLOAD_TO`: the answer files and
+  `guesses.json`, and only those that differ from what is in the bucket. The record is never
+  sent there: that bucket is served to players, and the record lists every upcoming answer
+  (Noah, 2026-12-04: it "should not be publicly readable").
+- `CODLE_PRIVATE_TO` must name another bucket than `CODLE_UPLOAD_TO`, or the upload stops.
+- It never deletes anything from either bucket, and refuses a destination that is a bucket's
+  root. Both buckets keep old versions, so a file replaced by mistake can be brought back.
 - With `CODLE_DISTRIBUTION` set, it clears CloudFront's cache of the folder after a real upload.
   Without it CloudFront keeps its copies for up to an hour (the hosting module's default).
 
 ### On the deployed site
 
-**Where the folder is hosted is undecided**, so nothing is uploaded and the deployed page says
-it couldn't load the game. The upload takes any bucket and folder. Two things follow from the
-choice:
+The data lives apart from the site, in two buckets (`terraform/data`; Noah, 2026-12-05):
 
-- **In the site's bucket** (under `current-codle/data/`, as the sprite viewer's data is under
-  `sprite-viewer/data/`): every release mirrors that bucket to the build with
-  `aws s3 sync --delete`, which today leaves alone only `sprite-viewer/data/`. The release
-  would have to leave `current-codle/data/` alone too, or it deletes the folder.
-- **In a bucket of its own:** no release touches it. The hosting module (v1.2.0) has no input
-  for a second bucket behind the site's address, so the page would fetch it from another
-  address (`VITE_CODLE_DATA_URL` at build time) and that address would have to allow the site
-  to read it (CORS).
+| Bucket | Folder | Holds | Served |
+|---|---|---|---|
+| `meltysite-static-data` | `current-codle/` | the answer files and `guesses.json` | at the bucket's own CloudFront address |
+| `meltysite-private-data` | `current-codle/` | `queue.json`, the move data and its record of what is omitted | never: the bucket has no distribution and no bucket policy |
+
+No release uploads to either or deletes from either, and both keep old versions of every
+file. The sprite viewer's data sits beside the game's in the served bucket, in a folder of its
+own.
+
+**Not applied yet (2026-12-05):** the stack has never run in AWS, and it needs the hosting
+module's v1.3.0 (the `cors_allowed_origins` input), which is not tagged yet.
+
+- **The buckets** are made by the **Data Bucket** workflow (`.github/workflows/data.yml`, run
+  by hand from the Actions tab). Every release applies the same stack, which then changes
+  nothing. The run's summary prints the address the page reads from, and the values for
+  `CODLE_UPLOAD_TO`, `CODLE_PRIVATE_TO` and `CODLE_DISTRIBUTION`.
+- **The page** is built with `VITE_CODLE_DATA_URL` set to that address; the release stops if
+  it has none, and stops if `guesses.json` is not at it. The address is not the site's, so the bucket's distribution sends a CORS header
+  for the origins in `ALLOWED_ORIGINS` (`.github/deployment.env`). Without that header a
+  browser refuses the fetch and the page says it couldn't reach the file.
+- **Until the folder is uploaded** no release goes through. So, the first time: run
+  **Data Bucket**, upload (step 5 above), check the hosted copy, then release.
+- **Everything in the served bucket is readable at its address.** The record, `queue.json`,
+  must never be put in it.
+- **If this PC's copy is lost,** bring the three files back with your AWS login, into the
+  places `.env.local` names, then run `npm run answers:check`:
+
+  ```
+  aws s3 cp s3://meltysite-private-data/current-codle/queue.json <CODLE_DATA>queue.json
+  aws s3 cp s3://meltysite-private-data/current-codle/move-data.json <CODLE_MOVE_DATA>
+  aws s3 sync s3://meltysite-static-data/current-codle/ <CODLE_DATA>
+  ```
 
 Two things to know once it is there:
 

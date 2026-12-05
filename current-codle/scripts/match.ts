@@ -24,7 +24,7 @@ import * as path from 'node:path';
 import { characterName } from '../src/bot.ts';
 import type { Moon, SlotBox } from '../src/data.ts';
 import { BACKGROUND, slotRgb } from '../src/stage.ts';
-import { dataDir, folderSetting, isFolder, outputSetting } from './folder.ts';
+import { dataDir, folderSetting, isFolder, omittedFile, outputSetting } from './folder.ts';
 import { colouredBoxes, DOUBT_MISFIT, NEAR_OTHER, readInScheme, ruleFrom, SCHEMES, shownAs, STRAY_LIMIT, TOLERANCE, type Candidate, type Drawing, type Fit, type GameBox, type Shown, type SlotRule } from './frame-match.ts';
 import { basesOf, TEAMS } from './game-bases.ts';
 import { frameDataFiles, gameFolder, manifestName, type FrameDataEntry } from './game-files.ts';
@@ -341,12 +341,12 @@ const omitted: Omitted[] = results
     const { reason, detail } = omissionOf(m);
     return { id: m.id, character: m.sheet.character, moon: m.sheet.moon, input: m.entry.input, image: m.image.url, reason, ...(detail ? { detail } : {}) };
   });
-const omittedFile = out.replace(/\.json$/i, '-omitted.json');
+const omittedOut = omittedFile(out);
 const byReason = REASONS.map((r) => [r, omitted.filter((o) => o.reason === r).length] as const);
 
 const moveDataJson = JSON.stringify(moveData);
 fs.writeFileSync(out, moveDataJson);
-fs.writeFileSync(omittedFile, `${JSON.stringify({ counts: Object.fromEntries(byReason), moves: omitted }, null, 1)}\n`);
+fs.writeFileSync(omittedOut, `${JSON.stringify({ counts: Object.fromEntries(byReason), moves: omitted }, null, 1)}\n`);
 
 // What the game becomes: in memory only; `npm run answers` builds the data folder.
 const groups = groupsOf(moveData);
@@ -473,7 +473,7 @@ say('per character (all moons): answers, answer groups');
 for (const c of perCharacter) say(`  ${characterName(c.c).padEnd(12)} ${String(c.answers).padStart(4)} ${String(c.groups).padStart(4)}`);
 say();
 say(`wrote ${out}: ${moveData.moves.length} moves, ${Buffer.byteLength(moveDataJson)} B`);
-say(`wrote ${omittedFile}: ${omitted.length} moves`);
+say(`wrote ${omittedOut}: ${omitted.length} moves`);
 
 // ---------------------------------------------------------------------------
 // The report pages
@@ -621,7 +621,7 @@ ${here.map((o) => `<tr><th>${esc(o.input)}</th><td>${picture(resultOf.get(o.id)!
     'Codle omitted moves',
     `<p><a href="index.html">All characters</a></p>
 <h1>Omitted: moves that are never an answer</h1>
-<p>${omitted.length} of ${results.length} moves. Each is still a valid guess. One reason per move; the same record is ${esc(path.basename(omittedFile))}, beside the move data.</p>
+<p>${omitted.length} of ${results.length} moves. Each is still a valid guess. One reason per move; the same record is ${esc(path.basename(omittedOut))}, beside the move data.</p>
 <ul>${byReason.filter(([, n]) => n).map(([r, n]) => `<li><a href="#${esc(r.replace(/[^a-z]+/gi, '-'))}">${esc(r)}</a>: ${n}</li>`).join('')}</ul>
 ${sections.join('\n')}`,
   );

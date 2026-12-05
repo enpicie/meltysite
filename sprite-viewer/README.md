@@ -250,14 +250,15 @@ repo root). This page is the `sprite-viewer/` folder in it, next to `frame-data/
 | URL | What | Put there by |
 |---|---|---|
 | `/sprite-viewer/` | this page (`dist/`) | every release (`.github/workflows/release.yml`) |
-| `/sprite-viewer/data/` | the game data and its `index.json` | nobody yet: undecided (below) |
+| the static data bucket's address, folder `sprite-viewer/` | the game data and its `index.json` | you, by hand, once (below) |
 
 - `npm run build` builds for `/sprite-viewer/` (Vite `base`). The dev server and the tests
   stay at `/`.
 - The built page reads its data through the same HTTP source as the dev server: `index.json`
-  (a JSON array of file names) and then each file, from `/sprite-viewer/data`. To read it from
-  somewhere else, set `VITE_DATA_URL` when building (for example
-  `VITE_DATA_URL=https://example.com/data npm run build`). The dev server always uses `/__data`.
+  (a JSON array of file names) and then each file, from `VITE_DATA_URL` when that was set at
+  build time, else from `/sprite-viewer/data`. The release sets it to the static data bucket's
+  address (the `sprite_viewer_data_url` output of `terraform/data`). The dev server always uses
+  `/__data`.
 - If the data can't be loaded, the page says so in the footer, with the URL it tried.
 - The page is a page of the site (2026-11-24): the site's shared sidebar sits on its left, with
   Sprite viewer marked, and it takes the site's colours and fonts. The sidebar is the same
@@ -289,15 +290,59 @@ root `README.md`.
 
 ## The game data on the site (once)
 
-The game will never be updated, so the data only needs copying and uploading once, by hand. It
-lives in the site's bucket, `meltysite-frontend`, under `sprite-viewer/data/`, which is
-`/sprite-viewer/data/` on the site (decided 2026-12-03).
+The game will never be updated, so the data only needs copying and uploading once, by hand.
 
-Every release mirrors the bucket to the build with `aws s3 sync --delete` (the shared
-`enpicie/gh-action-workflow-s3-upload` action, as find-my-fgc does), and the data is never in
-the build. The release therefore passes the action `exclude: sprite-viewer/data/*`
-(`.github/workflows/workflow-deploy.yml`, action v1.1.0). The sync neither uploads to nor
-deletes from an excluded path, so a release leaves the data alone.
+**Where it lives is changing (Noah, 2026-12-05).** Its home is the static data bucket,
+`meltysite-static-data`, folder `sprite-viewer/`, beside Current Codle's data
+(`terraform/data`; the root README's Deploy section). No release uploads to that bucket or
+deletes from it, and it keeps old versions of every file. The release builds this page with
+`VITE_DATA_URL` set to that folder's address, and stops before building if `index.json` is not
+there.
+
+**Today (2026-12-05) the data is still where it was first uploaded:** the site's bucket,
+`meltysite-frontend`, under `sprite-viewer/data/` (decided 2026-12-03), and the static data
+bucket does not exist yet. Every release mirrors the site's bucket to the build with
+`aws s3 sync --delete` (the shared `enpicie/gh-action-workflow-s3-upload` action, as
+find-my-fgc does), and the data is never in the build, so the release passes the action
+`exclude: sprite-viewer/data/*` (`.github/workflows/workflow-deploy.yml`, action v1.1.0). The
+sync neither uploads to nor deletes from an excluded path, so a release leaves the data alone.
+That line stays until the move below is done and checked.
+
+### Moving it to the static data bucket (once)
+
+1. Run **Data Bucket** from the Actions tab. It makes the buckets; its summary prints the
+   address the sprite data is read from.
+2. Copy the data from bucket to bucket, with `aws login` done. Files first, `index.json` last:
+
+   ```
+   aws s3 sync s3://meltysite-frontend/sprite-viewer/data/ s3://meltysite-static-data/sprite-viewer/ --exclude index.json
+   ```
+
+   ```
+   aws s3 cp s3://meltysite-frontend/sprite-viewer/data/index.json s3://meltysite-static-data/sprite-viewer/index.json
+   ```
+
+   Neither command deletes anything, in either bucket.
+3. Check the new copy: `index.json` must come back as JSON, with a CORS header.
+
+   ```
+   curl -sI -H "Origin: https://play.melty.here" <the address from step 1>/index.json
+   ```
+
+   Look for `200`, `content-type: application/json` and `access-control-allow-origin`. If it
+   answers 403, CloudFront may be holding the answer from before the copy: wait an hour, or
+   clear the folder (`aws cloudfront create-invalidation --distribution-id <ID> --paths
+   "/sprite-viewer/*"`, with the distribution ID from the same summary).
+4. Release. The page now reads the new copy.
+5. Only after the released page is seen loading sprites: remove `sprite-viewer/data/*` from
+   the `exclude` list in `workflow-deploy.yml`. The release after that deletes the old copy
+   from the site's bucket.
+
+### Uploading it from this PC (if it is ever needed again)
+
+The steps below are how the data was first uploaded to the site's bucket. To upload to the
+static data bucket instead, use `s3://meltysite-static-data/sprite-viewer/` as the destination
+and `/sprite-viewer/*` as the path to clear.
 
 Until it is uploaded, the deployed sprite viewer has no data. On a wide screen it shows its
 "Couldn't load the game data from /sprite-viewer/data: …" line in the footer (the missing

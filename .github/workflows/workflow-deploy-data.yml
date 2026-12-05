@@ -1,0 +1,87 @@
+name: 'Deploy Data Buckets via Terraform'
+
+# The site's data lives apart from the site (terraform/data): a served bucket behind its own
+# CloudFront address, and a bucket that is never served. The frontend upload's
+# `aws s3 sync --delete` never sees either. This only applies the stack and reads its outputs.
+# It uploads nothing: the data is built and uploaded by hand (current-codle/README.md, "The data
+# pipeline"; sprite-viewer/README.md, "The game data on the site (once)"). It runs before the
+# frontend is built and gives the build the served addresses.
+
+on:
+  workflow_call:
+    inputs:
+      aws_region:
+        description: AWS Region to deploy to
+        required: true
+        type: string
+      app_name:
+        description: Name of the application (APP_NAME); the buckets are <app_name>-static-data and <app_name>-private-data
+        required: true
+        type: string
+      deployment_env:
+        description: Environment to deploy to (e.g., dev, prod)
+        required: true
+        type: string
+      allowed_origins:
+        description: Comma-separated CORS origins ("*" for any)
+        required: true
+        type: string
+    secrets:
+      AWS_ROLE_ARN_S3_CLOUDFRONT:
+        required: true
+    outputs:
+      current_codle_data_url:
+        description: Current Codle's data folder (terraform/data output current_codle_data_url)
+        value: ${{ jobs.deploy-data.outputs.current_codle_data_url }}
+      sprite_viewer_data_url:
+        description: The sprite viewer's data folder (terraform/data output sprite_viewer_data_url)
+        value: ${{ jobs.deploy-data.outputs.sprite_viewer_data_url }}
+
+jobs:
+  deploy-data:
+    runs-on: ubuntu-latest
+    outputs:
+      current_codle_data_url: ${{ steps.get-outputs.outputs.current_codle_data_url }}
+      sprite_viewer_data_url: ${{ steps.get-outputs.outputs.sprite_viewer_data_url }}
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Deploy Data Infrastructure via Terraform
+        uses: enpicie/gh-action-workflow-terraform-run@v1.0.0
+        with:
+          aws_role_arn: ${{ secrets.AWS_ROLE_ARN_S3_CLOUDFRONT }}
+          state_key: projects/${{ inputs.app_name }}/${{ inputs.deployment_env }}/data.tfstate
+          aws_region: us-east-2 # Terraform state backend region — fixed independently of the deploy region
+          tf_directory: ./terraform/data
+          tf_vars: |
+            TF_VAR_app_name=${{ inputs.app_name }}
+            TF_VAR_deployment_env=${{ inputs.deployment_env }}
+            TF_VAR_aws_region=${{ inputs.aws_region }}
+            TF_VAR_allowed_origins=${{ inputs.allowed_origins }}
+
+      # The two addresses go to the build. The bucket names and the distribution are what the
+      # uploads by hand need, so they are printed to the run's summary.
+      - name: Get the data buckets' outputs
+        id: get-outputs
+        run: |
+          CODLE_URL=$(tofu -chdir=./terraform/data output -raw current_codle_data_url)
+          SPRITE_URL=$(tofu -chdir=./terraform/data output -raw sprite_viewer_data_url)
+          STATIC_BUCKET=$(tofu -chdir=./terraform/data output -raw static_bucket_name)
+          PRIVATE_BUCKET=$(tofu -chdir=./terraform/data output -raw private_bucket_name)
+          DISTRIBUTION_ID=$(tofu -chdir=./terraform/data output -raw distribution_id)
+          echo "current_codle_data_url=$CODLE_URL" >> $GITHUB_OUTPUT
+          echo "sprite_viewer_data_url=$SPRITE_URL" >> $GITHUB_OUTPUT
+          echo "[debug] current_codle_data_url=$CODLE_URL"
+          echo "[debug] sprite_viewer_data_url=$SPRITE_URL"
+          {
+            echo "## The data buckets"
+            echo "### Current Codle (current-codle/.env.local)"
+            echo "- Read from: $CODLE_URL"
+            echo "- CODLE_UPLOAD_TO=s3://$STATIC_BUCKET/current-codle"
+            echo "- CODLE_PRIVATE_TO=s3://$PRIVATE_BUCKET/current-codle"
+            echo "- CODLE_DISTRIBUTION=$DISTRIBUTION_ID"
+            echo "### Sprite viewer"
+            echo "- Read from: $SPRITE_URL"
+            echo "- Upload to: s3://$STATIC_BUCKET/sprite-viewer"
+          } >> "$GITHUB_STEP_SUMMARY"
