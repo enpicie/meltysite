@@ -149,7 +149,7 @@ export const RESOURCES: readonly ResourceCategory[] = [
           {
             kind: "video",
             title: "Movement discussion",
-            description: "Foundations for Melty Blood movement.",
+            description: "Demonstrations and ideas how to think about using Melty's movement mechanics",
             url: "https://www.youtube.com/watch?v=mYRYyAH7mVE",
             credit: "j.g.",
           },
