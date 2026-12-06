@@ -185,11 +185,11 @@ Both buckets were made on 2026-12-05 and the data went up the same day, before r
 v0.2.0. The served address is the `current_codle_data_url` output of `terraform/data`, without
 its last folder.
 
-**The sprite viewer's game data** was copied to the static data bucket on 2026-12-05, and the
-page has read it from there since v0.2.0. The first copy is still in the site's bucket under
-`sprite-viewer/data/`, where the release's sync leaves it alone (`exclude` in
-`workflow-deploy.yml`). Removing that line makes the next release delete the old copy. See
-"The game data on the site (once)" in `sprite-viewer/README.md`.
+**The sprite viewer's game data** has one home, the static data bucket, and the page has read
+it from there since v0.2.0. It was first uploaded to the site's bucket; that copy went with the
+first release after v0.2.1, when the release stopped leaving `sprite-viewer/data/` alone
+(Noah, 2026-12-05: "there should only be one copy of any data"). See "The game data on the
+site (once)" in `sprite-viewer/README.md`.
 
 **Current Codle's data folder** (one answer file per day and the valid guesses) is not part of
 any release either. It lives in the static data bucket, folder `current-codle/`; it is uploaded by

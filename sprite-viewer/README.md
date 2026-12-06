@@ -292,64 +292,24 @@ root `README.md`.
 
 The game will never be updated, so the data only needs copying and uploading once, by hand.
 
-**Where it lives (since 2026-12-05, release v0.2.0).** Its home is the static data bucket,
-`meltysite-static-data`, folder `sprite-viewer/`, beside Current Codle's data
-(`terraform/data`; the root README's Deploy section). No release uploads to that bucket or
-deletes from it, and it keeps old versions of every file. The release builds this page with
-`VITE_DATA_URL` set to that folder's address, and stops before building if `index.json` is not
-there.
+It has one home: the static data bucket, `meltysite-static-data`, folder `sprite-viewer/`,
+beside Current Codle's data (`terraform/data`; the root README's Deploy section). No release
+uploads to that bucket or deletes from it, and it keeps old versions of every file. The release
+builds this page with `VITE_DATA_URL` set to that folder's address, and stops before building
+if `index.json` is not there.
 
-**The first copy is still where it was first uploaded:** the site's bucket,
-`meltysite-frontend`, under `sprite-viewer/data/` (decided 2026-12-03). The page no longer
-reads it. Every release mirrors the site's bucket to the build with
-`aws s3 sync --delete` (the shared `enpicie/gh-action-workflow-s3-upload` action, as
-find-my-fgc does), and the data is never in the build, so the release passes the action
-`exclude: sprite-viewer/data/*` (`.github/workflows/workflow-deploy.yml`, action v1.1.0). The
-sync neither uploads to nor deletes from an excluded path, so a release leaves the data alone.
-Steps 1 to 4 of the move below were done on 2026-12-05; step 5, removing that line, is what is
-left.
+It was first uploaded to the site's own bucket (2026-12-03) and copied from there, bucket to
+bucket, on 2026-12-05. That first copy is gone: the release mirrors the site's bucket to the
+build with `aws s3 sync --delete`, and since the first release after v0.2.1 it no longer
+leaves `sprite-viewer/data/` alone (Noah, 2026-12-05: "there should only be one copy of any
+data").
 
-### Moving it to the static data bucket (once)
+### Uploading it again from this PC
 
-1. Run **Data Bucket** from the Actions tab. It makes the buckets; its summary prints the
-   address the sprite data is read from.
-2. Copy the data from bucket to bucket, with `aws login` done. Files first, `index.json` last:
-
-   ```
-   aws s3 sync s3://meltysite-frontend/sprite-viewer/data/ s3://meltysite-static-data/sprite-viewer/ --exclude index.json
-   ```
-
-   ```
-   aws s3 cp s3://meltysite-frontend/sprite-viewer/data/index.json s3://meltysite-static-data/sprite-viewer/index.json
-   ```
-
-   Neither command deletes anything, in either bucket.
-3. Check the new copy: `index.json` must come back as JSON, with a CORS header.
-
-   ```
-   curl -sI -H "Origin: https://play.melty.here" <the address from step 1>/index.json
-   ```
-
-   Look for `200`, `content-type: application/json` and `access-control-allow-origin`. If it
-   answers 403, CloudFront may be holding the answer from before the copy: wait an hour, or
-   clear the folder (`aws cloudfront create-invalidation --distribution-id <ID> --paths
-   "/sprite-viewer/*"`, with the distribution ID from the same summary).
-4. Release. The page now reads the new copy.
-5. Only after the released page is seen loading sprites: remove `sprite-viewer/data/*` from
-   the `exclude` list in `workflow-deploy.yml`. The release after that deletes the old copy
-   from the site's bucket.
-
-### Uploading it from this PC (if it is ever needed again)
-
-The steps below are how the data was first uploaded to the site's bucket. To upload to the
-static data bucket instead, use `s3://meltysite-static-data/sprite-viewer/` as the destination
-and `/sprite-viewer/*` as the path to clear.
-
-Until it is uploaded, the deployed sprite viewer has no data. On a wide screen it shows its
-"Couldn't load the game data from /sprite-viewer/data: …" line in the footer (the missing
-`index.json` is answered with the home page, by the CloudFront rule that answers every missing
-file with `/index.html`, so the reason given is that `index.json` is not JSON). On a screen
-900px wide or less it shows the narrow-screen line and reads no data, as everywhere.
+Needed only if the bucket's copy is lost and its old versions can't bring it back. Without the
+data no release goes through, and a page already released says "Couldn't load the game data
+from …" in its footer. On a screen 900px wide or less the page shows the narrow-screen line and
+reads no data, as everywhere.
 
 The upload has three rules:
 
@@ -363,10 +323,7 @@ The other files are read as raw bytes, so their content type doesn't matter.
    [The character list](#the-character-list), from `MBAACC_DATA` as set in `.env.local`) to a
    new folder **outside the repo** and outside the game install, with its `index.json`. Nothing
    is compressed. On 2026-11-27, with the list as it was then, this was 372 files plus
-   `index.json`, 708,592,326 bytes (676 MiB). Before that date the copy took every top-level
-   moon manifest and every `.HA6`, `.cg` and `.pal`, listed or not: 469 files plus `index.json`,
-   859,495,484 bytes (820 MiB) on 2026-11-24. A copy made then holds 97 files the page no longer
-   reads; make a fresh one into an empty folder.
+   `index.json`, 708,592,326 bytes (676 MiB).
 
    ```
    npm run data:copy -- C:\Users\iknow\Documents\meltysite-sprite-data
@@ -376,39 +333,32 @@ The other files are read as raw bytes, so their content type doesn't matter.
    inside the repo or the data folder, or one that isn't empty, and it only reads the data
    folder.
 
-2. Upload it. This must come after the first release, which creates the bucket, and needs
-   `aws login` first. Run these from the folder step 1 made (here
+2. Upload it, with `aws login` done. Run these from the folder step 1 made (here
    `C:\Users\iknow\Documents\meltysite-sprite-data`).
 
    First the files, everything but `index.json`:
 
    ```
-   aws s3 sync . s3://meltysite-frontend/sprite-viewer/data/ --exclude index.json --cache-control "public, max-age=31536000, immutable"
+   aws s3 sync . s3://meltysite-static-data/sprite-viewer/ --exclude index.json --cache-control "public, max-age=31536000, immutable"
    ```
 
    Then `index.json`, last:
 
    ```
-   aws s3 cp index.json s3://meltysite-frontend/sprite-viewer/data/index.json --content-type application/json --cache-control "public, max-age=31536000"
+   aws s3 cp index.json s3://meltysite-static-data/sprite-viewer/index.json --content-type application/json --cache-control "public, max-age=31536000"
    ```
 
    Browsers may keep these files for a year, which is fine for data that never changes. If it
    ever does change, upload it under a new folder and build with `VITE_DATA_URL` pointing at
    it, rather than overwriting.
 
-3. Clear CloudFront's copy of the folder. Until the data was there, CloudFront answered
-   `index.json` with the home page, and it may still be holding that answer. First find the
-   distribution's ID:
+3. Clear CloudFront's copy of the folder: while the data was missing it answered with an error,
+   and it may still be holding that answer. The distribution's ID is in the **Data Bucket**
+   workflow's summary (`CODLE_DISTRIBUTION`). With that ID in place of `<ID>`:
 
    ```
-   aws cloudfront list-distributions --query "DistributionList.Items[?contains(Origins.Items[0].DomainName, 'meltysite-frontend.')].Id" --output text
-   ```
-
-   Then clear the folder, with that ID in place of `<ID>`:
-
-   ```
-   aws cloudfront create-invalidation --distribution-id <ID> --paths "/sprite-viewer/data/*"
+   aws cloudfront create-invalidation --distribution-id <ID> --paths "/sprite-viewer/*"
    ```
 
 4. Open the site's `/sprite-viewer/` on a wide screen. akiha opens in Crescent, and the footer
-   starts with `Site`. No release is needed: the page already reads `/sprite-viewer/data/`.
+   starts with `Site`. No release is needed: the page already reads that address.
