@@ -5,8 +5,7 @@
 //
 // An answer is a group of moves whose stills have the same attack boxes. The queue is played in
 // passes; a pass plays every group once, so no move comes up twice in a pass, alone or as part of
-// its group (Noah, 2026-12-03). When every group has been played the next pass starts, in a
-// different order (Noah, 2026-12-04, asked whether to repeat or stop: "Repeat in new order").
+// its group. When every group has been played the next pass starts, in a different order.
 import { createHash } from 'node:crypto';
 import { dayOfPuzzle, isDay, puzzleNumber } from '../src/daily.ts';
 import { GUESSES_NAME, answerName, isAnswer, isMoveNames, isObject, isStrings, type Answer, type Bounds } from '../src/data.ts';

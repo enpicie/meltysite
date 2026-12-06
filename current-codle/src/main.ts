@@ -108,7 +108,7 @@ async function main(): Promise<void> {
   let state: Day = openDay(names, day, answer, store);
   $('game').hidden = false;
 
-  // The move: one still, boxes only (Noah, 2026-12-03: a static image, not the animation).
+  // The move: one still, boxes only, a static image.
   const stage = $<HTMLCanvasElement>('stage');
   const draw = () => drawStill(stage, answer.boxes, answer.view);
   draw();

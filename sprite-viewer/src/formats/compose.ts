@@ -1,5 +1,5 @@
-// Moon layer composition (docs/design/phase-2-poc.md §Composition; R5, D1, D2, D9, D10).
-// Pure TypeScript, no DOM. Measured rule (`hasFrames`, §Evidence c): walk the layers in
+// Moon layer composition.
+// Pure TypeScript, no DOM. Measured rule (`hasFrames`): walk the layers in
 // [DataFile] order; for each pattern id, a layer's pattern replaces the current winner if it has
 // at least one frame, or if no winner exists yet. Zero-frame named stubs (common in _r/_N/_N_r
 // layers) therefore never blank an earlier layer's pattern.
@@ -8,16 +8,16 @@ import type { CharacterData, Pattern } from './ha6';
 export interface ComposedPattern extends Pattern {
   /** Index into `layers` of the winning pattern. */
   layer: number;
-  /** Set when the winner has no name and the name was borrowed from an earlier layer (D10). */
+  /** Set when the winner has no name and the name was borrowed from an earlier layer. */
   nameLayer?: number;
 }
 
 export interface ComposedCharacter {
   /** Layer file names in manifest order. */
   layers: string[];
-  /** Ascending id, at least one frame each (D9). */
+  /** Ascending id, at least one frame each. */
   patterns: ComposedPattern[];
-  /** Ids whose every layer has 0 frames (hidden from the list, D9). */
+  /** Ids whose every layer has 0 frames (hidden from the list). */
   hiddenEmpty: number;
 }
 
@@ -45,7 +45,7 @@ export function composeLayers(layers: { name: string; data: CharacterData }[]): 
     }
     const out: ComposedPattern = { id, name: pattern.name, frames: pattern.frames, layer };
     if (!pattern.name) {
-      // D10: the nearest earlier layer that names this id.
+      // The nearest earlier layer that names this id.
       const earlier = (names.get(id) ?? []).filter((n) => n.layer < layer);
       const borrowed = earlier[earlier.length - 1];
       if (borrowed) {
@@ -60,7 +60,7 @@ export function composeLayers(layers: { name: string; data: CharacterData }[]): 
 }
 
 /**
- * The patterns in which at least one frame draws a sprite (2026-11-26, a list line's
+ * The patterns in which at least one frame draws a sprite (a list line's
  * `drawnOnly`): a frame that takes its sprite from the .cg (not the .pat), names an image, and
  * whose image `draws` — the .cg has a usable record for it, so the viewer would not show a
  * missing-sprite line for it. Order is kept.
@@ -70,7 +70,7 @@ export function patternsThatDraw<P extends Pattern>(patterns: P[], draws: (image
 }
 
 /**
- * The selection after a moon switch (§Moons): keep the pattern id and frame if the new list has
+ * The selection after a moon switch: keep the pattern id and frame if the new list has
  * that id; clamp the frame to its last frame if it has fewer; otherwise the first pattern at
  * frame 0. Returns index −1 for an empty list.
  */

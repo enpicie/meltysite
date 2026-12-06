@@ -1,8 +1,8 @@
-// The move-name editor (docs/design/2026-11-21-viewer-fixes-and-editor.md §Editor): pick a
+// The move-name editor: pick a
 // character and a moon, edit its moves' names (all moons, or one moon only) and notes, then Save
 // writes names/<key>.json through the local server. Pattern ids and game names come from the game
 // data, composed with the viewer's own code. The characters, and their names, are the viewer's
-// list, site-shared/characters.ts (2026-11-26); a character's name is edited there, not here.
+// list, site-shared/characters.ts; a character's name is edited there, not here.
 // The site's tokens first: the viewer's style.css, shared with this editor, is built on them.
 import 'meltysite-site-shared/site.css';
 import '../src/style.css';

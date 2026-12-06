@@ -1,6 +1,4 @@
-# The site's data, apart from the site. Two buckets, split by who may read them (Noah,
-# 2026-12-05: "having a bucket for all this static data is probably useful"; "any files that we
-# depend on should at least be in s3 ... and not served so it's secure"):
+# The site's data, apart from the site. Two buckets, split by who may read them:
 #
 #   <app>-static-data    served. One private S3 bucket behind its own CloudFront distribution,
 #                        through the same module as terraform/frontend. One folder per tool:

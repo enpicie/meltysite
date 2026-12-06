@@ -1,10 +1,9 @@
 /**
- * The Download button and modal (site/src/Download.tsx, 2026-11-24; it replaced the Get the
- * Game page). Every value is read from site-shared/config.ts, never repeated here. The
+ * The Download button and modal (site/src/Download.tsx). Every value is read from site-shared/config.ts, never repeated here. The
  * installer, Steam and manual-download links, null and set, are in configStates.test.tsx.
  *
  * What markup can't show: the repo's tests run in Node with no DOM, so showModal(), focus,
- * Escape and the backdrop click are proven in the browser run (build report, "Download modal").
+ * Escape and the backdrop click are proven in a browser.
  */
 import { DISCORD, DOWNLOAD, URLS } from "meltysite-site-shared/config";
 import { discordInviteCode } from "meltysite-site-shared/discordInvite";

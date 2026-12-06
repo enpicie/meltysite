@@ -1,5 +1,4 @@
-// Phase 2 acceptance 1 (docs/design/phase-2-poc.md §Test plan 1, §Composition; R5, D1, D2,
-// D9, D10, §Moons): layer composition on synthetic CharacterData. No game data.
+// Layer composition on synthetic CharacterData. No game data.
 import { describe, expect, it } from 'vitest';
 import { carrySelection, composeLayers } from '../../src/formats/compose';
 import type { CharacterData, Frame, Pattern } from '../../src/formats/ha6';
@@ -12,7 +11,7 @@ const pat = (id: number, name: string, sprites: number[]): Pattern => ({ id, nam
 const layer = (name: string, ...patterns: Pattern[]): { name: string; data: CharacterData } => ({ name, data: { patterns } });
 const sprites = (p: Pattern | undefined) => p?.frames.map((f) => f.spriteId);
 
-describe('composeLayers (hasFrames rule, D1)', () => {
+describe('composeLayers (hasFrames rule)', () => {
   it('a later layer with frames overrides the earlier pattern', () => {
     const c = composeLayers([layer('a.HA6', pat(1, 'jab', [12, 13])), layer('a_1.HA6', pat(1, 'jab', [578, 577]))]);
     expect(sprites(c.patterns[0])).toEqual([578, 577]);
@@ -51,7 +50,7 @@ describe('composeLayers (hasFrames rule, D1)', () => {
     ]);
   });
 
-  it('borrows the name from the nearest earlier naming layer when the winner has none (D10)', () => {
+  it('borrows the name from the nearest earlier naming layer when the winner has none', () => {
     const c = composeLayers([
       layer('a.HA6', pat(5, 'first', [1])),
       layer('a_r.HA6', pat(5, 'second', [])),
@@ -70,7 +69,7 @@ describe('composeLayers (hasFrames rule, D1)', () => {
     expect(c.patterns[1].nameLayer).toBeUndefined();
   });
 
-  it('ids whose every layer has 0 frames are dropped and counted in hiddenEmpty (D9)', () => {
+  it('ids whose every layer has 0 frames are dropped and counted in hiddenEmpty', () => {
     const c = composeLayers([layer('a.HA6', pat(1, 'stub', []), pat(2, 'x', [1])), layer('b.HA6', pat(1, 'stub', []), pat(3, '', []))]);
     expect(c.patterns.map((p) => p.id)).toEqual([2]);
     expect(c.hiddenEmpty).toBe(2);
@@ -81,7 +80,7 @@ describe('composeLayers (hasFrames rule, D1)', () => {
     expect(c.patterns.map((p) => p.id)).toEqual([3, 7, 40, 100]);
   });
 
-  it('one layer composes to that layer (phase 1 shape)', () => {
+  it('one layer composes to that layer', () => {
     const c = composeLayers([layer('akiha.HA6', pat(0, '立ち', [0]), pat(2, '', [36]))]);
     expect(c.patterns.map((p) => [p.id, p.layer])).toEqual([
       [0, 0],
@@ -102,7 +101,7 @@ describe('composeLayers (hasFrames rule, D1)', () => {
   });
 });
 
-describe('carrySelection (§Moons: switching keeps pattern id and frame)', () => {
+describe('carrySelection (switching moons keeps pattern id and frame)', () => {
   const list = [pat(0, '', [1, 2, 3]), pat(1, '', [1, 2]), pat(5, '', [1, 2, 3, 4, 5, 6])];
 
   it('keeps id and frame when both exist', () => {

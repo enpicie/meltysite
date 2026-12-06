@@ -1,14 +1,13 @@
-// Playback clock (docs/design/phase-2-poc.md §Duration and playback; R8, D11–D13). Pure: the
+// Playback clock. Pure: the
 // caller passes the time (requestAnimationFrame's timestamp in the page, plain numbers in tests).
-// Plays at game speed and always loops: the speed and loop controls were removed on 2026-11-21
-// (design note §Removed).
+// Plays at game speed and always loops.
 
 /** One game frame at 60 game frames per second, in ms. */
 export const GAME_FRAME_MS = 1000 / 60;
 /** Safety bound on frames advanced in one tick (a tab resumed after a long sleep). */
 const MAX_STEPS_PER_TICK = 10_000;
 
-/** Game frames a frame lasts: its duration tag, or 1 when untagged or 0 (D11). */
+/** Game frames a frame lasts: its duration tag, or 1 when untagged or 0. */
 export function gameFrames(duration: number | undefined): number {
   return Math.max(1, duration ?? 1);
 }
@@ -24,14 +23,14 @@ export interface ClockInput {
   /** Frames in the pattern. */
   count: number;
   duration(index: number): number | undefined;
-  /** False while the frame's sprite is still decoding: the clock holds (D13). */
+  /** False while the frame's sprite is still decoding: the clock holds. */
   ready(index: number): boolean;
 }
 
 /**
  * Accumulator clock. Each tick adds the elapsed time and advances as many frames as it covers,
  * so a slow tab skips frames instead of drifting. After the last frame it wraps to 0. Frames are
- * played linearly; jump and loop tags aren't followed (D12).
+ * played linearly; jump and loop tags aren't followed.
  */
 export class PlaybackClock {
   playing = false;
@@ -61,7 +60,7 @@ export class PlaybackClock {
     let elapsed = this.last === null ? 0 : Math.max(0, now - this.last);
     this.last = now;
     if (!input.ready(frame)) {
-      this.holding = true; // hold: time spent waiting for a sprite is dropped (D13)
+      this.holding = true; // hold: time spent waiting for a sprite is dropped
       return frame;
     }
     if (this.holding) {

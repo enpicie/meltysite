@@ -200,7 +200,7 @@ describe("the card", () => {
     );
   });
 
-  // Every card opens a modal (Noah, 2026-12-02), so no card leaves the site and none carries the mark.
+  // Every card opens a modal, so no card leaves the site and none carries the mark.
   it("is a button that opens a modal, never a link, and carries no ↗", () => {
     for (const resource of [video, doc, image]) {
       const html = render(<ResourceCard resource={resource} titleId="t" />);

@@ -44,7 +44,7 @@ export function ExternalLink({ href, className, children }: { href: string | nul
 }
 
 /**
- * One of the wireframe's row links: a title over a short line (if any), leaving the site.
+ * A row link: a title over a short line (if any), leaving the site.
  * With an `icon` (a Discord server's), a 40px round image sits beside the text; it is
  * decorative, since the title names the server. Without one the row is unchanged.
  */
@@ -74,7 +74,7 @@ export function Row({ title, sub, href, icon }: { title: string; sub?: string; h
 /**
  * The inner pages: one centred column, titled, with no box of its own (views.css, .panel).
  * `wide` lets a panel of bands run wider than a
- * panel of prose, which stays bounded either way (docs/events-resources-design.md, section 6).
+ * panel of prose, which stays bounded either way.
  */
 export function Panel({ title, wide, children }: { title: string; wide?: boolean; children: ReactNode }) {
   return (

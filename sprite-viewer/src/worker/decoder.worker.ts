@@ -1,8 +1,8 @@
-// Decoder worker (phase-1.md §Worker; phase-2-poc.md §Worker protocol): on `open` it parses the
-// moon's HA6 layers and composes them (D1), and parses the .cg and palettes unless told to keep
-// the loaded ones (D16) or that there are none (D17); with `drawnOnly` it lists only the patterns
-// that draw a sprite (2026-11-26). That step is ./open's openCharacter, which the worker hands
-// each `open` request whole (2026-11-26, audit F1). It decodes one image per `decode` request.
+// Decoder worker: on `open` it parses the
+// moon's HA6 layers and composes them, and parses the .cg and palettes unless told to keep
+// the loaded ones or that there are none; with `drawnOnly` it lists only the patterns
+// that draw a sprite. That step is ./open's openCharacter, which the worker hands
+// each `open` request whole. It decodes one image per `decode` request.
 import { NOTHING_HELD, openCharacter, type Held } from './open';
 import type { FromWorker, SpriteMeta, ToWorker } from './protocol';
 

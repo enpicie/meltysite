@@ -1,4 +1,4 @@
-// The move-name editor (docs/design/2026-11-21-viewer-fixes-and-editor.md §Editor): the pure
+// The move-name editor: the pure
 // draft edits, and the names API on a real Node http server over a temp folder (as
 // middleware.test.ts does for the data middleware). Never touches the repo's names/.
 import * as fs from 'node:fs';

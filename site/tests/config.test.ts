@@ -32,7 +32,7 @@ describe("URLs", () => {
     expect(new URL(value as string).protocol).toBe("https:");
   });
 
-  // The installer link follows new releases (Noah, 2026-11-25), so it names no version; and it
+  // The installer link follows new releases, so it names no version; and it
   // is a page that offers the download, never the file itself.
   it("keeps the installer to one versionless link to a page, with no file name", () => {
     if (INSTALLER_URL === null) return;
@@ -53,7 +53,7 @@ describe("pages", () => {
     for (const folder of ["learn", "events"]) expect(PAGES).toContain(`${folder}/index.html`);
   });
 
-  it("has no Get the Game page any more: /get/ is not built (2026-11-24, the Download modal replaced it)", () => {
+  it("has no Get the Game page: /get/ is not built", () => {
     expect(PAGES.some((page) => page.startsWith("get/"))).toBe(false);
     expect(existsSync(join(SITE, "get"))).toBe(false);
   });
@@ -80,7 +80,7 @@ describe("pages", () => {
     }
   });
 
-  it("loads the wireframe's three fonts", () => {
+  it("loads the site's three fonts", () => {
     const sheet = FONT_TAGS.find((tag) => tag.attrs?.rel === "stylesheet")?.attrs?.href;
     expect(sheet).toContain("IBM+Plex+Mono");
     expect(sheet).toContain("Inter");

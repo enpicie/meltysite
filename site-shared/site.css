@@ -1,4 +1,4 @@
-/* Tokens, fonts and sidebar from meltysite/design/wireframe.html, shared by every page
+/* Tokens, fonts and sidebar, shared by every page
    of the site. One dark look on purpose: the site is dark. The fonts themselves are
    loaded by a <link> in each page's <head> (see vite-plugin.ts). */
 :root {
@@ -10,12 +10,12 @@
   --line-soft: #3a3545;
   --accent: #e0455e;
   --accent-ink: #ffffff;
-  /* 2026-11-25 (UI touch-up): the tones the pages share, made from the tokens above.
+  /* The tones the pages share, made from the tokens above.
      --edge: the border of anything you can press or type in (3:1 or more on --stage and --panel,
      WCAG 1.4.11); --line stays for dividers. --accent-fill: the accent as a filled button, a
      touch deeper so white text on it reaches 4.5:1 (the accent itself gives 4.05:1).
      --accent-text: the accent as small text on --panel (4.5:1 or more). --hover / --sel: a
-     hovered and a selected row or control (were the sprite viewer's own). */
+     hovered and a selected row or control. */
   --edge: #6b657a;
   --focus: var(--ink);
   --accent-fill: color-mix(in srgb, var(--accent) 88%, #000);
@@ -25,7 +25,7 @@
   --sel: color-mix(in srgb, var(--accent) 30%, var(--panel));
   /* One height for fields and buttons in a bar; 44px where the screen is a phone's. */
   --control-h: 38px;
-  /* 2026-11-25 (dispatch, tool bars compact): the tools' controls (the sprite viewer, frame
+  /* The tools' controls (the sprite viewer, frame
      data and their shared character field) are compact: 30px. That holds 15px text on its
      1.5 line with the 1px borders and a little air, and the 20px moon icons with 5px above and
      below, and sits with the viewer's 28px readout eye; it is above the 24px pointer target.
@@ -88,10 +88,9 @@ button, input, select { font: inherit; color: inherit; }
   padding: 32px 17px 32px max(18px, env(safe-area-inset-left, 0px));
   display: grid; gap: 18px; grid-template-rows: 1fr auto;
 }
-/* On a wide screen the sidebar has no title at its head (2026-12-02, Noah: the site name "does
-   not need to be the header on the nav"): the list starts a little down from the top, hence the
-   32px above. The name sits at the sidebar's foot instead (2026-12-05, Noah: it "can be near the
-   bottom of the navbar for desktop"): the same row as the phone bar's, placed after the list,
+/* On a wide screen the sidebar has no title at its head: the list starts a little down from the
+   top, hence the 32px above. The name sits at the sidebar's foot instead: the same row as the
+   phone bar's, placed after the list,
    which takes the height above it, with as much space under it as the list has above. The phone
    bar keeps it at the top beside Menu (below). The name is the logo's lettering as an image
    (WORDMARK in config.ts), 22px tall, centred in the column. */
@@ -135,7 +134,7 @@ a.navlink:hover { color: var(--ink); }
   .side.open .sidelinks { display: grid; }
 }
 
-/* ---- motion (2026-11-25, UI touch-up; Emil Kowalski's rules): colour changes fade in 140ms
+/* ---- motion: colour changes fade in 140ms
    and a button gives under the press. Nothing moves on load, focus rings never animate, and
    with reduced motion asked for, none of this runs. ---- */
 @media (prefers-reduced-motion: no-preference) {

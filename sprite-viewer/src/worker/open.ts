@@ -1,6 +1,6 @@
-// The decoder worker's `open` (decoder.worker.ts), as a function a test can call (2026-11-26,
-// audit F1): it parses the moon's HA6 layers and composes them (D1), parses the .cg and palettes
-// unless told to keep the loaded ones (D16) or that there are none (D17), and lists the patterns:
+// The decoder worker's `open` (decoder.worker.ts), as a function a test can call:
+// it parses the moon's HA6 layers and composes them, parses the .cg and palettes
+// unless told to keep the loaded ones or that there are none, and lists the patterns:
 // every one, or with the request's `drawnOnly` only those that draw a sprite. No worker, no DOM.
 import { parseCg, type CgFile, type CgWarnings } from '../formats/cg';
 import { composeLayers, patternsThatDraw } from '../formats/compose';
@@ -12,7 +12,7 @@ import type { FromWorker, ToWorker } from './protocol';
 export interface Held {
   cg: CgFile | null;
   palettes: Uint32Array[];
-  /** The slots the palette keys cycle through (dispatch 2026-11-22; Shift+Right / Shift+Left since 2026-11-24). */
+  /** The slots the palette keys cycle through (Shift+Right / Shift+Left). */
   cycle: number[];
   /** The open character has no .cg (graphics 'none'): decode answers empty 'no-cg'. */
   noCg: boolean;

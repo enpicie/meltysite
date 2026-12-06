@@ -1,7 +1,4 @@
-// The palette cycle (docs/dispatch/2026-11-22-tab-palettes.md; the keys moved from Tab /
-// Shift+Tab to Shift+Right / Shift+Left on 2026-11-24, which changes nothing here). Requirement 2:
-// which palettes (pal.ts paletteCycle), compared as drawn since
-// docs/dispatch/2026-11-22-palette-dedupe-and-dead-code.md; requirements 1, 3, 4: the cycle
+// The palette cycle: which palettes (pal.ts paletteCycle), compared as drawn, and the cycle
 // position (view/palette.ts).
 import { describe, expect, it } from 'vitest';
 import { CYCLE_SLOTS, paletteCycle, parsePal } from '../../src/formats/pal';
@@ -16,7 +13,7 @@ function palOf(ids: number[]): ArrayBuffer {
 /** The cycle as the worker computes it: over parsePal's output. */
 const cycleOf = (buf: ArrayBuffer, slots?: number) => paletteCycle(parsePal(buf), slots);
 
-describe('paletteCycle: which slots the palette keys cycle through (requirement 2)', () => {
+describe('paletteCycle: which slots the palette keys cycle through', () => {
   it('cycles the first 36 slots only', () => {
     expect(CYCLE_SLOTS).toBe(36);
     const all = palOf(Array.from({ length: 64 }, (_, p) => p)); // 64 distinct palettes
@@ -66,7 +63,7 @@ describe('paletteCycle: which slots the palette keys cycle through (requirement 
   });
 });
 
-describe('PaletteCycle: next / previous position (requirements 1, 3, 4)', () => {
+describe('PaletteCycle: next / previous position', () => {
   const range = (n: number) => Array.from({ length: n }, (_, p) => p);
 
   it('starts at the first palette', () => {

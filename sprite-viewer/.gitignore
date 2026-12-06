@@ -12,7 +12,7 @@ dist/
 *.cpf
 *.p
 
-# S1 ruling 55: case variants and .wmt
+# Case variants of the game file extensions, and .wmt
 *.wmt
 *.CG
 *.Cg

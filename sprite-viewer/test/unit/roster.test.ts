@@ -1,6 +1,5 @@
-// Phase 2 acceptance 1 (docs/design/phase-2-poc.md §Test plan 1, §Model: Roster, Moons,
-// Graphics for a manifest; R4, D3, D4, D6–D8): roster building from synthetic file names. Since
-// 2026-11-26 the hand-edited list (site-shared/characters.ts) decides which bases are shown: listRoster.
+// Roster building from synthetic file names. The hand-edited list (site-shared/characters.ts)
+// decides which bases are shown: listRoster.
 import { describe, expect, it } from 'vitest';
 import type { Manifest } from '../../src/formats/manifest';
 import { CHARACTERS } from 'meltysite-site-shared/characters';
@@ -8,7 +7,7 @@ import { buildRoster, defaultMoon, findEntry, firstCharacter, listRoster, moonLa
 
 const MAIN3 = (b: string) => [`${b}_0.txt`, `${b}_1.txt`, `${b}_2.txt`];
 
-describe('buildRoster (D3)', () => {
+describe('buildRoster', () => {
   it('lists every base with a moon manifest, whatever its moons', () => {
     const r = buildRoster([...MAIN3('akiha'), 'b_akiha_8.txt', 'b_aoko_9.txt', 'hermes_0.txt']);
     expect(r.map((e) => e.key)).toEqual(['akiha', 'b_akiha', 'b_aoko', 'hermes']);
@@ -50,7 +49,7 @@ describe('buildRoster (D3)', () => {
     expect(r[0].variants.map((v) => v.index)).toEqual([0, 1]);
   });
 
-  it('base is the base as written in the lowest-index manifest name, untidied (D4)', () => {
+  it('base is the base as written in the lowest-index manifest name, untidied', () => {
     expect(buildRoster(['hermes_1.txt', 'Hermes_0.txt'])[0].base).toBe('Hermes');
     expect(buildRoster([...MAIN3('m_hisui_p')])[0].base).toBe('m_hisui_p');
     expect(buildRoster([...MAIN3('p_arc_D'), 'p_arc_D_9.txt'])[0].base).toBe('p_arc_D');
@@ -78,7 +77,7 @@ describe('buildRoster (D3)', () => {
   });
 });
 
-// The list decides the roster (2026-11-26). Made-up bases and names only: nothing here depends on
+// The list decides the roster. Made-up bases and names only: nothing here depends on
 // what site-shared/characters.ts holds.
 describe('listRoster: the hand-edited list is the roster', () => {
   const data = buildRoster([...MAIN3('alpha'), ...MAIN3('Beta'), 'boss_0.txt', 'extra_0.txt']);
@@ -150,7 +149,7 @@ describe('site-shared/characters.ts', () => {
   });
 });
 
-describe('moons (R4, D7; Crescent, Full and Half only since 2026-11-26)', () => {
+describe('moons (Crescent, Full and Half only)', () => {
   it('labels 0/1/2 Crescent/Full/Half', () => {
     expect(([0, 1, 2] as const).map((i) => moonLabel(i))).toEqual(['Crescent', 'Full', 'Half']);
   });
@@ -189,7 +188,7 @@ const manifest = (over: Partial<Manifest>): Manifest => ({
   ...over,
 });
 
-describe('resolveFiles (§Graphics for a manifest, D8)', () => {
+describe('resolveFiles (graphics for a manifest)', () => {
   const names = ['akiha.HA6', 'akiha_r.HA6', 'akiha_0.HA6', 'akiha_0_r.HA6', 'akiha.cg', 'akiha.pal', 'hermes.pal', 'Hermes.HA6', 'hermes.cg'];
 
   it('resolves layers and CG case-insensitively, in manifest order, to the listed spelling', () => {
@@ -209,7 +208,7 @@ describe('resolveFiles (§Graphics for a manifest, D8)', () => {
     expect(both.pal).toBe('akiha.pal');
   });
 
-  it('no CG entry gives cg = pal = null and nothing missing (.pat-only, D17)', () => {
+  it('no CG entry gives cg = pal = null and nothing missing (.pat-only)', () => {
     const r = resolveFiles(manifest({ dataFiles: ['akiha.HA6'] }), 'g_akiha', names);
     expect(r).toEqual({ layers: ['akiha.HA6'], cg: null, pal: null, missing: [] });
   });
@@ -229,7 +228,7 @@ describe('resolveFiles (§Graphics for a manifest, D8)', () => {
 });
 
 // ---------------------------------------------------------------------------
-// 2026-11-27 (dispatch, unlisted data not served): the served set and the first character
+// The served set and the first character
 // ---------------------------------------------------------------------------
 
 describe('servedNames: only what a listed character reads', () => {

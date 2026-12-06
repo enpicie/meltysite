@@ -1,4 +1,4 @@
-// 2026-11-24 (dispatch, tool bar): the character field's matching and ordering (filter.ts), and
+// The character field's matching and ordering (filter.ts), and
 // that no page-wide shortcut fires while the field has focus (the field is an INPUT of type text).
 import { describe, expect, it } from 'vitest';
 import { filterGroups, filterOptions, normalize, type ComboGroup, type ComboOption } from 'meltysite-site-shared/combobox/filter';

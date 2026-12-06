@@ -1,4 +1,4 @@
-// On the site (dispatch 2026-11-24, sprite viewer into the shell): the site's tokens and shell
+// On the site: the site's tokens and shell
 // CSS (the fonts' <link>s come from the HTML plugin), and the shared sidebar: the same SiteNav every other page renders,
 // reading the one config (site-shared/config.ts). SiteNav is a React component; the viewer is
 // plain TypeScript, so React is used for this one mount and nothing else on the page.

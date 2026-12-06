@@ -8,10 +8,9 @@ on:
         required: true
         type: string
 
-# One job, the same checks as `npm run check` locally (2026-11-28): every package's typecheck
+# One job, the same checks as `npm run check` locally: every package's typecheck
 # and tests (site-shared's included), then the whole site's build. So nothing that passes here
-# can fail locally, or the reverse. It replaces the two jobs that ran frame data, the site
-# shell and the sprite viewer step by step and never ran site-shared's tests.
+# can fail locally, or the reverse.
 jobs:
   check:
     runs-on: ubuntu-latest

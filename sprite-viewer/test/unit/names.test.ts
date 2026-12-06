@@ -1,5 +1,5 @@
-// Move-name files (docs/design/2026-11-21-viewer-fixes-and-editor.md §2): the canonical format
-// and its check, display resolution in the viewer, and the viewer's loader. Since 2026-11-26 the
+// Move-name files: the canonical format
+// and its check, display resolution in the viewer, and the viewer's loader. The
 // character's own name is in site-shared/characters.ts, and a names file has no `name` of its own.
 import { describe, expect, it } from 'vitest';
 import { loadNames } from '../../src/names/load';

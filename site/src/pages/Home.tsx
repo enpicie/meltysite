@@ -21,7 +21,6 @@ export function Home() {
       <section className="about gutter" aria-labelledby="about-title">
         <div className="about-inner">
           <h2 id="about-title">About the game</h2>
-          {/* Noah's text (2026-12-05), as he wrote it. */}
           <p className="muted">
             Melty Blood Actress Again Current Code (MBAACC) is the 5th version in fighting game series based off Type
             Moon's visual novel <ExternalLink href="https://en.wikipedia.org/wiki/Tsukihime">Tsukihime</ExternalLink>{" "}

@@ -1,10 +1,9 @@
 // The upload of the data folder, as the AWS CLI commands it runs. Uploading is by hand and on
-// purpose (Noah, 2026-12-04: no pipeline; "updates should be manual and intentional by design"),
-// so this only works out the commands: scripts/upload-answers.ts runs them when asked to.
+// purpose (no pipeline: updates are manual and intentional), so this only works out the commands:
+// scripts/upload-answers.ts runs them when asked to.
 //
 // Two destinations, in two buckets (terraform/data): the files the page reads go to one that is
-// served, and the files the answers are built from go to one that never is (Noah, 2026-12-05:
-// "any files that we depend on should at least be in s3 ... and not served so it's secure").
+// served, and the files the answers are built from go to one that never is.
 import * as path from 'node:path';
 import { ANSWERS_FOLDER, GUESSES_NAME } from '../src/data.ts';
 
@@ -52,8 +51,7 @@ export function backupCommands(files: string[], to: Destination, go: boolean): s
  * The sync of `dir` to the destination. It sends only the two kinds of file the page reads (the
  * answer files and the valid guesses), as JSON, and only those that differ from what is there.
  * The record, queue.json, is never sent: the destination is served to players, and the record
- * lists every upcoming answer (Noah, 2026-12-04: "record of upcoming answers should not be
- * publicly readable"). It never deletes anything from the bucket. Without `go` it is a dry run:
+ * lists every upcoming answer. It never deletes anything from the bucket. Without `go` it is a dry run:
  * the AWS CLI lists what it would send and sends nothing.
  */
 export function syncCommand(dir: string, to: Destination, go: boolean): string[] {

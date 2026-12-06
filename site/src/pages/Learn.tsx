@@ -1,6 +1,5 @@
 /**
- * Learn Melty (/learn/): the resources page (docs/events-resources-design.md, §2.2 and the
- * 2026-12-02 amendment). Noah's curated list (RESOURCES in site-shared/config.ts), a band per
+ * Learn Melty (/learn/): the resources page. The curated list (RESOURCES in site-shared/config.ts), a band per
  * category and a sub-group per section, each resource a wide card that opens a modal.
  */
 import { RESOURCES, type Resource } from "meltysite-site-shared/config";
@@ -34,7 +33,7 @@ export function Learn() {
 export function kindLabel(resource: Resource): string {
   if (resource.kind === "video") {
     const link = youtubeLink(resource.url);
-    // "YouTube" on the two a visitor might not place (Noah, 2026-12-03); a video is plain "Video".
+    // "YouTube" on the two a visitor might not place; a video is plain "Video".
     return link?.type === "playlist" ? "YouTube Playlist" : link?.short ? "YouTube Short" : "Video";
   }
   if (resource.kind === "doc") return `Doc · ${resource.source}`;
@@ -66,8 +65,6 @@ export function ResourceCard({ resource, titleId }: { resource: Resource; titleI
  * its first page where Google can give one, else its opening lines set as a page, either way
  * with a page mark at the foot; an image is its own top. Decorative to a
  * screen reader: the card's words name it. A playlist with no cover is the play mark on its own.
- * (Noah, 2026-12-02: a real page preview if it is simple, "the text thumbnails with a small
- * docs icon in the lower right corner" where it is not.)
  */
 export function Thumbnail({ resource }: { resource: Resource }) {
   if (resource.kind === "video") {
@@ -139,8 +136,7 @@ function Credit({ credit }: { credit?: string }) {
 }
 
 /**
- * The modal's content (design amendment 2026-12-02, Noah: "if we set precedent of modal, docs
- * should also have modal with description and then a link to doc"). A video plays here, with a
+ * The modal's content. A video plays here, with a
  * link to it on YouTube for a video whose owner turned embedding off; a doc is its description
  * and a link to it; an image is shown whole, with a link to the original once there is one.
  */

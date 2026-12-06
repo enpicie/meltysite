@@ -7,36 +7,27 @@ game's extracted data files from your disk, and the data folder is only read. On
 the page at `/sprite-viewer/` and reads a one-time copy of the data from `/sprite-viewer/data/`
 (see [On the site](#on-the-site)).
 
-This folder was the `framedisplay-poc` repo until 2026-11-24. It came into meltysite with its
-history (`git subtree add`, no squash): `git log -- sprite-viewer` shows it. The records under
-`docs/` keep that repo's paths.
-
 **The character list is [`site-shared/characters.ts`](../site-shared/characters.ts)**: one line per
 character, the game's file base and the name the viewer shows for it. It is the roster: the
 Character field offers exactly the listed characters the data has, and nothing else. It also
-decides which game files are served at all (2026-11-27): the dev server and the site's copy hold
+decides which game files are served at all: the dev server and the site's copy hold
 only the files the listed characters read. The frame data page reads the same list for its
-names (2026-11-26). Edit it by hand to rename, add or remove a character (see
+names. Edit it by hand to rename, add or remove a character (see
 [The character list](#the-character-list)).
 
 Move names (for readability) are edited with a small local editor and kept in git as
 `names/*.json`; the viewer shows them in place of the game's own names (see
 [Move names](#move-names-the-editor)).
 
-Design: [`docs/design/phase-2-poc.md`](docs/design/phase-2-poc.md) (builds on
-[`phase-1.md`](docs/design/phase-1.md)), changed by
-[`2026-11-21-viewer-fixes-and-editor.md`](docs/design/2026-11-21-viewer-fixes-and-editor.md).
-File formats: [`docs/formats/`](docs/formats/README.md).
-
 ## Run it
 
 You need Node.js 22.12 or later (Vite needs ^20.19 or ≥22.12, and the test runner, Vitest,
-needs ^22.12, ^24 or ≥26; this was built on 24.14) and the extracted data folder (the one holding `akiha.HA6`,
+needs ^22.12, ^24 or ≥26) and the extracted data folder (the one holding `akiha.HA6`,
 `akiha.cg`, `akiha.pal`, `akiha_0.txt` and so on).
 
 Every command below runs in this folder, `sprite-viewer/`.
 
-1. Install the dependencies once. This folder is an npm workspace of meltysite (2026-11-24), so
+1. Install the dependencies once. This folder is an npm workspace of meltysite, so
    the install happens at the repo root (one `package-lock.json` there, none here); running it
    here does the same:
 
@@ -48,7 +39,7 @@ Every command below runs in this folder, `sprite-viewer/`.
    (it is git-ignored) with this one line:
 
    ```
-   MBAACC_DATA=C:\Users\iknow\Documents\MBAACC\_extracted\0002\out\data
+   MBAACC_DATA=C:\Games\MBAACC\_extracted\0002\out\data
    ```
 
 3. Start the dev server:
@@ -124,8 +115,6 @@ If `MBAACC_DATA` isn't set, the page says "No game data loaded" and tells you to
   example <http://localhost:5173/?char=arc>. A `?char` that names no character the viewer offers
   (a base not in the list, an unknown one, or a listed one the data doesn't have) opens the
   default character as if there were no `?char`, with a note in the browser console naming it.
-  (Until 2026-11-27 a base not in the list opened the developer's single-file way,
-  `<base>.HA6`, `.cg` and `.pal`; those files are no longer served, so that route is gone.)
 
 ### Keyboard shortcuts
 
@@ -164,7 +153,7 @@ same `name`; the viewer ignores it. `drawnOnly: true` on a line lists only the p
 frame draws a sprite from the `.cg` (on for Hermes, whose other patterns take their sprites from
 its `.pat`, which the viewer doesn't draw).
 
-**The list decides what is served** (2026-11-27). The data server (`npm run dev`, `npm run
+**The list decides what is served.** The data server (`npm run dev`, `npm run
 editor`, and the repo root's `npm run dev` and `npm run preview`) and the site's copy
 (`npm run data:copy`) hold only the **served set**: for each listed character the data has, at
 each of its Crescent, Full and Half, the moon's manifest (`<base>_<N>.txt`), the `.HA6` files it
@@ -235,9 +224,6 @@ play in order) and `.p` archives.
 | `npm run editor` | the move-name editor on <http://127.0.0.1:5180/> (`npm run editor -- --port <n>` for another port) |
 | `npm run names:check` | checks every `names/*.json` is valid and in the canonical format |
 | `npm run data:copy -- <folder>` | the one-time copy of the game data for the site, the served set only (see [The game data on the site](#the-game-data-on-the-site-once)) |
-| `npx vitest run test/diagnostics/phase2-measure.test.ts` | re-runs the phase 2 measurements behind the design doc (needs `MBAACC_DATA`) |
-| `npx vitest run test/diagnostics/moon-names.test.ts` | re-runs the per-moon name measurement behind the `moons` override (needs `MBAACC_DATA`) |
-| `npx vitest run test/diagnostics/drawn-patterns.test.ts` | counts, per listed character and moon, the patterns that draw a sprite (the `drawnOnly` rule) (needs `MBAACC_DATA`) |
 
 Never commit game files: `.gitignore` excludes them, and the data folder stays outside the
 repo.
@@ -260,19 +246,18 @@ repo root). This page is the `sprite-viewer/` folder in it, next to `frame-data/
   address (the `sprite_viewer_data_url` output of `terraform/data`). The dev server always uses
   `/__data`.
 - If the data can't be loaded, the page says so in the footer, with the URL it tried.
-- The page is a page of the site (2026-11-24): the site's shared sidebar sits on its left, with
+- The page is a page of the site: the site's shared sidebar sits on its left, with
   Sprite viewer marked, and it takes the site's colours and fonts. The sidebar is the same
   `SiteNav` every other page renders, from `site-shared/`; it is React, so `src/site.ts`
   mounts it with React and nothing else on the page uses React. The colours that mean something
   (box categories, origin, ground, the legend) are the viewer's own, and exports are unchanged.
   In the sidebar and on its skip link, the keys are the browser's; everywhere else on the page
   the shortcuts below apply.
-- **Narrow screens (900px wide or less**; 2026-11-25): the page shows the site's sidebar (or,
+- **Narrow screens (900px wide or less)**: the page shows the site's sidebar (or,
   at 720px and under, its top bar with a Menu button), the heading "Sprite viewer" and one line,
-  "The sprite viewer needs a wider screen." (a placeholder, marked in `index.html`), in place of
+  "The sprite viewer needs a wider screen.", in place of
   the viewer. 900px is where the viewer's bar fits on one row: it needs a 898px window for the
-  widest bar (measured with a character with four moons; since 2026-11-26 none shows more than three). The cut-off was 720px, the site's sidebar fold,
-  until the bars went compact. The viewer doesn't start there: its code isn't loaded and no game
+  widest bar. The viewer doesn't start there: its code isn't loaded and no game
   data is read. It goes by the window's width only, so a phone or tablet turned sideways past
   900px gets the viewer. Widen the window past 900px and the viewer starts then; narrow it again and the line comes
   back, playback stops and the shortcuts do nothing until it is wide again, where the viewer is
@@ -298,11 +283,8 @@ uploads to that bucket or deletes from it, and it keeps old versions of every fi
 builds this page with `VITE_DATA_URL` set to that folder's address, and stops before building
 if `index.json` is not there.
 
-It was first uploaded to the site's own bucket (2026-12-03) and copied from there, bucket to
-bucket, on 2026-12-05. That first copy is gone: the release mirrors the site's bucket to the
-build with `aws s3 sync --delete`, and since the first release after v0.2.1 it no longer
-leaves `sprite-viewer/data/` alone (Noah, 2026-12-05: "there should only be one copy of any
-data").
+The release mirrors the site's bucket to the build with `aws s3 sync --delete`, so a copy of
+the data in the site's own bucket would be deleted; the data bucket is its only home.
 
 ### Uploading it again from this PC
 
@@ -322,11 +304,10 @@ The other files are read as raw bytes, so their content type doesn't matter.
 1. Copy what the listed characters read (the served set, see
    [The character list](#the-character-list), from `MBAACC_DATA` as set in `.env.local`) to a
    new folder **outside the repo** and outside the game install, with its `index.json`. Nothing
-   is compressed. On 2026-11-27, with the list as it was then, this was 372 files plus
-   `index.json`, 708,592,326 bytes (676 MiB).
+   is compressed. It is a few hundred files plus `index.json`, about 676 MiB.
 
    ```
-   npm run data:copy -- C:\Users\iknow\Documents\meltysite-sprite-data
+   npm run data:copy -- C:\path\to\meltysite-sprite-data
    ```
 
    It needs Node 22.18 or later (it runs a TypeScript file directly). It refuses a folder
@@ -334,7 +315,7 @@ The other files are read as raw bytes, so their content type doesn't matter.
    folder.
 
 2. Upload it, with `aws login` done. Run these from the folder step 1 made (here
-   `C:\Users\iknow\Documents\meltysite-sprite-data`).
+   `C:\path\to\meltysite-sprite-data`).
 
    First the files, everything but `index.json`:
 

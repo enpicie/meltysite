@@ -25,8 +25,8 @@ describe("Home", () => {
     const { Home } = await withConfig({ HOME_ART: { landscape: null, portrait: null } });
     const html = renderToStaticMarkup(<Home />);
     expect(html).not.toContain("<picture");
-    // Oracle corrected 2026-11-25: the logo is an <img> now, so "no art" means no decorative
-    // (alt="") image, rather than no image at all.
+    // The logo is an <img>, so "no art" means no decorative (alt="") image, rather than no
+    // image at all.
     expect(html).not.toContain('alt=""');
     expect(html.match(/<img[\s>]/g)).toHaveLength(1);
   });

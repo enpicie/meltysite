@@ -9,8 +9,8 @@ import { CHARACTERS, type ListedCharacter } from '../site-shared/characters.ts';
 import { servedNames } from './src/data/roster.ts';
 import { parseManifest } from './src/formats/manifest.ts';
 
-// Dev-only data middleware (doc §Data source; S1 rulings 5, 14–17). It only ever reads the
-// MBAACC_DATA folder: no write, rename or delete call appears below. Since 2026-11-27 it serves
+// Dev-only data middleware. It only ever reads the
+// MBAACC_DATA folder: no write, rename or delete call appears below. It serves
 // only the served set (servedSet below): the files the listed characters read. Any other game
 // file gets the same 404 as a missing one.
 
@@ -40,7 +40,7 @@ function inside(root: string, target: string): boolean {
   return rel !== '' && !rel.startsWith('..') && !path.isAbsolute(rel);
 }
 
-/** A top-level regular file whose name passes the name rule (ruling 14); never index.json. */
+/** A top-level regular file whose name passes the name rule; never index.json. */
 function isDataFile(e: fs.Dirent): boolean {
   return e.isFile() && validName(e.name) && e.name !== 'index.json';
 }
@@ -52,7 +52,7 @@ async function listing(root: string): Promise<string[]> {
 }
 
 /**
- * The served set (2026-11-27): the files in `root` that a character in `list` reads, worked out
+ * The served set: the files in `root` that a character in `list` reads, worked out
  * by servedNames (src/data/roster.ts) from the folder's data files and the listed characters'
  * manifests. Read once, when the server starts or the copy runs, so the list in
  * site-shared/characters.ts stays the only thing to edit. Names as in the folder, sorted.
@@ -76,10 +76,10 @@ export function servedSet(root: string, list: readonly ListedCharacter[] = CHARA
 /**
  * Serves the served set of `root` (servedSet, for the characters in `list`) at /__data/<name>,
  * and a generated /__data/index.json listing it. A name matches a served file without regard
- * to case, as the page's lookup does. Order of checks (ruling 15): non-GET → 405 (Allow: GET;
+ * to case, as the page's lookup does. Order of checks: non-GET → 405 (Allow: GET;
  * HEAD included); decode once (failure → 400); name rule and no `..` (→ 400); not in the
- * served set (→ 404, the same reply as a missing file); realpath containment and isFile (→ 404,
- * ruling 16). Requests outside /__data/ go to `next()`. The set is worked out here, once: after
+ * served set (→ 404, the same reply as a missing file); realpath containment and isFile (→ 404).
+ * Requests outside /__data/ go to `next()`. The set is worked out here, once: after
  * editing the list or the data folder, restart the server (Vite restarts its own dev server
  * when the list changes, since this config imports it).
  */
@@ -152,7 +152,7 @@ async function serveFile(rootReal: string, name: string, res: ServerResponse): P
   }
 }
 
-/** Registers the middleware on the dev server only (apply: 'serve'; ruling 17). */
+/** Registers the middleware on the dev server only (apply: 'serve'). */
 function devData(dataDir: string): Plugin {
   return {
     name: 'framedisplay-dev-data',

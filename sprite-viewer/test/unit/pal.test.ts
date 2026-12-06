@@ -1,10 +1,9 @@
-// Acceptance 1 (docs/design/phase-1.md §Acceptance): binary .pal alpha and transparent index 0.
-// Format reference: docs/formats/pal.md §Layout, §Color entries. Ruling 7.
+// Binary .pal alpha and transparent index 0.
 import { describe, expect, it } from 'vitest';
 import { parsePal } from '../../src/formats/pal';
 import { buildPal } from '../helpers/builders';
 
-describe('.pal (pal.md §Color entries)', () => {
+describe('.pal color entries', () => {
   // Two palettes. Entry i of palette p is stored as R, G, B, A with these alphas:
   //   entry 0: 0x01 (must come out transparent anyway), entry 1: 0x01, entry 2: 0x00,
   //   entry 3: 0x80, entry 4: 0xFF, others 0x01.
@@ -43,8 +42,7 @@ describe('.pal (pal.md §Color entries)', () => {
   });
 });
 
-// S5 T8 (docs/checks/phase-1-test-spec.md, "Tests to write now"; ruling 57 as amended for S5).
-describe('S5 T8 (S3): corrupt .pal ends in an error (pal.md §Layout: size must be 4 + count × 1024)', () => {
+describe('corrupt .pal ends in an error (size must be 4 + count × 1024)', () => {
   /** A `size`-byte buffer whose leading u32 count is `count`. */
   const withCount = (size: number, count: number): ArrayBuffer => {
     const buf = new ArrayBuffer(size);
@@ -52,15 +50,15 @@ describe('S5 T8 (S3): corrupt .pal ends in an error (pal.md §Layout: size must 
     return buf;
   };
 
-  it('T8a (S3): a 3-byte buffer throws an Error', () => {
+  it('a 3-byte buffer throws an Error', () => {
     expect(() => parsePal(new ArrayBuffer(3))).toThrow(Error);
   });
 
-  it('T8b (S3): a 65540-byte buffer whose count is 65 throws an Error', () => {
+  it('a 65540-byte buffer whose count is 65 throws an Error', () => {
     expect(() => parsePal(withCount(65540, 65))).toThrow(Error);
   });
 
-  it('T8c (S3): a 65540-byte buffer whose count is 0xFFFFFFFF throws an Error', () => {
+  it('a 65540-byte buffer whose count is 0xFFFFFFFF throws an Error', () => {
     expect(() => parsePal(withCount(65540, 0xffffffff))).toThrow(Error);
   });
 });

@@ -3,20 +3,19 @@
  * Every page (the site package and frame-data) reads from here, so a change made here
  * shows up everywhere on the next build.
  *
- * Find every placeholder with one search for the word PLACEHOLDER.
  * A URL that is null hasn't been decided: the element still shows in its place, as
  * plain text instead of a link, so nothing points at a made-up address.
  */
 
 // ---- the name ------------------------------------------------------------------
 /**
- * The site's name, in normal case (ruled 2026-11-24). It is the page titles' suffix
+ * The site's name, in normal case. It is the page titles' suffix
  * (%SITE_NAME% in each index.html, and frame-data's own titles) and the phone bar's
  * wordmark's alt text (below).
  */
 export const SITE_NAME = "Melty Blood AACC";
 /**
- * The home page title: the game's full logo, with its drop shadow (Noah, 2026-11-24/25),
+ * The home page title: the game's full logo, with its drop shadow,
  * drawn by HomeTitle (site/src/pages/Home.tsx) as the page's one <h1>, whose name is `alt`.
  * The file is site/public/logo.png, used as it is; `width` and `height` are its natural
  * size, so the page keeps the space while it loads.
@@ -29,8 +28,7 @@ export const HOME_LOGO: { src: string; alt: string; width: number; height: numbe
 };
 /**
  * The sidebar's name (SiteNav): the "MELTY BLOOD" lettering lifted out of logo.png, its
- * white outline and red fill kept and the emblem behind it cut away (Noah, 2026-12-02: "even
- * better if we can get a png of the lifted text"). site/public/wordmark.png, 3x the 22px it is
+ * white outline and red fill kept and the emblem behind it cut away. site/public/wordmark.png, 3x the 22px it is
  * shown at; `width` and `height` are its natural size. Its alt text is SITE_NAME. It is at
  * the top of the phone bar and at the foot of the wide sidebar.
  */
@@ -42,8 +40,7 @@ export const WORDMARK: { src: string; width: number; height: number } = {
 
 // ---- the resources (/learn/) -----------------------------------------------------
 /**
- * One resource on the resources page (docs/events-resources-design.md: §2.2, §4.2 and the
- * 2026-12-02 amendment). Every one is a wide card that opens a modal:
+ * One resource on the resources page. Every one is a card that opens a modal:
  * - `video`: a YouTube video (`url`, any of youtube.com/watch, /shorts/ or youtu.be) or playlist
  *   (youtube.com/playlist?list=). The modal plays it and links out to YouTube; the card's
  *   thumbnail is the video's own. YouTube gives a playlist none, so `cover` names one of its
@@ -53,11 +50,9 @@ export const WORDMARK: { src: string; width: number; height: number } = {
  *   without one it is the title.
  * - `image`: an infographic in site/public. The modal shows it whole; `thumb` is its top,
  *   cropped for the card; `url` links to the original once there is one.
- * `credit` is who made it, shown on the card under the title and in the modal (Noah, 2026-12-02:
- * "we should also have a note to denote the author"); a factual reference with no author has
- * none. Cards sit two to a row where there is room;
- * `wide` gives a card its row to itself (Noah, 2026-12-02: "lets make beginner video guide
- * wide"). `more` is a second line under the description that points somewhere else: its words,
+ * `credit` is who made it, shown on the card under the title and in the modal; a factual
+ * reference with no author has none. Cards sit two to a row where there is room;
+ * `wide` gives a card its row to itself. `more` is a second line under the description that points somewhere else: its words,
  * then the address as a link. It is in the modal only: a card is a button and cannot hold a link.
  */
 export type Resource = (
@@ -70,11 +65,8 @@ export type Resource = (
 export type ResourceCategory = { name: string; groups: readonly { name: string; items: readonly Resource[] }[] };
 
 /**
- * Noah's starter set, 2026-12-02, as he grouped it. The titles are his. He wrote the
- * descriptions of Beginner Video Guide, Escaping the corner and Melty Mumblings (2026-12-05) and
- * left the rest as they were ("others are fine as is"): taken from the source itself (the
- * video's own title, the doc's own opening lines, the infographic's heading). The Evernote note
- * serves its text only to a browser, so its lines were read from it in one (2026-12-02).
+ * The starter set of resources. Where a description is not hand-written it is taken from the
+ * source itself (the video's own title, the doc's own opening lines, the infographic's heading).
  */
 export const RESOURCES: readonly ResourceCategory[] = [
   {
@@ -178,7 +170,7 @@ export const RESOURCES: readonly ResourceCategory[] = [
             title: "Melty Yapping streams",
             description: "Stream VODs discussing strategy for learning and improving at Melty",
             url: "https://www.youtube.com/playlist?list=PL3NbUEgkeU7zhT-KzgEr6Sa9xKHPxxyyI",
-            cover: "gmpeEiNzUTw", // the playlist's first video, as YouTube's oEmbed reported it on 2026-12-02
+            cover: "gmpeEiNzUTw", // the playlist's first video
             credit: "enpicie",
           },
         ],
@@ -191,8 +183,7 @@ export const RESOURCES: readonly ResourceCategory[] = [
 /**
  * The ONE installer link: the GitHub page of the all-in-one installer's latest release,
  * which offers MeltyBloodSetup.exe. It follows new releases with no site change (GitHub's
- * "latest" skips drafts and prereleases); Noah chose this over a link to one release on
- * 2026-11-25, so the link names no version. A new game client will replace the installer:
+ * "latest" skips drafts and prereleases), so the link names no version. A new game client will replace the installer:
  * repointing is an edit here and nowhere else.
  */
 export const INSTALLER_URL: string | null = "https://github.com/chzylee/mbaacc-all-in-one/releases/latest";
@@ -201,15 +192,15 @@ export const INSTALLER_URL: string | null = "https://github.com/chzylee/mbaacc-a
 export const URLS = {
   watchMelty: "https://watch.meltyblood.org/",
   matchDatabase: "https://mbaacc.melty.games/",
-  /** The sidebar's Wiki entry (2026-11-25, Noah's address). */
+  /** The sidebar's Wiki entry. */
   wiki: "https://mizuumi.wiki/w/Melty_Blood/MBAACC",
   /**
-   * What the Events page (/events/) frames (2026-12-03): melty.here owns the events calendar,
+   * What the Events page (/events/) frames: melty.here owns the events calendar,
    * not this site. One page per game there; `/aacc` is this community's.
    */
   eventsCalendar: "https://melty.here/aacc",
   steam: "https://store.steampowered.com/app/411370/Melty_Blood_Actress_Again_Current_Code/",
-  /** The Download modal's Poverty Caster row (2026-12-03, Noah's address). */
+  /** The Download modal's Poverty Caster row. */
   povertyCaster: "https://povertycaster.com/",
   /** The parts to download by hand, in the Download modal's last row (DOWNLOAD.manualTitle). */
   manual: {
@@ -223,12 +214,12 @@ type UrlTree = { readonly [key: string]: string | null | UrlTree };
 
 // ---- the Download modal (home page "Download" button) -------------------------
 /**
- * Noah's text for the Download modal (2026-11-24), as he wrote it: `title` is the modal's
+ * The text for the Download modal: `title` is the modal's
  * heading (and its accessible name); `intro` is the text under
  * the heading, one string per paragraph; `steamLine` is the line under the "Steam version"
- * row, `povertyCasterLine` the line under the "Poverty Caster" row (2026-12-03); `manualTitle`
- * and `manualLine` are the last row, which opens in place to show the parts to download by hand
- * (2026-12-05). The modal's button is INSTALLER_URL (above); the Steam row, the Poverty Caster
+ * row, `povertyCasterLine` the line under the "Poverty Caster" row; `manualTitle`
+ * and `manualLine` are the last row, which opens in place to show the parts to download by hand.
+ * The modal's button is INSTALLER_URL (above); the Steam row, the Poverty Caster
  * row and the parts link to URLS.steam, URLS.povertyCaster and URLS.manual.
  */
 export const DOWNLOAD: { title: string; intro: readonly string[]; steamLine: string; povertyCasterLine: string; manualTitle: string; manualLine: string } = {
@@ -244,7 +235,7 @@ export const DOWNLOAD: { title: string; intro: readonly string[]; steamLine: str
 
 // ---- the Discord modal (home page "Discord" button) ---------------------------
 /**
- * Noah's text and servers for the Discord modal (2026-11-24), as he wrote them. Edit freely:
+ * The text and servers for the Discord modal. Edit freely:
  * `intro` is the main text at the top, one string per paragraph; `regions` is one tab
  * each, in order, the first open by default. A link's `handle` (a channel, such as
  * "#lfg-na") shows under its label; leave it out when there is none. The invite links are
@@ -298,8 +289,8 @@ export const DISCORD: { title: string; intro: readonly string[]; regions: readon
  * While both are null the stage is plain dark.
  */
 export const HOME_ART: { landscape: string | null; portrait: string | null } = {
-  landscape: null, // PLACEHOLDER: no art yet
-  portrait: null, // PLACEHOLDER: no art yet
+  landscape: null, // no art yet
+  portrait: null, // no art yet
 };
 
 // ---- the sidebar ---------------------------------------------------------------
@@ -318,7 +309,7 @@ type NavItem = {
 /**
  * The sidebar, top to bottom. Groups are separated by a rule: the site's own sections, tools,
  * outside links. Site links are root-absolute with a trailing slash; each one is a real
- * index.html in the built site. Events is one of them since 2026-12-03: a page of this site
+ * index.html in the built site. Events is one of them: a page of this site
  * that frames melty.here's calendar (site/src/pages/Events.tsx), so the sidebar stays beside it.
  */
 export const NAV_GROUPS: readonly (readonly NavItem[])[] = [

@@ -5,13 +5,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="description" content="Melty Blood Actress Again Current Code sprite viewer (framedisplay)" />
     <meta name="color-scheme" content="dark" />
-    <!-- The site name in the title and the font links come from site-shared/vite-plugin.ts -->
     <title>Sprite viewer · %SITE_NAME%</title>
   </head>
   <body class="site-page">
     <a class="skip-link" href="#app">Skip to the viewer</a>
     <div class="shell">
-      <!-- The site sidebar: the shared SiteNav, mounted by src/site.ts -->
       <div id="site-nav" class="site-nav"></div>
       <div class="view">
     <header id="bar">
@@ -24,8 +22,6 @@
       <label class="field" id="export-boxes-label"><input id="export-boxes" type="checkbox" /> Include boxes</label>
     </header>
     <main id="app">
-      <!-- At 900px wide and under, this line shows in place of the viewer (style.css, the end). -->
-      <!-- PLACEHOLDER: the narrow-screen notice wording; Noah will supply the real line -->
       <p id="narrow-note" class="narrow-note">The sprite viewer needs a wider screen.</p>
       <aside id="patterns" aria-label="Patterns">
         <input id="search" type="search" placeholder="Search patterns  ( / )" autocomplete="off" spellcheck="false" />
@@ -46,8 +42,6 @@
         <div id="stage-wrap">
           <canvas id="stage"></canvas>
           <div id="stage-msg" hidden></div>
-          <!-- The readout: the eye in the stage's upper right shows and hides it; the text sits
-               under the eye, over the stage, and takes no pointer events (style.css). -->
           <button id="readout-toggle" type="button" title="Show / hide the readout (R)" aria-label="Readout" aria-pressed="false">
             <svg class="eye" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false">
               <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" />

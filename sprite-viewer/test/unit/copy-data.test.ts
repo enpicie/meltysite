@@ -1,6 +1,6 @@
-// The one-time data copy (scripts/copy-data.ts, dispatch 2026-11-24 §C) and the built page's
-// data URL (src/data/httpSource.ts siteDataUrl, §B2). A made-up data folder in the OS temp dir;
-// no game data. Since 2026-11-27 (dispatch, unlisted data not served) the copy holds the served
+// The one-time data copy (scripts/copy-data.ts) and the built page's
+// data URL (src/data/httpSource.ts siteDataUrl). A made-up data folder in the OS temp dir;
+// no game data. The copy holds the served
 // set only: what the characters in the list read (servedSet), here a made-up list.
 import * as fs from 'node:fs';
 import * as os from 'node:os';

@@ -7,10 +7,10 @@ const MARGIN = 16;
 
 /** The still's background, and each box's colour: also what `npm run match`'s report pages draw with. */
 export const BACKGROUND = '#2b2b2b';
-/** ha6.md §Slot categories, by `category`: collision, hurt, special 9–10, clash, projectile, special 13–24, attack. */
+/** Box colours, by `category`: collision, hurt, special 9–10, clash, projectile, special 13–24, attack. */
 const CATEGORY_RGB = ['255,255,255', '51,255,51', '0,0,255', '255,255,0', '0,255,255', '128,0,255', '255,51,51'];
 /**
- * A slot's drawing category (ha6.md §Slot categories): the colour a player sees. The one slot
+ * A slot's drawing category: the colour a player sees. The one slot
  * rule, for what the still draws and for what `npm run match` compares and counts
  * (scripts/moves.ts lookKey, scripts/match-rules.ts kindsOf), so the two can't disagree.
  */
@@ -25,8 +25,7 @@ export const slotRgb = (slot: number): string => CATEGORY_RGB[category(slot)];
 /**
  * Draws `boxes` on `canvas` at the canvas's current size. `bounds` fixes the view (game pixels) so
  * every day is drawn at the same scale and place. Only the boxes are drawn: no ground line and no
- * mark at the character's feet (Noah, 2026-12-04: "no origin/line is needed just the boxes as the
- * origin could be confusing").
+ * mark at the character's feet, as an origin could be confusing.
  */
 export function drawStill(canvas: HTMLCanvasElement, boxes: readonly SlotBox[], bounds: Bounds): void {
   const ctx = canvas.getContext('2d');

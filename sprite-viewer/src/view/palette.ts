@@ -1,11 +1,10 @@
-// Which palette is on (dispatch 2026-11-22, Tab cycles palettes; the keys are Shift+Right /
-// Shift+Left since 2026-11-24). Pure state, no DOM: main.ts
+// Which palette is on (the keys are Shift+Right / Shift+Left). Pure state, no DOM: main.ts
 // shows `text` and asks for `palette` when it requests and looks up sprites.
 
 /**
  * A position in the character's palette cycle (the slots from pal.ts paletteCycle). The position,
  * not the slot, is what carries over: it survives pattern, frame and moon changes, and on a new
- * cycle (a character change) it is kept when in range, else reset to 0 (requirement 4).
+ * cycle (a character change) it is kept when in range, else reset to 0.
  */
 export class PaletteCycle {
   private slots: number[] = [];

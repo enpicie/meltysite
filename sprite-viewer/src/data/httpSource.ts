@@ -1,8 +1,8 @@
-// HTTP data source: base URL + index.json (doc §Data source; rulings 12, 13, 18).
+// HTTP data source: base URL + index.json.
 import type { DataSource } from './DataSource';
 
 /**
- * The built page's data URL (dispatch 2026-11-24 §B2): VITE_DATA_URL when it was set at build
+ * The built page's data URL: VITE_DATA_URL when it was set at build
  * time, else `data` under the page's base, i.e. /sprite-viewer/data on the site. The dev server
  * uses /__data instead.
  */
@@ -39,7 +39,7 @@ export function httpSource(baseUrl: string, label = 'Dev server'): DataSource {
   return {
     label,
     // The dev middleware's index.json, like the site copy's, lists the served set only: the data
-    // folder's top-level files a listed character reads (servedSet in vite.config.ts; 2026-11-27).
+    // folder's top-level files a listed character reads (servedSet in vite.config.ts).
     list,
     async read(name: string) {
       const lower = name.toLowerCase();

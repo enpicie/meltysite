@@ -1,5 +1,4 @@
-// Zoom on top of the default scale (dispatch 2026-11-22, requirement 1; dispatch 2026-11-23: the
-// default scale replaced the per-move fit, and the range was chosen again). Pure state, no DOM:
+// Zoom on top of the default scale. Pure state, no DOM:
 // main.ts wires the −, + and Reset buttons and the keys, and passes `factor` to the stage.
 
 /** Each press multiplies (or divides) the scale by this. */

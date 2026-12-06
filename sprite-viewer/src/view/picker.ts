@@ -1,7 +1,6 @@
-// Character field and moon segmented control (phase-2-poc.md §UI; R4, D20; 2026-11-26: one list, C / F / H only). 2026-11-22
-// (dispatch, requirement 5): the moon buttons show Noah's moon icons and C / F / H; the full name
-// stays the accessible name and tooltip. 2026-11-24 (dispatch, tool bar): the character <select> is
-// a typeable combobox (the site's shared one, site-shared/combobox/), and the moon buttons drop the 1 / 2 / 3 key hint.
+// Character field and moon segmented control (one list, C / F / H only). The moon buttons show
+// the moon icons and C / F / H; the full name stays the accessible name and tooltip. The
+// character field is a typeable combobox (the site's shared one, site-shared/combobox/).
 import { MOONS, type Character, type MoonIndex } from '../data/roster';
 import { Combobox } from 'meltysite-site-shared/combobox';
 import type { ComboGroup } from 'meltysite-site-shared/combobox/filter';
@@ -20,8 +19,8 @@ export function moonButton(index: MoonIndex, base = import.meta.env.BASE_URL): {
 /**
  * The field's groups: one group, "Characters": the listed characters (site-shared/characters.ts),
  * valued by key and shown under their display names; the field lists it alphabetical by that
- * name (2026-11-26; it was "Characters" and "Specials & bosses", D20). None when there are no
- * characters. (Until 2026-11-27 a "From ?char" single-file entry could come first, D18.)
+ * name. None when there are no
+ * characters.
  */
 export function characterGroups(characters: Character[]): ComboGroup[] {
   if (!characters.length) return [];

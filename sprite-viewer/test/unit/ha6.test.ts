@@ -1,5 +1,4 @@
-// Acceptance 1 (docs/design/phase-1.md §Acceptance): HA6 parser on synthetic buffers.
-// Format reference: docs/formats/ha6.md. Rulings: docs/checks/phase-1-s1-rulings.md 28–37.
+// The HA6 parser, on synthetic buffers.
 import { describe, expect, it } from 'vitest';
 import { Ha6Stats, parseHa6, type CharacterData, type Frame, type Pattern, type Box } from '../../src/formats/ha6';
 import { buildHa6, padded, type Rect } from '../helpers/builders';
@@ -30,8 +29,8 @@ const B: Rect = [35, -46, 70, -8];
 const C: Rect = [10, -71, 43, -37];
 const D: Rect = [-1, -2, 3, 4];
 
-describe('HA6 structure (ha6.md §Structure)', () => {
-  it('returns non-empty patterns in ascending id order and leaves `PSTR id PEND` slots out (ruling 28)', () => {
+describe('HA6 structure', () => {
+  it('returns non-empty patterns in ascending id order and leaves `PSTR id PEND` slots out', () => {
     const buf = buildHa6((w) => {
       w.pstr(0).pend(); // empty slot, grammar form
       w.pstr(1).fstr().afst().afgp(0, 7).afed().fend().pend();
@@ -45,7 +44,7 @@ describe('HA6 structure (ha6.md §Structure)', () => {
   });
 });
 
-describe('HA6 sprite and offsets (ha6.md §Sprite, §Frame offset)', () => {
+describe('HA6 sprite and offsets', () => {
   it('AFGP gives usePat then spriteId; a frame with no offset tag has offset (0, 0)', () => {
     const buf = buildHa6((w) => {
       w.pstr(0).fstr().afst().afgp(0, 1423).afed().fend();
@@ -75,7 +74,7 @@ describe('HA6 sprite and offsets (ha6.md §Sprite, §Frame offset)', () => {
     ]);
   });
 
-  it('AFOF x y sets the offset, signed (ha6.md §Frame offset)', () => {
+  it('AFOF x y sets the offset, signed', () => {
     const buf = buildHa6((w) => {
       w.pstr(0);
       w.fstr().afst().afgp(0, 89).afof(16, 8).afed().fend();
@@ -90,7 +89,7 @@ describe('HA6 sprite and offsets (ha6.md §Sprite, §Frame offset)', () => {
   });
 });
 
-describe('HA6 boxes (ha6.md §Boxes)', () => {
+describe('HA6 boxes', () => {
   it('HRNM/HRAT inline boxes; HRAT adds 25 to the slot', () => {
     const buf = buildHa6((w) => {
       w.pstr(0).fstr();
@@ -109,7 +108,7 @@ describe('HA6 boxes (ha6.md §Boxes)', () => {
   it('HRNS/HRAS references resolve at PEND against the per-pattern inline list (incl. a forward reference); HRAS adds 25', () => {
     // Inline boxes in file order within the pattern: #0 = A (HRNM), #1 = B (HRAT), #2 = C (HRNM), #3 = D (HRAT).
     // Frame 0's HRNS points at #2, which is only defined in frame 1: resolving immediately
-    // would fail, resolving at PEND succeeds (ha6.md §Boxes, "Resolve at PEND anyway").
+    // would fail, resolving at PEND succeeds.
     const buf = buildHa6((w) => {
       w.pstr(4);
       w.fstr().box('HRNM', 0, A).ref('HRNS', 1, 2).box('HRAT', 0, B).fend();
@@ -141,8 +140,8 @@ describe('HA6 boxes (ha6.md §Boxes)', () => {
   });
 });
 
-describe('HA6 tag stream alignment (ha6.md §Tag stream)', () => {
-  it('a PTCN with an odd length leaves the stream unaligned and later tags still parse (Acceptance 1)', () => {
+describe('HA6 tag stream alignment', () => {
+  it('a PTCN with an odd length leaves the stream unaligned and later tags still parse', () => {
     // 0x28 + PSTR(8) = 0x30; PTCN tag + u32 + 5 bytes → next tag at 0x3D (≡ 1 mod 4).
     const buf = buildHa6((w) => {
       w.pstr(5).lenBytes('PTCN', [0x61, 0x62, 0x63, 0x64, 0x65]);
@@ -163,12 +162,12 @@ describe('HA6 tag stream alignment (ha6.md §Tag stream)', () => {
     expect(boxes(f1)).toEqual([[26, B]]);
   });
 
-  it('an unknown tag raises an error naming the tag (ha6.md §Tag stream; ruling 35)', () => {
+  it('an unknown tag raises an error naming the tag', () => {
     const buf = buildHa6((w) => {
       w.pstr(0).fstr().tag('ZZZZ').u32(0).fend().pend();
     });
     expect(() => parseHa6(buf)).toThrow(/ZZZZ/);
-    // S2-1 (ruling 35): the message also holds the byte offset in hex and the current pattern id.
+    // The message also holds the byte offset in hex and the current pattern id.
     const msg = thrownMessage(() => parseHa6(buf));
     expect(msg).toMatch(/0x[0-9a-f]+/i);
     expect(msg).toMatch(/pattern\D{0,3}0\b/i);
@@ -180,9 +179,9 @@ describe('HA6 tag stream alignment (ha6.md §Tag stream)', () => {
   });
 });
 
-describe('HA6 pattern names (ha6.md §Argument table PTT2; ruling 9, 30)', () => {
+describe('HA6 pattern names', () => {
   it('decodes a Shift-JIS PTT2 name, NUL-padded, truncated at the first NUL', () => {
-    // 立ち = 97 A7 82 BF; ★前ダッシュ = 81 9A 91 4F 83 5F 83 62 83 56 83 85 (ha6.md §Golden values names)
+    // 立ち = 97 A7 82 BF; ★前ダッシュ = 81 9A 91 4F 83 5F 83 62 83 56 83 85
     const tachi = [0x97, 0xa7, 0x82, 0xbf];
     const dash = [0x81, 0x9a, 0x91, 0x4f, 0x83, 0x5f, 0x83, 0x62, 0x83, 0x56, 0x83, 0x85];
     const buf = buildHa6((w) => {
@@ -195,7 +194,7 @@ describe('HA6 pattern names (ha6.md §Argument table PTT2; ruling 9, 30)', () =>
   });
 });
 
-describe('HA6 end of stream (ha6.md §Structure; ruling 34; S2-16: makes Acceptance 2 "parses to exactly its end" falsifiable)', () => {
+describe('HA6 end of stream', () => {
   const ok = buildHa6((w) => {
     w.pstr(0).fstr().box('HRNM', 0, A).fend().pend();
   });
@@ -214,7 +213,7 @@ describe('HA6 end of stream (ha6.md §Structure; ruling 34; S2-16: makes Accepta
   });
 });
 
-describe('HA6 stats counters (rulings 29, 30, 37; S2-17: makes the Acceptance 2 counts falsifiable)', () => {
+describe('HA6 stats counters', () => {
   it('counts slot terminations, unnamed non-empty patterns, inline boxes and references exactly', () => {
     const stats = new Ha6Stats();
     const cd = parseHa6(
@@ -232,7 +231,7 @@ describe('HA6 stats counters (rulings 29, 30, 37; S2-17: makes the Acceptance 2 
     expect(stats.tagCounts.PSTR).toBe(5);
     expect(stats.tagCounts.PEND).toBe(5);
     expect(stats.slotsEndedByPend).toBe(5);
-    // Ruling 29 step 2 removed the implicit branch (measured 0 implicit ends), so none here.
+    // No slot ends implicitly (0 were measured), so none here.
     expect(stats.slotsEndedImplicitly).toBe(0);
     expect(stats.nonEmptyWithoutPtt2).toBe(1);
     expect(stats.inlineBoxes).toBe(3); // HRNM + HRAT + HRNM
@@ -240,7 +239,7 @@ describe('HA6 stats counters (rulings 29, 30, 37; S2-17: makes the Acceptance 2 
   });
 });
 
-describe('HA6 slot terminations not kept by ruling 29 step 2 (S2-18)', () => {
+describe('HA6 slots must end with PEND', () => {
   // Measured: every one of the 272000 slots ends with PEND, so only the grammar form is accepted.
   it('a slot holding pattern-items that ends at the next PSTR without PEND is an error', () => {
     const buf = buildHa6((w) => {
@@ -275,18 +274,14 @@ describe('HA6 slot terminations not kept by ruling 29 step 2 (S2-18)', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// S5 tests (docs/checks/phase-1-test-spec.md, "Tests to write now"; ruling 57 as amended for S5).
-// ---------------------------------------------------------------------------
-
 /** A header plus `body` with no "_END": the file ends exactly where `body` stops writing. */
 function truncatedHa6(body: Parameters<typeof buildHa6>[0]): ArrayBuffer {
   const full = buildHa6(body);
   return full.slice(0, full.byteLength - 4);
 }
 
-describe('S5 T1 (F3): truncated HA6 ends in an error (ha6.md §Tag stream; ruling 34)', () => {
-  it('T1a (F3): a frame whose HRNM has only 2 of its 5 argument words before EOF throws an Error naming HRNM and the pattern id', () => {
+describe('truncated HA6 ends in an error', () => {
+  it('a frame whose HRNM has only 2 of its 5 argument words before EOF throws an Error naming HRNM and the pattern id', () => {
     const buf = truncatedHa6((w) => {
       w.pstr(0).fstr().box('HRNM', 0, A).fend().pend(); // a valid pattern first
       w.pstr(321).fstr().tag('HRNM').u32(0).i32(-8); // 2 of 5 words, then EOF
@@ -303,7 +298,7 @@ describe('S5 T1 (F3): truncated HA6 ends in an error (ha6.md §Tag stream; rulin
     expect(msg).toMatch(/\b321\b/);
   });
 
-  it('T1b (F3): a valid stream that ends 2 bytes into a tag (no _END) throws an Error', () => {
+  it('a valid stream that ends 2 bytes into a tag (no _END) throws an Error', () => {
     const full = buildHa6((w) => {
       w.pstr(0).fstr().afst().afgp(0, 1).afed().box('HRNM', 0, A).fend().pend();
     });
@@ -312,8 +307,8 @@ describe('S5 T1 (F3): truncated HA6 ends in an error (ha6.md §Tag stream; rulin
   });
 });
 
-describe('S5 T2 (F4): a huge length prefix ends in an error, not an allocation or a hang (ha6.md §Argument table)', () => {
-  it('T2a (F4): PTCN with n = 0xFFFFFFFF and no further bytes throws an Error naming PTCN', () => {
+describe('a huge length prefix ends in an error, not an allocation or a hang', () => {
+  it('PTCN with n = 0xFFFFFFFF and no further bytes throws an Error naming PTCN', () => {
     const buf = truncatedHa6((w) => {
       w.pstr(4).tag('PTCN').u32(0xffffffff);
     });
@@ -327,7 +322,7 @@ describe('S5 T2 (F4): a huge length prefix ends in an error, not an allocation o
     expect((thrown as Error).message).toContain('PTCN');
   });
 
-  it("T2b (F4): ATGV with n = 0x40000000 inside a frame's ATST block and no further bytes throws an Error naming ATGV", () => {
+  it("ATGV with n = 0x40000000 inside a frame's ATST block and no further bytes throws an Error naming ATGV", () => {
     const buf = truncatedHa6((w) => {
       w.pstr(4).fstr().tag('ATST').tag('ATGV').u32(0x40000000);
     });
@@ -342,10 +337,9 @@ describe('S5 T2 (F4): a huge length prefix ends in an error, not an allocation o
   });
 });
 
-// Phase 2 (docs/design/phase-2-poc.md §Duration and playback; test plan 1): the parser keeps the
-// duration tags it used to skip. ha6.md §Argument table: AFD0–AFD9 take no argument (digit =
+// The parser keeps the duration tags: AFD0–AFD9 take no argument (digit =
 // duration), AFDL takes one word (duration, long form).
-describe('Phase 2: frame duration (ha6.md §Argument table AFD0–AFD9, AFDL)', () => {
+describe('frame duration (AFD0–AFD9, AFDL)', () => {
   it('AFD1–AFD9 set duration to the digit; AFD0 sets 0', () => {
     const buf = buildHa6((w) => {
       w.pstr(0);

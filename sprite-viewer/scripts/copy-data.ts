@@ -1,4 +1,4 @@
-// The one-time sprite data step (dispatch 2026-11-24 §C): copy what the built viewer reads from
+// The one-time sprite data step: copy what the built viewer reads from
 // MBAACC_DATA into an upload folder and write the index.json its HTTP source expects. Run once:
 //
 //   npm run data:copy -- <output folder outside the repo>
@@ -7,7 +7,7 @@
 // the only write and copy calls below target the output folder. Needs Node 22.18 or later (it
 // runs this TypeScript file directly).
 //
-// What it copies is the served set (servedSet in vite.config.ts, 2026-11-27): the files the
+// What it copies is the served set (servedSet in vite.config.ts): the files the
 // characters listed in site-shared/characters.ts read, and nothing else. For each listed
 // character, at each of its Crescent, Full and Half, that is the moon's manifest
 // (`<base>_<N>.txt`), the .HA6 files the manifest names, its .cg sprite sheet and the .pal

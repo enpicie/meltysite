@@ -1,8 +1,7 @@
-// 2026-11-25 (dispatch, bar on one row; readout overlay; tool bars compact). The bar: the palette
-// slot holds its longest text and keeps its width, empty or not; the character field gives way
-// before the empty space does not; the title is the page's h1, visually hidden. The readout: an
-// eye button and the text over the stage's upper right.
-// Rewritten for the sixth review (F2): the CSS is read through test/helpers/css.ts, so a restyle
+// The bar: the palette slot holds its longest text and keeps its width, empty or not; the
+// character field gives way before the empty space does not; the title is the page's h1,
+// visually hidden. The readout: an eye button and the text over the stage's upper right.
+// The CSS is read through test/helpers/css.ts, so a restyle
 // that keeps the behaviour (another unit, a variable, a merged selector, an unrelated value)
 // passes, and a change that breaks it fails. The real widths are measured in the browser.
 import * as fs from 'node:fs';
@@ -49,7 +48,7 @@ describe('the bar', () => {
     expect(css.get('#palette', 'white-space')).toBe('nowrap');
     expect(css.get('#palette', 'font-variant-numeric')).toMatch(/tabular-nums/);
     expect(tag('palette')).toMatch(/class="[^"]*\bmono\b/);
-    // Empty while a character loads: the slot stays (review F4).
+    // Empty while a character loads: the slot stays.
     for (const r of css.rules) if (r.selectors.some((s) => /#palette:empty/.test(s))) expect(r.decls.get('display')).not.toBe('none');
   });
 
@@ -64,7 +63,7 @@ describe('the bar', () => {
   });
 });
 
-describe('compact controls: one token for both tools (2026-11-25, tool bars compact)', () => {
+describe('compact controls: one token for both tools', () => {
   const site = new Sheet(read('../../../site-shared/site.css'));
   const frameData = new Sheet(read('../../../frame-data/web/src/styles.css'));
   const combo = new Sheet(read('../../../site-shared/combobox/combobox.css'));
@@ -75,8 +74,7 @@ describe('compact controls: one token for both tools (2026-11-25, tool bars comp
     expect(value).toBeGreaterThanOrEqual(28);
     expect(value).toBeLessThanOrEqual(32);
     const phone = (p: string[]) => p.some((a) => /max-width/.test(a));
-    // Both must be read before they are compared: two missing readings would compare equal
-    // (seventh review F2).
+    // Both must be read before they are compared: two missing readings would compare equal.
     const phoneTool = site.get(':root', '--tool-control-h', phone);
     const phoneSite = site.get(':root', '--control-h', phone);
     expect(phoneTool, '--tool-control-h on a phone').toBeDefined();

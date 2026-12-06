@@ -1,9 +1,8 @@
-// 2026-11-27 (dispatch, unlisted data not served), on the real game data: the data server and the
-// copy hold only what the characters in site-shared/characters.ts read. Run with
-// `npm run test:data`; with MBAACC_DATA unset every test is skipped (phase 1 ruling 56). Game
-// files are only listed and read, never written.
+// On the real game data: the data server and the copy hold only what the characters in
+// site-shared/characters.ts read. Run with `npm run test:data`; with MBAACC_DATA unset every
+// test is skipped. Game files are only listed and read, never written.
 //
-// b_arc (boss Arcueid) is the unlisted base the dispatch names: the data has b_arc.HA6, .cg and
+// b_arc (boss Arcueid) is the unlisted base: the data has b_arc.HA6, .cg and
 // .pal, which the old single-file `?char` route opened. If a line for it is ever added to the
 // list, the precondition test below fails and says so; pick another unlisted base then.
 import * as fs from 'node:fs';

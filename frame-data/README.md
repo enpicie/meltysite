@@ -58,19 +58,18 @@ real reason in the API's terminal.
 
 ## The page
 
-- The top bar reads: **character · moon · search** (2026-11-25: the visible "Frame data" title
-  is gone, since the sidebar already marks the page; the page's heading is still there for
-  screen readers). Above 720px its controls are the tools' compact height, 30px
+- The top bar reads: **character · moon · search**, with no visible title (the sidebar
+  already marks the page; the page's heading is there for screen readers). Above 720px its controls are the tools' compact height, 30px
   (`--tool-control-h` in `site-shared/site.css`), the same as the sprite viewer's bar; at
   720px and under, where the page is used by touch, they keep the 44px phone height.
-  Above 720px the bar is always one row (2026-11-25): where room runs short, the empty space
+  Above 720px the bar is always one row: where room runs short, the empty space
   goes first, then the search box narrows, down to a floor that still shows a typed input like
   `63214c` whole with the browser's clear button (about 99px in the page font; the floor is
   set in `ch` and `em`, so it follows the font in use). The character field (wide enough for
   "Akiha Tohno (Seifuku)") and the moons keep their size. Where the box is narrower than its
   placeholder, the placeholder is cut off at the box's padding. From an 839px window (with a
-  page scrollbar) every control has the width it had before. At 720px and under the bar wraps
-  as before. The bar is as tall as its contents; it publishes that height as `--toolbar-h`,
+  page scrollbar) every control has its full width. At 720px and under the bar wraps.
+  The bar is as tall as its contents; it publishes that height as `--toolbar-h`,
   which only the "Skip to moves" target reads, so the moves land just below the bar.
   **Character**: a field you can type in, and the only way to pick a character. Focus or
   click it (or press its arrow) to open the whole list, alphabetical by the name shown; type to
@@ -332,7 +331,7 @@ reserving fails on accounts whose unreserved pool would drop below AWS's minimum
 ## Plugging it into the site
 
 - `web/dist/` is a plain static page. Asset paths are relative, so it works under any path
-  (`/frame-data/` or `/`). Fonts come from Google Fonts, the same as the wireframe.
+  (`/frame-data/` or `/`). Fonts come from Google Fonts, the same as the rest of the site.
 - The page is part of the site: `npm run build` at the repo root puts it at `/frame-data/`
   in the root `dist/`, beside the site shell, and `npm run preview` there serves both on one
   origin with this package's fixture API behind `/api`.

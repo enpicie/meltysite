@@ -5,7 +5,7 @@ import { MOON_ICONS } from "../moonIcons.ts";
 
 /**
  * The bar across the top of the tool: character · moon · search. The page's h1 sits
- * here for assistive technology only (visually hidden since 2026-11-25: the sidebar
+ * here for assistive technology only (visually hidden: the sidebar
  * already marks the page). The character field is the one way to pick a character:
  * the shared combobox from site-shared, mounted into the host div below.
  */

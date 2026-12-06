@@ -1,4 +1,4 @@
-// Searchable pattern list (phase-2-poc.md §UI Pattern panel; R6, D9, D10). A plain DOM list:
+// Searchable pattern list. A plain DOM list:
 // the measured lists run to a few hundred rows, so no virtualization. Names are the displayed
 // ones (edited, else the game's: src/names/names.ts withNames); search matches what is shown.
 import type { ComposedPattern } from '../formats/compose';
@@ -15,15 +15,15 @@ export function matches(p: { id: number; name: string }, query: string): boolean
 }
 
 /**
- * The search text after the view changes (caller ruling on acceptance review A9): a character
- * change clears it; a moon change keeps it, like the pattern and frame (R4), so the same
+ * The search text after the view changes: a character
+ * change clears it; a moon change keeps it, like the pattern and frame, so the same
  * filtered moves can be compared across moons.
  */
 export function queryAfter(change: 'character' | 'moon', query: string): string {
   return change === 'character' ? '' : query;
 }
 
-/** The list count: `<N> patterns`, or `<shown> of <N> patterns` while searching (2026-11-21 follow-up). */
+/** The list count: `<N> patterns`, or `<shown> of <N> patterns` while searching. */
 export function countText(shown: number, total: number, query: string): string {
   return query.trim() ? `${shown} of ${total} patterns` : `${total} patterns`;
 }
@@ -88,7 +88,7 @@ export class PatternList {
     }
   }
 
-  /** ↑/↓: previous / next pattern in the filtered list, wrapping (phase 1 ruling 49). */
+  /** ↑/↓: previous / next pattern in the filtered list, wrapping. */
   step(d: number): void {
     const n = this.filtered.length;
     if (n === 0) return;

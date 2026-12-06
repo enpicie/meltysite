@@ -1,13 +1,12 @@
 // @vitest-environment jsdom
 /**
  * The shared character field (combobox/combobox.ts) in a DOM: opening, ordering, keys, picking,
- * leaving without a pick, and the two focus repairs of 2026-11-24 (Tab with the list open, and
+ * leaving without a pick, and two focus cases (Tab with the list open, and
  * typing after a pick). One copy of these tests, here beside the module both tools use.
  *
  * What jsdom cannot do: it has no sequential focus navigation (a Tab key press moves nothing) and
  * no layout (a list is never "taller than its box"). So the real Tab and Shift+Tab behaviour is
- * proved with real key presses in a browser, on /frame-data/ and /sprite-viewer/ (see the repair
- * report); here the Tab cases check what the field itself controls: it does not swallow the key,
+ * proved with real key presses in a browser, on /frame-data/ and /sprite-viewer/; here the Tab cases check what the field itself controls: it does not swallow the key,
  * the list is out of the Tab order, and the blur that Tab causes restores the name and picks nothing.
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -81,7 +80,7 @@ describe("markup and ARIA", () => {
     expect(list().getAttribute("role")).toBe("listbox");
   });
 
-  it("keeps the list out of the Tab order (the cause of the 2026-11-24 Tab bug)", () => {
+  it("keeps the list out of the Tab order", () => {
     // A scrolling box is a Tab stop in Chromium unless it has tabindex -1.
     expect(list().tabIndex).toBe(-1);
     expect(list().getAttribute("tabindex")).toBe("-1");
@@ -192,7 +191,7 @@ describe("typing narrows the list", () => {
   });
 });
 
-// 2026-11-26 (dispatch, character names match): an option can carry other names it is found by.
+// An option can carry other names it is found by.
 describe("other names an option is found by (terms)", () => {
   beforeEach(() => {
     combo.setGroups([

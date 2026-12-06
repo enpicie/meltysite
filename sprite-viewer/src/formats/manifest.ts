@@ -1,17 +1,17 @@
-// Moon project file (`<base>_<N>.txt`) parser (docs/design/phase-2-poc.md §Model: Manifest;
-// §Evidence (a); D24). Pure TypeScript, no DOM. The file is a Shift-JIS INI: `[Section]` lines
+// Moon project file (`<base>_<N>.txt`) parser.
+// Pure TypeScript, no DOM. The file is a Shift-JIS INI: `[Section]` lines
 // and `key = value` lines. The manifest gives the HA6 layer order ([DataFile]), the .cg
 // ([BmpcutFile]) and any .pat ([PAniFile]). Names are kept verbatim: their case often differs
 // from the file on disk, so callers resolve them case-insensitively.
 
 export interface Manifest {
-  /** [System] ProjectName. Informational only; never used for identity (§Evidence a). */
+  /** [System] ProjectName. Informational only; never used for identity. */
   projectName: string;
   /** [DataFile] File00…FileNN in index order = HA6 layer order. */
   dataFiles: string[];
   /** [BmpcutFile] entries; 0 or 1 measured. Callers use the first. */
   cgFiles: string[];
-  /** [PAniFile] entries; recorded, never loaded (R10). */
+  /** [PAniFile] entries; recorded, never loaded. */
   patFiles: string[];
   /** Tolerated oddities, e.g. FileNum ≠ number of FileNN keys, an unknown section. */
   warnings: string[];
@@ -51,7 +51,7 @@ function fileList(section: Map<string, string> | undefined, label: string, warni
 
 /**
  * Parses a manifest. Throws when it has no [DataFile] section or no [DataFile] entries (the
- * manifest is unusable); everything else is tolerated and reported in `warnings` (D24).
+ * manifest is unusable); everything else is tolerated and reported in `warnings`.
  */
 export function parseManifest(buf: ArrayBuffer): Manifest {
   sjis ??= new TextDecoder('shift_jis', { fatal: false });

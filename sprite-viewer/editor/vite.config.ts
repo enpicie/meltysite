@@ -1,7 +1,7 @@
-// The display-text editor's server: `npm run editor` → http://127.0.0.1:5180 (design note
-// §Editor). A Vite dev server bound to 127.0.0.1 only, with the names API (the one thing that
-// writes, and only under names/) and the viewer's read-only game-data middleware, so the editor
-// can list each character's patterns and game names.
+// The display-text editor's server: `npm run editor` → http://127.0.0.1:5180. A Vite
+// dev server bound to 127.0.0.1 only, with the names API (the one thing that writes, and only
+// under names/) and the viewer's read-only game-data middleware, so the editor can list each
+// character's patterns and game names.
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -49,7 +49,7 @@ export default defineConfig(({ mode }) => {
     root: here,
     envDir: repo,
     // Its own dependency cache: the viewer's dev server (which pre-bundles React for the site's
-    // sidebar since 2026-11-24) uses node_modules/.vite, and two servers sharing one cache
+    // sidebar) uses node_modules/.vite, and two servers sharing one cache
     // re-optimize under each other.
     cacheDir: path.join(repo, 'node_modules', '.vite-editor'),
     plugins: [editorApi(path.join(repo, 'names'), (env.MBAACC_DATA ?? '').trim())],

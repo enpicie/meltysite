@@ -1,4 +1,4 @@
-// The viewer's copy of names/*.json (design note §What the viewer shows). Bundled at build time;
+// The viewer's copy of names/*.json. Bundled at build time;
 // in dev, Vite reloads the page when a file changes. No folder or no files: an empty map.
 import { checkNamesText, validKey, type NamesFile } from './names';
 

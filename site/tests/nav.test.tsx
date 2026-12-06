@@ -67,7 +67,7 @@ describe("SiteNav", () => {
       expect(attrs).toContain('target="_blank"');
       expect(attrs).toContain('rel="noopener noreferrer"');
     }
-    // Site links stay in the tab, Events with them since 2026-12-03 (it frames melty.here).
+    // Site links stay in the tab, Events with them (it frames melty.here).
     expect(entry(html, "Learn Melty")).not.toContain("target=");
     expect(entry(html, "Events")).toBe('a class="navlink" href="/events/"');
   });
@@ -93,7 +93,7 @@ describe("SiteNav", () => {
   });
 });
 
-describe("SiteNav's Wiki entry (2026-11-25)", () => {
+describe("SiteNav's Wiki entry", () => {
   afterEach(resetConfig);
 
   it("links to whatever URLS.wiki holds, not today's address", async () => {

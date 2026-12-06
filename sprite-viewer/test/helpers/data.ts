@@ -1,4 +1,4 @@
-// Locating the game data for `npm run test:data` (S1 ruling 56, 58).
+// Locating the game data for `npm run test:data`.
 // Read-only: this module only lists and reads files under MBAACC_DATA.
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -31,7 +31,7 @@ export function readFile(dir: string, name: string): ArrayBuffer {
   return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer;
 }
 
-/** Case-insensitive basename lookup at the top level (doc §Data source). */
+/** Case-insensitive basename lookup at the top level. */
 export function readCi(dir: string, name: string): ArrayBuffer {
   const hit = fs.readdirSync(dir).find((n) => n.toLowerCase() === name.toLowerCase());
   if (!hit) throw new Error(`Not found: ${name} (${dir})`);

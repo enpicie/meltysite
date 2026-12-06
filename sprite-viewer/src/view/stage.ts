@@ -1,11 +1,10 @@
-// Canvas drawing: sprite, boxes, origin (phase-1.md §Rendering; rulings 38–43). The canvas
-// fills its container. One default scale for every move (dispatch 2026-11-23, replacing the
-// per-move fit of 2026-11-21): the stage shows VISIBLE_GAME_HEIGHT game px of height, the origin
+// Canvas drawing: sprite, boxes, origin. The canvas
+// fills its container. One default scale for every move: the stage shows VISIBLE_GAME_HEIGHT
+// game px of height, the origin
 // is centred horizontally and its ground line sits GROUND_Y_FRACTION of the way down, times the
-// zoom multiplier (dispatch 2026-11-22) about the origin (dispatch 2026-11-23 §3: the ground stays
+// zoom multiplier about the origin (the ground stays
 // put at every zoom). Box categories, the origin `+` and
-// the ground line can each be hidden. Draw order, colors, crosshair and missing-sprite rules are
-// phase 1's. paintScene is shared with the PNG export.
+// the ground line can each be hidden. paintScene is shared with the PNG export.
 import type { Box } from '../formats/ha6';
 
 const BACKGROUND = '#2b2b2b';
@@ -17,14 +16,14 @@ const OUTLINE_ALPHA = 0.6;
 
 /**
  * Game px of height the stage shows at zoom ×1: the default scale is the stage height / this.
- * Measured from Noah's chosen zoom (standing Crescent Akiha's 94 px hurt box ≈ 29% of the stage).
+ * Chosen so that a standing Crescent Akiha's 94 px hurt box is about 29% of the stage.
  */
 export const VISIBLE_GAME_HEIGHT = 320;
 /** Where the ground line (origin y = 0) sits at zoom ×1, as a fraction of the stage height from the top. */
 export const GROUND_Y_FRACTION = 0.84;
 
 export interface SlotCategory {
-  /** Short name for the readout (ruling 46). */
+  /** Short name for the readout. */
   name: string;
   rgb: [number, number, number];
 }
@@ -35,7 +34,7 @@ const rgb = (r: number, g: number, b: number): [number, number, number] => [
   Math.round(b * 255),
 ];
 
-/** The 7 legend categories (D21: "special" split into 9–10 and 13–24), ha6.md colors. */
+/** The 7 legend categories ("special" is split into 9–10 and 13–24). */
 export const CATEGORIES: { label: string; slots: string; rgb: [number, number, number] }[] = [
   { label: 'collision', slots: '0', rgb: rgb(1, 1, 1) },
   { label: 'hurt', slots: '1–8', rgb: rgb(0.2, 1, 0.2) },
@@ -58,9 +57,8 @@ export function categoryIndex(slot: number): number {
 }
 
 /**
- * Slot categories and colors from docs/formats/ha6.md §Slot categories (colors as 0–1, scaled
- * with Math.round(v·255), ruling 42). The meanings are an interpretation recorded in ha6.md and
- * are unverified against the game.
+ * Slot categories and colors (colors as 0–1, scaled with Math.round(v·255)). The meanings are
+ * an interpretation, unverified against the game.
  */
 export function slotCategory(slot: number): SlotCategory {
   const c = CATEGORIES[categoryIndex(slot)];
@@ -75,7 +73,7 @@ export interface Rect {
   y2: number;
 }
 
-/** Placed rectangle of a decoded sprite (cg.md §Placing). */
+/** Placed rectangle of a decoded sprite. */
 export function spriteRect(offsetX: number, offsetY: number, s: { x1: number; y1: number; width: number; height: number }): Rect {
   const x = -128 + offsetX + s.x1;
   const y = -224 + offsetY + s.y1;
@@ -93,8 +91,8 @@ export interface Transform {
  * The stage transform for a cssW×cssH view: `scale` (device px per game px) is the stage height
  * over VISIBLE_GAME_HEIGHT, times `zoom`, so it is the same for every move and changes only with
  * the stage height. The origin sits at the horizontal centre and GROUND_Y_FRACTION down at every
- * zoom: zoom scales about the origin, so the ground line never moves (dispatch 2026-11-23 §3). The
- * origin (ox, oy) is rounded to a whole device pixel (ruling 39).
+ * zoom: zoom scales about the origin, so the ground line never moves. The
+ * origin (ox, oy) is rounded to a whole device pixel.
  */
 export function viewTransform(cssW: number, cssH: number, dpr: number, zoom = 1): Transform {
   const h = cssH * dpr;
@@ -104,7 +102,7 @@ export function viewTransform(cssW: number, cssH: number, dpr: number, zoom = 1)
   return { scale, ox, oy };
 }
 
-/** What to draw besides the sprite. `categories[i]` false hides category i's boxes (R7). */
+/** What to draw besides the sprite. `categories[i]` false hides category i's boxes. */
 export interface OverlayFlags {
   categories: readonly boolean[];
   origin: boolean;
@@ -136,7 +134,7 @@ export class Stage {
     this.ctx = ctx;
   }
 
-  /** Current device pixel ratio (read on every redraw, ruling 38). */
+  /** Current device pixel ratio (read on every redraw). */
   get dpr(): number {
     return window.devicePixelRatio || 1;
   }
@@ -183,14 +181,14 @@ export type PaintContext = Pick<
 export function paintScene(ctx: PaintContext, scene: Scene, t: Transform, show: OverlayFlags, w: number, dpr: number): void {
   const { scale: s, ox, oy } = t;
 
-  // 2. ground line: the device-pixel row whose top edge is origin y = 0 (ruling 43)
+  // 2. ground line: the device-pixel row whose top edge is origin y = 0
   if (show.ground) {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.fillStyle = GROUND;
     ctx.fillRect(0, oy, w, 1);
   }
 
-  // 3. sprite at (−128 + offsetX + x1, −224 + offsetY + y1), nearest-neighbour (cg.md §Placing)
+  // 3. sprite at (−128 + offsetX + x1, −224 + offsetY + y1), nearest-neighbour
   if (scene.sprite) {
     ctx.setTransform(s, 0, 0, s, ox, oy);
     ctx.imageSmoothingEnabled = false;
@@ -198,7 +196,7 @@ export function paintScene(ctx: PaintContext, scene: Scene, t: Transform, show: 
     ctx.drawImage(bitmap, -128 + scene.offsetX + x1, -224 + scene.offsetY + y1);
   }
 
-  // 4. boxes, ascending slots so higher slots draw on top (doc §Rendering; rulings 40, 41)
+  // 4. boxes, ascending slots so higher slots draw on top
   for (const [slot, [x1, y1, x2, y2]] of scene.boxes) {
     if (show.categories[categoryIndex(slot)] === false) continue;
     const [r, g, b] = slotCategory(slot).rgb;
@@ -218,7 +216,7 @@ export function paintScene(ctx: PaintContext, scene: Scene, t: Transform, show: 
     }
   }
 
-  // 5. origin crosshair, arms ±8 CSS px, 1 device px wide (ruling 42)
+  // 5. origin crosshair, arms ±8 CSS px, 1 device px wide
   if (show.origin) {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     const arm = Math.round(CROSSHAIR_ARM * dpr);

@@ -33,7 +33,7 @@ describe('a day played end to end', () => {
     expect(reloaded.rows).toEqual(d.rows);
     expect(solved(reloaded)).toBe(true);
 
-    // The game's name on a line of its own, first (Noah, 2026-12-03), then the puzzle number.
+    // The game's name on a line of its own, first, then the puzzle number.
     expect(shareText(reloaded)).toBe('Current Codle\n#17: solved in 2 guesses\n🟩🟩🟥\n🟩🟩🟩');
   });
 
@@ -83,7 +83,7 @@ describe('a day played end to end', () => {
   });
 });
 
-describe('the 10-guess cap (Noah, 2026-12-03: "you\'re forcibly given the answer at that point"; 10 since 2026-12-05)', () => {
+describe('the 10-guess cap: the answer is given at that point', () => {
   const answer = answerFor('akiha:crescent:5A', 9);
   const wrong = akiha('full', 'j.2C');
 

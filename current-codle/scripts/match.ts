@@ -294,7 +294,7 @@ const canName = (character: string, moon: Moon, names: readonly string[]) => nam
 /** A move's own names, from its own entry: the ones it was matched against. */
 const namesOf = (m: MoveResult) => [m.entry.input, ...(m.entry.alts ?? [])];
 const nameableMove = (m: MoveResult) => canName(m.sheet.character, m.sheet.moon, namesOf(m));
-/** Noah's ruling: these moves are never an answer (scripts/omitted-by-ruling.ts). */
+/** These moves are never an answer (scripts/omitted-by-ruling.ts). */
 const ruled = new Set(OMITTED_BY_RULING.map((r) => r.id));
 const moveData: MoveData = {
   moves: stills.map(({ m, id, boxes, kinds }): SourceMove => {

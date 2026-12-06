@@ -1,12 +1,9 @@
-// The palette cycle (Shift+Right / Shift+Left since 2026-11-24; Tab before, per
-// docs/dispatch/2026-11-22-tab-palettes.md, requirement 2): the cycle over the
-// real .pal files, comparing palettes as drawn (docs/dispatch/2026-11-22-palette-dedupe-and-dead-code.md,
-// Noah's ruling: "if theyre identical, count them as 1"). Whose measurement each expectation is:
-// the 44 files × 64 palettes are the controller's (docs/dispatch/2026-11-22-tab-palettes.md), and
-// "43 files × 36, hermes.pal × 1" is the controller's in the dedupe dispatch; the slot-36 case (stored: 37 distinct over 64; drawn: 0–35 over all 64) is the
-// builder's, reported in docs/build-records/2026-11-22-palette-dedupe-report.md and re-measured by
-// the auditor. A mismatch means that source or the code is wrong, so report it, never adjust it
-// away. Skipped with MBAACC_DATA unset. Game files are only listed and read.
+// The palette cycle (Shift+Right / Shift+Left): the cycle over the real .pal files, comparing
+// palettes as drawn, so identical palettes count as one. The expectations are measured from
+// the game's files: 44 files × 64 palettes; 43 files × 36, hermes.pal × 1; and the slot-36 case
+// (stored: 37 distinct over 64; drawn: 0–35 over all 64). A mismatch means the measurement or
+// the code is wrong, so never adjust it away. Skipped with MBAACC_DATA unset. Game files are
+// only listed and read.
 import { describe, expect, it } from 'vitest';
 import { paletteCycle, parsePal } from '../../src/formats/pal';
 import { listByExt, readFile, resolveDataDir } from '../helpers/data';
@@ -16,7 +13,7 @@ if (!dataDir) process.stdout.write('MBAACC_DATA is unset; the palette data tests
 
 const range = (n: number) => Array.from({ length: n }, (_, p) => p);
 
-describe.skipIf(!dataDir)('palette cycle over every .pal (dispatch 2026-11-22)', () => {
+describe.skipIf(!dataDir)('palette cycle over every .pal', () => {
   const files = dataDir ? listByExt(dataDir, '.pal') : [];
 
   it('44 .pal files, each holding 64 palettes', () => {

@@ -1,5 +1,5 @@
-// .HA6 parser: (ArrayBuffer) → CharacterData (docs/formats/ha6.md; doc §Worker; rulings 28–37).
-// Pure TypeScript, no DOM. The tag stream isn't 4-byte aligned (ha6.md §Tag stream), so every
+// .HA6 parser: (ArrayBuffer) → CharacterData.
+// Pure TypeScript, no DOM. The tag stream isn't 4-byte aligned, so every
 // read goes through a DataView at an arbitrary byte offset.
 import { decodeName } from './sjis';
 
@@ -13,8 +13,7 @@ export interface Frame {
   boxes: Map<number, Box>;
   /**
    * Duration in game frames from AFD0–AFD9 (the digit) or AFDL (its word); a later duration tag
-   * in the same frame wins (as ruling 32 does for offsets). Undefined when the frame has none
-   * (phase-2-poc.md §Duration and playback).
+   * in the same frame wins (as with offsets). Undefined when the frame has none.
    */
   duration?: number;
 }
@@ -26,11 +25,11 @@ export interface Pattern {
 }
 
 export interface CharacterData {
-  /** Every non-empty pattern, ascending id (ruling 28). */
+  /** Every non-empty pattern, ascending id. */
   patterns: Pattern[];
 }
 
-/** Optional out-parameter filled by parseHa6 (ruling 37). */
+/** Optional out-parameter filled by parseHa6. */
 export class Ha6Stats {
   /** Occurrences per 4-byte tag. */
   tagCounts: Record<string, number> = {};
@@ -38,19 +37,19 @@ export class Ha6Stats {
   inlineBoxes = 0;
   /** HRNS + HRAS. */
   boxReferences = 0;
-  /** Ruling 29 measurement: slots terminated by PEND. */
+  /** Slots terminated by PEND. */
   slotsEndedByPend = 0;
   /**
-   * Ruling 29: slots ended implicitly by the next PSTR or _END. Measured 0 across all 272 files
+   * Slots ended implicitly by the next PSTR or _END. Measured 0 across all 272 files
    * (every one of the 272000 slots ends with PEND), so the parser follows the grammar and treats
    * that as an error; the field stays so the corpus check keeps reporting it.
    */
   slotsEndedImplicitly = 0;
-  /** Ruling 30 measurement: non-empty patterns with no PTT2. */
+  /** Non-empty patterns with no PTT2. */
   nonEmptyWithoutPtt2 = 0;
-  /** Phase 2 (Q4): frames that end with no AFD0–AFD9/AFDL tag. */
+  /** Frames that end with no AFD0–AFD9/AFDL tag. */
   framesWithoutDuration = 0;
-  /** Phase 2 (Q4): frames carrying two or more duration tags (the last one wins). */
+  /** Frames carrying two or more duration tags (the last one wins). */
   framesWithSeveralDurations = 0;
 }
 
@@ -102,7 +101,7 @@ class Reader {
   }
 }
 
-/** Tag as ASCII if printable, else hex (ruling 35). */
+/** Tag as ASCII if printable, else hex. */
 function showTag(bytes: Uint8Array, at: number): string {
   const b = bytes.subarray(at, Math.min(at + 4, bytes.length));
   const printable = b.length === 4 && b.every((c) => c >= 0x20 && c <= 0x7e);
@@ -113,7 +112,7 @@ function showTag(bytes: Uint8Array, at: number): string {
 // Parse context
 // ---------------------------------------------------------------------------
 
-/** Where a tag may appear (ha6.md §Structure grammar). */
+/** Where a tag may appear. */
 type Scope = 'top' | 'pattern' | 'frame' | 'af' | 'as' | 'at' | 'ef' | 'if';
 
 /** A box slot record: a rectangle, or a reference to the pattern's inline-box list. */
@@ -136,7 +135,7 @@ interface Ctx {
   scopes: Scope[];
   pattern: OpenPattern | null;
   frame: Frame | null;
-  /** Duration tags seen in the open frame (phase 2 stats). */
+  /** Duration tags seen in the open frame. */
   frameDurations: number;
   frameSlots: Map<number, SlotRecord> | null;
   patterns: Pattern[];
@@ -150,10 +149,10 @@ function scope(ctx: Ctx): Scope {
 }
 
 // ---------------------------------------------------------------------------
-// Tag-handler table (ruling 36)
+// Tag-handler table
 // ---------------------------------------------------------------------------
 
-/** Argument shape of a skipped tag (ha6.md §Argument table). */
+/** Argument shape of a skipped tag. */
 type Shape =
   | { words: number } // n 4-byte words
   | { lenBytes: true } // u32 n, then n bytes
@@ -197,7 +196,7 @@ function currentFrame(ctx: Ctx): Frame {
   return ctx.frame!;
 }
 
-/** PEND: resolve references (ha6.md §Boxes: "at PEND") and keep the pattern if non-empty. */
+/** PEND: resolve references and keep the pattern if non-empty. */
 function finishPattern(ctx: Ctx): void {
   const p = ctx.pattern!;
   const stats = ctx.stats;
@@ -230,8 +229,8 @@ function finishPattern(ctx: Ctx): void {
 
 // top level -----------------------------------------------------------------
 
-// ha6.md §Structure: pattern := "PSTR" u32 id ( "PEND" | pattern-item* "PEND" ). Ruling 29's
-// measurement found no slot without PEND, so PSTR and _END are accepted only at top level.
+// pattern := "PSTR" u32 id ( "PEND" | pattern-item* "PEND" ). No slot was found without PEND,
+// so PSTR and _END are accepted only at top level.
 const pstr: Handler = (r, ctx) => {
   const id = r.u32();
   if (ctx.seenIds.has(id)) throw new Error(`repeated pattern id ${id}`);
@@ -255,7 +254,7 @@ def('pattern', ['PTT2'], (r, ctx) => {
   p.hasName = true;
 });
 def('pattern', ['PTCN', 'PDS2'], { lenBytes: true });
-def('pattern', ['PTIT'], { fixed: 32 }); // ruling 30: skipped, not a name
+def('pattern', ['PTIT'], { fixed: 32 }); // skipped, not a name
 def('pattern', ['PLVL', 'PFLG', 'PUPS', 'PDST', 'PSTS'], { words: 1 });
 def('pattern', ['FSTR'], (_r, ctx) => {
   const p = itemOfPattern(ctx);
@@ -283,7 +282,7 @@ def('frame', ['FEND'], (_r, ctx) => {
 
 function setSlot(ctx: Ctx, tag: string, slot: number, rec: SlotRecord): void {
   if (slot > MAX_SLOT) throw new Error(`${tag}: box slot ${slot} > ${MAX_SLOT}`);
-  ctx.frameSlots!.set(slot, rec); // later record for the same slot wins (ruling 33)
+  ctx.frameSlots!.set(slot, rec); // later record for the same slot wins
 }
 
 function inlineBox(shift: number, tag: string): Handler {
@@ -339,20 +338,20 @@ def('af', ['AFOF'], (r, ctx) => {
   f.offsetX = r.i32();
   f.offsetY = r.i32();
 });
-// ha6.md §Frame offset: 7 8 9 → 7, 8, 9; X → 10; 1 2 3 → 11, 12, 13. Last offset tag wins (ruling 32).
+// Frame offset: 7 8 9 → 7, 8, 9; X → 10; 1 2 3 → 11, 12, 13. Last offset tag wins.
 const AFY_VALUES: Record<string, number> = { '7': 7, '8': 8, '9': 9, X: 10, '1': 11, '2': 12, '3': 13 };
 for (const c of ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'X']) {
   def('af', [`AFY${c}`], (_r, ctx) => {
     const v = AFY_VALUES[c];
-    // AFY0 and AFY4–AFY6 never occur and ha6.md gives them no value.
+    // AFY0 and AFY4–AFY6 never occur and have no known value.
     if (v === undefined) throw new Error(`AFY${c} has no documented offset value`);
     const f = currentFrame(ctx);
     f.offsetX = 0;
     f.offsetY = v;
   });
 }
-// ha6.md §Argument table: AFD0–AFD9 carry no argument (digit = duration); AFDL has one word
-// (duration, long form). Phase 2 keeps the value; a later duration tag in the frame wins.
+// AFD0–AFD9 carry no argument (digit = duration); AFDL has one word
+// (duration, long form). The value is kept; a later duration tag in the frame wins.
 function setDuration(ctx: Ctx, v: number): void {
   currentFrame(ctx).duration = v;
   ctx.frameDurations++;

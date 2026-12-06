@@ -1,4 +1,4 @@
-/* The site's views, from design/wireframe.html. Tokens, base, sidebar and shell are in
+/* The site's views. Tokens, base, sidebar and shell are in
    site-shared/site.css, imported first. */
 #content { outline: none; }
 
@@ -26,7 +26,7 @@
 a.big, button.big { cursor: pointer; }
 a.big:hover, button.big:hover { border-color: var(--accent); color: var(--accent); }
 .big.fill { background: var(--accent-fill); border-color: var(--accent-fill); color: var(--accent-ink); }
-/* The filled button had no hover: it deepens (and keeps its white text, 6:1 or more). */
+/* The filled button deepens on hover (and keeps its white text, 6:1 or more). */
 a.big.fill:hover, button.big.fill:hover { color: var(--accent-ink); background: var(--accent-fill-hover); border-color: var(--accent-fill-hover); }
 
 /* ---- the modal (Modal.tsx: the Download and Discord modals, native <dialog>): a framed box on --panel ---- */
@@ -35,7 +35,7 @@ a.big.fill:hover, button.big.fill:hover { color: var(--accent-ink); background: 
   /* Top-anchored, not centred: switching to a shorter region mustn't move the tabs. */
   margin: min(10vh, 80px) auto auto;
   padding: 0; overflow: hidden; color: var(--ink); text-align: left;
-  /* --edge, not ink (2026-11-25): the frame is quieter than what it holds; ink outlines are for the big buttons. */
+  /* --edge, not ink: the frame is quieter than what it holds; ink outlines are for the big buttons. */
   background: var(--panel); border: 1px solid var(--edge);
 }
 .modal::backdrop { background: rgb(0 0 0 / .65); }
@@ -76,16 +76,16 @@ a.big.fill:hover, button.big.fill:hover { color: var(--accent-ink); background: 
 .tab[aria-selected="true"] { color: var(--ink); border-color: var(--accent); box-shadow: inset 0 -3px 0 var(--accent); }
 
 /* ---- inner page: one centred column ----
-   No box of its own (2026-12-02, UI refinement, N1 of the 2026-11-25 review): it is the only
+   No box of its own: it is the only
    group on the page and the sidebar edge already sets it apart, so a border and fill around it
-   grouped nothing, and at 375px its border and padding took about 70px of line width. The
-   rows inside keep their borders. */
+   would group nothing, and at 375px its border and padding would take about 70px of line width.
+   The rows inside keep their borders. */
 .panel {
   width: 100%; max-width: 640px; text-align: left;
   display: grid; gap: 18px;
 }
 /* A panel of bands may run wider than a panel of prose; the prose inside it stays bounded
-   by .panel p (docs/events-resources-design.md, section 6). */
+   by .panel p. */
 .panel.wide { max-width: 1040px; }
 .panel h1 { font-size: 22px; letter-spacing: .12em; text-transform: uppercase; }
 .panel p { max-width: 60ch; }
@@ -131,7 +131,7 @@ details .stack { padding: 0 14px 12px; }
 }
 
 /* ---- the resources page (pages/Learn.tsx): what fills a card's media slot, and the modal's
-   player and image (docs/events-resources-design.md, 2026-12-02 amendment). Each thumbnail
+   player and image. Each thumbnail
    fills the slot edge to edge; what it shows says what kind of thing the card is. ---- */
 .thumb { position: absolute; inset: 0; display: block; overflow: hidden; }
 .thumb img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; }
@@ -177,43 +177,17 @@ details .stack { padding: 0 14px 12px; }
 /* An entry's second line holds a whole address, which may break anywhere on a phone. */
 .more { overflow-wrap: anywhere; }
 
-/* ---- the shared signboard components (SectionBand, SubGroup, ItemCard, ItemRow,
-   FilterPills), built for the events page and kept when it left this repo on 2026-12-02 for
-   the resources page (docs/events-resources-design.md, section 3). The resources page uses
-   SectionBand, SubGroup and ItemCard; ItemRow and FilterPills are unused, and kept by Noah's
-   ruling. Only the tokens above: no new colours. ---- */
+/* ---- the shared components the resources page is built from (SectionBand, SubGroup,
+   ItemCard). Only the tokens above: no new colours. ---- */
 
-/* The pills: one row that filters the scroll below them. Dimmed where a group has nothing,
-   and still selectable, so it is never a wasted click. */
-.pills { display: flex; flex-wrap: wrap; gap: 6px; }
-.pill {
-  cursor: pointer; background: var(--stage); border: 1px solid var(--edge); padding: 7px 12px;
-  min-height: var(--control-h); /* 38px; 44px on a phone */
-  display: inline-flex; align-items: center; gap: 6px;
-  font-size: 13px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted);
-}
-.pill:hover { color: var(--ink); }
-.pill[aria-checked="true"] { color: var(--ink); border-color: var(--accent); box-shadow: inset 0 -3px 0 var(--accent); }
-.pill-count { font-variant-numeric: tabular-nums; color: var(--muted); }
-.pill[aria-checked="true"] .pill-count { color: var(--ink); }
-/* Not a colour of its own: the same pill, drawn as an empty one. This was a blanket
-   opacity: .55 until 2026-12-01, which composited the label and the border along with
-   the rest of the control: the label landed at 3.04:1 where SC 1.4.3 asks 4.5, and the
-   border at 1.80:1 where SC 1.4.11 asks 3. A dashed edge says the same thing with the
-   label at --muted and the border at --edge, both at full strength. Picking it lifts the
-   dimming: once it is the one you chose, it is no longer the click you were being warned
-   off, so its edge is drawn as solid as any other. */
-.pill.empty { border-style: dashed; }
-.pill.empty[aria-checked="true"] { border-style: solid; }
-
-/* A band: a bounded region of the page, with its tag on the top edge (Noah's ruling,
-   2026-12-01, design section 9). Its border bounds it, and it is --line and not --edge on
+/* A band: a bounded region of the page, with its tag on the top edge. Its border bounds it,
+   and it is --line and not --edge on
    purpose: the cards inside it are --edge, and a box at that strength around them would compete
-   with the thing it contains. (The panel around the bands has had no box of its own since
-   2026-12-02, so the band's --stage fill is the page's.) The tag takes --panel, so it reads as
+   with the thing it contains. (The panel around the bands has no box of its own, so the band's
+   --stage fill is the page's.) The tag takes --panel, so it reads as
    a strip laid on the band's top edge rather than a row inside it, and the dots sit at the
-   corner the device wants them at. The body is where banner art can go later (section 7) without anything here committing
-   to it. */
+   corner the device wants them at. The body is where banner art can go without anything here
+   committing to it. */
 .bands { display: grid; gap: 28px; }
 .band { display: grid; background: var(--stage); border: 1px solid var(--line); }
 .band-tag { display: flex; align-items: center; gap: 10px; padding: 8px 14px; background: var(--panel); border-bottom: 1px solid var(--line); }
@@ -228,17 +202,15 @@ details .stack { padding: 0 14px 12px; }
    nothing in it has no label (SubGroup.tsx renders nothing at all). */
 .subgroup { display: grid; gap: 8px; }
 .subgroup-label { font-family: var(--display); font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
-/* Cards go two-up where there is room for two; a row always takes the whole line. */
+/* Cards go two-up where there is room for two. */
 .subgroup-items { display: flex; flex-wrap: wrap; gap: 10px; }
 
-/* A card and a row: the button that opens the item's modal. */
-.item-card, .item-row {
+/* A card: the button that opens the item's modal. */
+.item-card {
   cursor: pointer; text-align: left; min-width: 0; display: grid; border: 1px solid var(--edge);
 }
-.item-row { flex: 1 1 100%; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 14px; padding: 12px 14px; background: var(--stage); }
-/* The card (2026-12-02 amendment, Noah: "image thumbnail taking the right side (flush with
-   borders, not a smaller box inside card)"): its words, then its media, which runs the card's
-   full height against the right border. At least 16:9 tall, so a thumbnail is never a strip. */
+/* The card: its words, then its media, which runs the card's
+   full height against the right border, flush with it. At least 16:9 tall, so a thumbnail is never a strip. */
 .item-card {
   --item-media-w: 208px;
   flex: 1 1 420px; grid-template-columns: minmax(0, 1fr) var(--item-media-w);
@@ -248,7 +220,7 @@ details .stack { padding: 0 14px 12px; }
 .item-card.wide { flex-basis: 100%; }
 .item-card .item-text { padding: 12px 14px; align-content: center; }
 .item-card .item-media { display: block; position: relative; overflow: hidden; border-left: 1px solid var(--edge); }
-.item-card:hover, .item-row:hover { border-color: var(--accent); background: var(--hover); }
+.item-card:hover { border-color: var(--accent); background: var(--hover); }
 /* The media slot: a bare slot that imposes no ratio and paints nothing — not a frame, just a
    place to put something. A page's own content sizes and frames whatever goes here, so the
    card's first column takes the width that content asks for, and cards still line up because
@@ -263,58 +235,25 @@ details .stack { padding: 0 14px 12px; }
 /* An 80-character name with no spaces still wraps, on a card and in the modal's heading. */
 .item-heading { font-family: var(--display); letter-spacing: .06em; text-transform: uppercase; overflow-wrap: anywhere; }
 .item-sub { font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
-/* The description matters more than the author (Noah, 2026-12-03): the description sits right
+/* The description matters more than the author: the description sits right
    under the title in --ink, and who made it goes quieter at the foot in .item-sub's --muted. */
 .item-byline { margin-top: 4px; }
-/* On the card the title is written as Noah wrote it, not in capitals. */
+/* On the card the title is written as given, not in capitals. */
 .item-card .item-heading { font-size: 16px; letter-spacing: .02em; text-transform: none; }
-/* The clamped description (section 3, two lines since 2026-12-02): the item's own words, at
+/* The clamped description: the item's own words, at
    most two lines at every width, ellipsised where they run over; the whole text is in the
    modal. overflow-wrap breaks a long unbroken token inside the two lines rather than letting it
    widen the card. */
 .item-blurb { font-size: 13px; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
-.item-meta { display: grid; gap: 4px; justify-items: end; text-align: right; }
-/* --line-soft, a step quieter than the card's own --edge: the badge sits inside a boundary
-   that is already drawn, and its own word is what carries its meaning, so its edge only has
-   to separate it from the text beside it. (Stated on its own terms as of 2026-12-02: this
-   comment had twice gone stale by explaining itself through a neighbour's paint.) */
-.item-badge { font-family: var(--display); font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); border: 1px solid var(--line-soft); padding: 2px 6px; }
-.item-note { font-size: 12px; letter-spacing: .06em; color: var(--muted); }
 
 /* ---- narrow: a card takes the whole line rather than sitting two-up ---- */
 @media (max-width: 900px) {
   .item-card { flex-basis: 100%; }
 }
-/* A phone: the pills scroll sideways in one row instead of wrapping onto several, and the
-   badge and the note sit under the name rather than squeezing it. */
-@media (max-width: 720px) {
-  .pills { flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain; padding-bottom: 4px; }
-  .pill { flex: 0 0 auto; }
-  /* The strip hid up to two thirds of itself here and said nothing about it (2026-12-01).
-     An edge with pills past it fades out, so the strip reads as continuing past it, and the
-     fade is only ever on an edge FilterPills has measured content past — data-more, set from
-     the strip's own scroll position — so it never says there is more where there is not.
-     Costs no height, and needs neither a scrollbar nor a hover, so a phone gets it too.
-     scroll-padding keeps the fade off a pill the arrow keys have just moved focus to: the
-     browser scrolls it the extra 24px clear of the edge instead of under the fade.
-     A mask reads a gradient's alpha, never its colour: the black is "keep this", the
-     transparent end is "fade this out". No colour of any kind is added here. */
-  .pills {
-    scroll-padding-inline: 24px;
-    --fade-end: linear-gradient(to right, #000 calc(100% - 24px), transparent);
-    --fade-start: linear-gradient(to right, transparent, #000 24px);
-    --fade-both: linear-gradient(to right, transparent, #000 24px, #000 calc(100% - 24px), transparent);
-  }
-  .pills[data-more="end"] { -webkit-mask-image: var(--fade-end); mask-image: var(--fade-end); }
-  .pills[data-more="start"] { -webkit-mask-image: var(--fade-start); mask-image: var(--fade-start); }
-  .pills[data-more="start end"] { -webkit-mask-image: var(--fade-both); mask-image: var(--fade-both); }
-}
 /* A phone: the card stays a card, its media narrower. */
 @media (max-width: 560px) {
   .item-card { --item-media-w: 112px; }
   .item-card .item-text { padding: 10px 12px; }
-  .item-row .item-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; text-align: left; }
-  .item-row { grid-template-columns: minmax(0, 1fr); }
   .item-media { gap: 6px; }
 }
 

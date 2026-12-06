@@ -76,7 +76,7 @@ function lastButtonFit(typed: string, inputs: readonly string[], answerInput: st
  *   for step (steps.ts: `236A~236C` fits `236A/B~236X`);
  * - yellow when its first step fits the answer's first step (`236A~214A` against
  *   `236A/B~236X`), or its last button fits the answer's last button, whatever the directions
- *   (`5B` against `2B`, `5C` against `5[C]`; Noah, 2026-12-05);
+ *   (`5B` against `2B`, `5C` against `5[C]`);
  * - red otherwise (`2A` against `2B`).
  * `names` gives the moves the guess names (as the frame data bot reads it), whose inputs the last
  * button is read from when the typed move has none that reads (lastButtonFit).

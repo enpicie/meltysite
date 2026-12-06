@@ -1,5 +1,5 @@
-// Name decoding for HA6 pattern names (ha6.md §Header 0x1F, PTT2) and CG image filenames
-// (cg.md §Image record; ruling 24). Rulings 9: truncate at the first NUL, decode non-fatally.
+// Name decoding for HA6 pattern names (header 0x1F, PTT2) and CG image filenames.
+// Truncate at the first NUL, decode non-fatally.
 
 let sjis: TextDecoder | null = null;
 let utf8Decoder: TextDecoder | null = null;

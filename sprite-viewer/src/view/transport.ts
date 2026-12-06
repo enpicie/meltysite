@@ -1,9 +1,6 @@
-// Transport bar and keyboard map (phase-2-poc.md §UI Transport, §Keyboard shortcuts; R8, R9,
-// D22). 2026-11-21 (design note §Space, §Removed): Space plays and pauses everywhere except in a
-// text field; the loop, speed and zoom controls and their keys are gone. 2026-11-22 (dispatch, Tab
-// cycles palettes): Tab and Shift+Tab stepped the palette. 2026-11-22 (dispatch, zoom and export):
-// + (=, numpad +) and - (numpad -) zoom, under the same rule as Space. 2026-11-24 (dispatch,
-// palette keys): Tab and Shift+Tab are the browser's again; Shift+Right / Shift+Left step the
+// Transport bar and keyboard map. Space plays and pauses everywhere except in a
+// text field. + (=, numpad +) and - (numpad -) zoom, under the same rule as Space. Tab and
+// Shift+Tab are the browser's; Shift+Right / Shift+Left step the
 // palette, and Space on a focused button or checkbox presses it instead of playing.
 import { el, keepFocus } from './dom';
 
@@ -27,7 +24,7 @@ export type Action =
   | 'search'
   | 'escape';
 
-/** The keyboard map (D22). Keys are KeyboardEvent.key values. */
+/** The keyboard map. Keys are KeyboardEvent.key values. */
 export const KEYMAP: Record<string, Action> = {
   ArrowLeft: 'prevFrame',
   ArrowRight: 'nextFrame',
@@ -83,7 +80,7 @@ export function isPressable(t: KeyTarget | null | undefined): boolean {
  * everywhere except in a text field (a focused button, checkbox or slider included; on the
  * slider that keeps it from moving too). Space plays and pauses except in a text field and on a
  * button or checkbox, which Space presses instead, so no key press does two things.
- * Other keys are ignored in an INPUT, SELECT or TEXTAREA (phase 1 ruling 50).
+ * Other keys are ignored in an INPUT, SELECT or TEXTAREA.
  */
 export function actionFor(e: { key: string; shiftKey?: boolean; ctrlKey?: boolean; altKey?: boolean; metaKey?: boolean }, target: KeyTarget | null | undefined): Action | null {
   if (e.ctrlKey || e.altKey || e.metaKey) return null;
@@ -103,8 +100,7 @@ export function actionFor(e: { key: string; shiftKey?: boolean; ctrlKey?: boolea
 /**
  * Is `t` in the site's own chrome around the viewer: the shared sidebar (`.side`, its links and
  * Menu button) or the skip link? There the page's shortcuts stand aside and the browser's keys
- * apply, so Space or Enter presses what is focused and the arrows do nothing to the viewer
- * (dispatch 2026-11-24, sprite viewer into the shell).
+ * apply, so Space or Enter presses what is focused and the arrows do nothing to the viewer.
  */
 export function isSiteChrome(t: { closest?(selector: string): unknown } | null | undefined): boolean {
   return Boolean(t?.closest?.('.side, .skip-link'));

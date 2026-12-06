@@ -1,8 +1,5 @@
-// Phase 2 (docs/design/phase-2-poc.md §UI Pattern panel, Transport, §Keyboard shortcuts; R6, R8,
-// D22): the pure parts of the UI — search matching, the keyboard map, overlay toggles.
-// 2026-11-21 (design note §Space, §Overlay toggles, §Removed): Space everywhere but text fields;
-// the speed steps (D14) went with the speed control, and the l [ ] f + - keys with their controls.
-// 2026-11-22 (dispatch, zoom): + = - come back as zoom keys, under the same rule as Space.
+// The pure parts of the UI: search matching, the keyboard map, overlay toggles.
+// Space works everywhere but text fields; + = - are zoom keys, under the same rule as Space.
 import * as fs from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { allShown, toggleAll, toggleBoxes } from '../../src/view/controls';
@@ -28,8 +25,8 @@ describe('pattern search: id prefix or case-insensitive name substring', () => {
   });
 });
 
-describe('keyboard map (D22)', () => {
-  it('has every key the doc names', () => {
+describe('keyboard map', () => {
+  it('has every mapped key', () => {
     const want: Record<string, string> = {
       ArrowLeft: 'prevFrame',
       ArrowRight: 'nextFrame',
@@ -49,13 +46,12 @@ describe('keyboard map (D22)', () => {
     for (const [k, a] of Object.entries(want)) expect(KEYMAP[k], k).toBe(a);
   });
 
-  it('no longer maps the removed loop and speed keys', () => {
-    // Oracle corrected, not weakened: + = - left this list because the 2026-11-22 dispatch maps
-    // them to zoom again (tested below); _ stays unmapped.
+  it('does not map the loop and speed keys', () => {
+    // + = - are not in this list because they map to zoom (tested below); _ stays unmapped.
     for (const k of ['l', 'L', '[', ']', 'f', 'F', '_']) expect(KEYMAP[k], k).toBeUndefined();
   });
 
-  it('is ignored in INPUT, SELECT and TEXTAREA except Esc (phase 1 ruling 50)', () => {
+  it('is ignored in INPUT, SELECT and TEXTAREA except Esc', () => {
     for (const tagName of ['INPUT', 'SELECT', 'TEXTAREA']) {
       expect(actionFor({ key: 'ArrowLeft' }, { tagName })).toBeNull();
       expect(actionFor({ key: '/' }, { tagName })).toBeNull();
@@ -76,10 +72,8 @@ describe('keyboard map (D22)', () => {
   });
 });
 
-describe('Space plays and pauses, except in a text field and on a control it presses (2026-11-21, 2026-11-24)', () => {
-  // Oracle corrected twice, never weakened. 2026-11-21 made a focused button play/pause on Space.
-  // 2026-11-24 (dispatch, palette keys, requirement 5): Tab now reaches buttons and the checkbox,
-  // so Space presses them and does not also play or pause.
+describe('Space plays and pauses, except in a text field and on a control it presses', () => {
+  // Tab reaches buttons and the checkbox, so Space presses them and does not also play or pause.
   it('on the body, a select, the pattern list and a range slider', () => {
     expect(actionFor({ key: ' ' }, { tagName: 'BODY' })).toBe('playPause');
     expect(actionFor({ key: ' ' }, { tagName: 'SELECT' })).toBe('playPause');
@@ -115,7 +109,7 @@ describe('Space plays and pauses, except in a text field and on a control it pre
   });
 });
 
-describe('overlay toggles (2026-11-21 §Overlay toggles)', () => {
+describe('overlay toggles', () => {
   const on = { categories: [true, true, true, true, true, true, true], origin: true, ground: true };
   const off = { categories: [false, false, false, false, false, false, false], origin: false, ground: false };
 
@@ -148,7 +142,7 @@ describe('overlay toggles (2026-11-21 §Overlay toggles)', () => {
   });
 });
 
-describe('search text across a view change (acceptance review A9, caller ruling)', () => {
+describe('search text across a view change', () => {
   it('a character change clears the search', () => {
     expect(queryAfter('character', '12')).toBe('');
     expect(queryAfter('character', 'ジャンプ')).toBe('');
@@ -161,7 +155,7 @@ describe('search text across a view change (acceptance review A9, caller ruling)
   });
 });
 
-describe('transport buttons (acceptance review A2)', () => {
+describe('transport buttons', () => {
   // The markup is the source of truth for the order, glyphs and labels; read it as text.
   const html = fs.readFileSync(new URL('../../index.html', import.meta.url), 'utf8');
   const buttons = [...html.matchAll(/<button id="(t-(?:first|prev|play|next|last))"[^>]*aria-label="([^"]+)"[^>]*>([^<]*)<\/button>/g)].map(
@@ -190,7 +184,7 @@ describe('transport buttons (acceptance review A2)', () => {
   });
 });
 
-describe('pattern count (2026-11-21 follow-up)', () => {
+describe('pattern count', () => {
   it('reads "<N> patterns", with no mention of the hidden empty ones', () => {
     expect(countText(270, 270, '')).toBe('270 patterns');
     expect(countText(270, 270, '   ')).toBe('270 patterns');
@@ -201,7 +195,7 @@ describe('pattern count (2026-11-21 follow-up)', () => {
   });
 });
 
-describe('overlay toggles header (2026-11-21 follow-up)', () => {
+describe('overlay toggles header', () => {
   const html = fs.readFileSync(new URL('../../index.html', import.meta.url), 'utf8');
   it('a "Toggle Views" heading sits first in the overlays section, above the toggles', () => {
     const section = html.match(/<section id="overlays"[^>]*>([\s\S]*?)<\/section>/);
@@ -212,9 +206,7 @@ describe('overlay toggles header (2026-11-21 follow-up)', () => {
   });
 });
 
-describe("palette keys: Shift+Right / Shift+Left; Tab is the browser's (2026-11-24)", () => {
-  // Oracle corrected: Noah moved palettes off Tab (dispatch 2026-11-24-palette-keys.md). These
-  // replace the 2026-11-22 tests that had Tab / Shift+Tab step the palette.
+describe("palette keys: Shift+Right / Shift+Left; Tab is the browser's", () => {
   const notText = [null, { tagName: 'BODY' }, { tagName: 'BUTTON' }, { tagName: 'SELECT' }, { tagName: 'OL' }, { tagName: 'INPUT', type: 'range' }, { tagName: 'INPUT', type: 'checkbox' }];
   const text = [{ tagName: 'INPUT', type: 'search' }, { tagName: 'INPUT', type: 'text' }, { tagName: 'INPUT' }, { tagName: 'TEXTAREA' }, { tagName: 'DIV', isContentEditable: true }];
 
@@ -278,7 +270,7 @@ describe("palette keys: Shift+Right / Shift+Left; Tab is the browser's (2026-11-
   });
 });
 
-describe("the site's sidebar keeps its own keys (2026-11-24, sprite viewer into the shell)", () => {
+describe("the site's sidebar keeps its own keys", () => {
   // A stand-in element: `closest` answers for the selectors its ancestors would match.
   const inside = (...matches: string[]) => ({
     closest: (selector: string) => (selector.split(',').some((s) => matches.includes(s.trim())) ? {} : null),

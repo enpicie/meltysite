@@ -1,9 +1,8 @@
-// Narrow screens (dispatch 2026-11-25, narrow-screen notice): at the cut-off and under the notice
-// shows and the viewer doesn't start; above, the viewer as before. The decision is
-// src/view/narrow.ts; the notice is CSS (src/style.css) and markup (index.html), read as text.
-// Corrected 2026-11-25 (dispatch, tool bars compact): the cut-off moved from the site's 720px
-// sidebar fold to 900px, where the viewer's bar fits one row (Noah's ruling: the notice shows
-// wherever the bar would wrap). The tests take the cut-off from NARROW_QUERY rather than a number.
+// Narrow screens: at the cut-off and under, the notice shows and the viewer doesn't start;
+// above, the viewer runs. The decision is src/view/narrow.ts; the notice is CSS (src/style.css)
+// and markup (index.html), read as text. The cut-off is 900px, where the viewer's bar fits one
+// row: the notice shows wherever the bar would wrap. The tests take the cut-off from
+// NARROW_QUERY rather than a number.
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -98,8 +97,8 @@ describe('does the viewer start, and are its keys live', () => {
 
 describe('the notice on the page (index.html)', () => {
   const html = read('../../index.html');
-  // The wording is a placeholder Noah will replace (fifth review F1): read it from the markup,
-  // never as a literal, so the tests hold for whatever line is there.
+  // The wording can change: read it from the markup, never as a literal, so the tests hold
+  // for whatever line is there.
   const NOTE_RE = /<p id="narrow-note"[^>]*>([\s\S]*?)<\/p>/;
   const noteText = (s: string) => NOTE_RE.exec(s)?.[1].trim() ?? null;
 

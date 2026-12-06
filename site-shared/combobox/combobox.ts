@@ -1,8 +1,8 @@
 // The character field: an editable combobox with list autocomplete (WAI-ARIA Authoring Practices
-// pattern), in plain TypeScript with no framework (dispatch 2026-11-24, "The character field").
+// pattern), in plain TypeScript with no framework.
 // It builds its own markup inside a host element, takes its options as groups, and tells the host
 // which value was picked. The React frame data page can mount it from a ref in an effect, the
-// same way (see the report), so the folder has no import from the rest of the viewer.
+// same way, so the folder has no import from the rest of the viewer.
 //
 // Behaviour in one place:
 //  - Focus, a click or the arrow opens the whole list, alphabetical, with the current option

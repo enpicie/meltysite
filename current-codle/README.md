@@ -12,9 +12,6 @@ not at all when it stands for several that disagree. A day takes up to 10 guesse
 the player can give up and see the answer, and after the 10th it is shown. Plain TypeScript with
 the site's shared sidebar mounted on its page, like the sprite viewer.
 
-It was ported from the proof of concept in the `meltyhitboxgame` repo; the game and everything
-that builds its data are here now.
-
 ## How a day gets its answer
 
 Nothing is picked when the page runs. Every answer is put in a queue ahead of time, and the page
@@ -22,8 +19,7 @@ counts.
 
 - **An answer is a group of moves** whose stills have the same attack boxes (Akiha's and V. Akiha's
   Crescent and Half 5B are one answer). A guess naming any move of the group is right,
-  including a move of the group that is never an answer itself (Noah: keep the look-alike
-  grading as it is).
+  including a move of the group that is never an answer itself.
 - **The queue** lists every answer in the order it is played. An answer's place in it is its
   **puzzle number**.
 - **The page** counts the days since the launch day (`LAUNCH` in `src/daily.ts`; puzzle #1 is
@@ -33,8 +29,7 @@ counts.
   and the valid guesses (62 KB). A page left open past midnight keeps the day it loaded with
   until it is reloaded.
 - **A pass** plays every group once, so no move comes up twice in a pass, alone or with its
-  group. When every group has been played the next pass begins, in a different order (Noah,
-  2026-12-04: "Repeat in new order"). With 662 groups a pass is 662 days.
+  group. When every group has been played the next pass begins, in a different order. With 662 groups a pass is 662 days.
 - **What a day on the player's own calendar costs:** the same move is live somewhere in the
   world for about 50 hours rather than 24 (from midnight at UTC+14 to midnight at UTC-12), so a
   player ahead can tell the answer to one behind. A player's day is at most one ahead of the UTC
@@ -47,8 +42,7 @@ counts.
 `npm run match` builds the move data: one file holding every move of every character and moon in
 the frame data, each with its still (the boxes of the frame its frame data image shows), whether
 it can be an answer, the look-alike groups, and every move name a guess can use. Beside it, the
-record of what is omitted. Noah, 2026-12-04: "good reasonable reliable answers > complete set of
-every move... i just need a record so if asked, i have answers".
+record of what is omitted.
 
 1. `npm run match:images` downloads each image the frame data names (the full-size original of
    its thumbnail) into `match-report/images/<h>/<hh>/<name>`, the wiki's own folders, so two
@@ -74,8 +68,8 @@ every move... i just need a record so if asked, i have answers".
    drawn in two colour schemes: read in one, it is read only in part.
    - **Two drawings: on the lines, and one pixel in.** Most images draw every box on the frame's
      own lines. Some draw the attack boxes one image pixel in at the top and the right, and every
-     other box on its lines. Measured by the audit of 2026-12-05, each side of each box of every
-     matched still against its image's pixels: on the 88 images matched one pixel in (155 moves,
+     other box on its lines. Checked against each matched still's image pixels, each side of
+     each box: on the 88 images matched one pixel in (155 moves,
      13 characters, Hime's among them) all 298 attack boxes lie exactly so, and every hurt and
      collision box on its lines; on the 722 images matched on the lines, no side of any box is one
      pixel off. When no frame matches an image on the lines, the frames are drawn one pixel in
@@ -86,8 +80,7 @@ every move... i just need a record so if asked, i have answers".
    image shows, and its own frame data entry's names and image (an input listed twice in one file
    gets `#2`, `#3` on its id, and keeps its own picture). A move **can be an answer** when it
    matched, its still shows at least one hurt box (green, slots 1 to 8) and at least one attack
-   box (red, slots 25 to 32) (Noah, 2026-12-04: "we need both a hurtbox and a hitbox i.e. green
-   and red"), a guess can name it, and it is not omitted by ruling (below). Two moves **look
+   box (red, slots 25 to 32), a guess can name it, and it is not omitted by ruling (below). Two moves **look
    alike** when the attack boxes on their stills are the same colour, size and place; they are
    one answer. The rules for all of this are `scripts/match-rules.ts` and `scripts/moves.ts`.
 4. Beside it, `<name>-omitted.json` (`move-data-omitted.json`): every move that is never an
@@ -99,7 +92,7 @@ every move... i just need a record so if asked, i have answers".
    closer), and `omitted.html`. Serve that folder's root with any static file server to read
    them.
 
-**Omitted by ruling.** `scripts/omitted-by-ruling.ts` lists moves Noah ruled are never an
+**Omitted by ruling.** `scripts/omitted-by-ruling.ts` lists moves that are never an
 answer, each with the other character's omitted move it is tied to and the kind of tie: moves
 whose still a frame in another character's files draws exactly, where that character has an
 omitted move tied to the same frame, so a player naming that move would be marked wrong. It is a
@@ -163,8 +156,7 @@ CODLE_DATA=C:\path\to\meltysite\current-codle\data
 - The same record, move data and day always give the same queue: the order comes from a hash of
   each group's id and the pass, not from a random number.
 
-**The launch day** is 2026-12-05 (`LAUNCH`; Noah, 2026-12-05: "today will be the release day"),
-and the local folder was built for it that day. The record holds that day: a build with a
+**The launch day** is 2026-12-05 (`LAUNCH`). The record holds that day: a build with a
 different `LAUNCH` stops, because changing it would renumber days already played.
 
 **Checking it is intact:** `npm run answers:check` checks the folder against the record: every
@@ -186,14 +178,14 @@ the launch day it says when the game starts.
 
 ### The data pipeline
 
-By hand, on purpose (Noah, 2026-12-04): the data changes rarely, so no release or pipeline ever
+By hand, on purpose: the data changes rarely, so no release or pipeline ever
 builds or uploads it. Five steps, each one a command someone chooses to run; the first is done
 once:
 
 | Step | Command | What it guards |
 |---|---|---|
 | 1. Images | `npm run match:images` | once; wiki PNGs only, one request at a time, size caps, every request logged; asks for nothing already kept |
-| 2. Move data | `npm run match` | about 25 minutes (24 and 24.6 on 2026-12-05), no request; reads the game's files and the images, never writes them; settings checked before anything is read; never writes into the game's, the scraper's or the data folder; stops, writing nothing, if the moves omitted by ruling don't hold |
+| 2. Move data | `npm run match` | about 25 minutes, no request; reads the game's files and the images, never writes them; settings checked before anything is read; never writes into the game's, the scraper's or the data folder; stops, writing nothing, if the moves omitted by ruling don't hold |
 | 3. Build | `npm run answers` | keeps every played answer and the next week's; stops if one was changed or lost |
 | 4. Check | `npm run answers:check` | the folder matches its record, file by file |
 | 5. Upload | `npm run answers:upload`, then `npm run answers:upload -- --go` | checks the folder first and sends nothing unless it is intact; copies the record and the move data to the private bucket, then sends the answers to the served one; the first form is a dry run |
@@ -219,13 +211,11 @@ What the upload does and never does:
 
 - **First, the files that are never served** go to `CODLE_PRIVATE_TO`: the record
   (`queue.json`), the move data (`CODLE_MOVE_DATA`) and the record of what is omitted beside
-  it. They are what the answers are built from, and before 2026-12-05 they existed only on
-  this PC (Noah: "any files that we depend on should at least be in s3"). If one is missing,
+  it. They are what the answers are built from. If one is missing,
   or this copy fails, nothing is sent anywhere.
 - **Then the files the page reads** go to `CODLE_UPLOAD_TO`: the answer files and
   `guesses.json`, and only those that differ from what is in the bucket. The record is never
-  sent there: that bucket is served to players, and the record lists every upcoming answer
-  (Noah, 2026-12-04: it "should not be publicly readable").
+  sent there: that bucket is served to players, and the record lists every upcoming answer.
 - `CODLE_PRIVATE_TO` must name another bucket than `CODLE_UPLOAD_TO`, or the upload stops.
 - It never deletes anything from either bucket, and refuses a destination that is a bucket's
   root. Both buckets keep old versions, so a file replaced by mistake can be brought back.
@@ -234,7 +224,7 @@ What the upload does and never does:
 
 ### On the deployed site
 
-The data lives apart from the site, in two buckets (`terraform/data`; Noah, 2026-12-05):
+The data lives apart from the site, in two buckets (`terraform/data`):
 
 | Bucket | Folder | Holds | Served |
 |---|---|---|---|
@@ -244,8 +234,6 @@ The data lives apart from the site, in two buckets (`terraform/data`; Noah, 2026
 No release uploads to either or deletes from either, and both keep old versions of every
 file. The sprite viewer's data sits beside the game's in the served bucket, in a folder of its
 own.
-
-Both buckets were made and the data first uploaded on 2026-12-05, before release v0.2.0.
 
 - **The buckets** are made by the **Data Bucket** workflow (`.github/workflows/data.yml`, run
   by hand from the Actions tab). Every release applies the same stack, which then changes
@@ -299,11 +287,10 @@ From this folder, or with `--workspace current-codle` from the repo root.
 
 - `?day=YYYY-MM-DD` plays that day's puzzle. On the live site and in `npm run preview` it
   takes a past day only, from the launch day to the player's yesterday: that is the archive
-  (below). A day ahead, or anything else, is refused with a notice and today is played (Noah,
-  2026-12-04: players must not be able to go to other days, which still holds for days not yet
-  played). On the dev server it takes any real date, for testing. The day is otherwise the
+  (below). A day ahead, or anything else, is refused with a notice and today is played, so players can't go to days not yet
+  played. On the dev server it takes any real date, for testing. The day is otherwise the
   player's date today, on their device's clock and in its time zone.
-- **The archive** (Noah, 2026-12-05): an Archive button at the right of the title row opens the
+- **The archive**: an Archive button at the right of the title row opens the
   browser's own calendar on the past days and goes to the one picked; a Today link comes back.
   The button shows from the day after launch, once a day is past. A past day played this way
   is kept in the browser like any day, adds nothing to the player's stats or streak, and sends

@@ -1,12 +1,12 @@
-// Messages shared by the page and the decoder worker (phase-1.md §Worker; rulings 20–23, 26;
-// phase-2-poc.md §Worker protocol: `open` carries the moon's HA6 layers and the graphics mode).
+// Messages shared by the page and the decoder worker (`open` carries the moon's HA6 layers and
+// the graphics mode).
 import type { Character } from '../data/roster';
 import type { CgEmptyReason, CgWarnings } from '../formats/cg';
 import type { ComposedCharacter } from '../formats/compose';
 
 /**
  * Graphics for `open`: new buffers (a character change; transferred), 'keep' the loaded .cg and
- * palettes (a moon change of the same character, D16), or 'none' (no .cg, e.g. .pat-only, D17).
+ * palettes (a moon change of the same character), or 'none' (no .cg, e.g. .pat-only).
  */
 export type OpenGraphics = { cg: ArrayBuffer; pal: ArrayBuffer } | 'keep' | 'none';
 
@@ -26,7 +26,7 @@ export type ToWorker =
 
 /**
  * The `open` request for a listed character: its list line's `drawnOnly` goes with it. The page
- * builds every `open` here (2026-11-26, audit F1).
+ * builds every `open` here.
  */
 export function openRequest(
   token: number,
@@ -37,7 +37,7 @@ export function openRequest(
   return { kind: 'open', token, layers, graphics, drawnOnly: listed.drawnOnly };
 }
 
-/** Image record metadata; absent when no record exists (ruling 23). */
+/** Image record metadata; absent when no record exists. */
 export interface SpriteMeta {
   name?: string;
   type?: number;
@@ -61,7 +61,7 @@ export type FromWorker =
       paletteCount: number;
       /** The palette slots the palette keys cycle through (pal.ts paletteCycle); [] with graphics 'none'. */
       paletteCycle: number[];
-      /** Cell-table build counts (CgFile.buildWarnings; S4-G1); zeros when kept or absent. */
+      /** Cell-table build counts (CgFile.buildWarnings); zeros when kept or absent. */
       warnings: CgWarnings;
     }
   | ({

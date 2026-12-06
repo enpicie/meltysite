@@ -1,9 +1,8 @@
 /**
- * A small uppercase label over a set of items (`NEXT MAJOR`, `MECHANICAL`), from
- * docs/events-resources-design.md, section 3. It renders nothing at all — the label
- * included — when there are no items: that is the whole of Noah's "the label should not
- * appear if there is not an event to show", so both pages get the rule from here and
- * neither page implements it.
+ * A small uppercase label over a set of items (`NEXT MAJOR`, `MECHANICAL`).
+ * It renders nothing at all — the label
+ * included — when there are no items: the label never appears with nothing under it, so both
+ * pages get the rule from here and neither page implements it.
  *
  * It takes the items themselves and a function that renders one, rather than rendered
  * children, because that is the only way it can tell a group holding nothing from a group

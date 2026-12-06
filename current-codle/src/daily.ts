@@ -9,9 +9,9 @@
 // side of it (scripts/queue.ts LEAD_DAYS, tally.ts).
 
 /**
- * The day puzzle #1 is played, on each player's own calendar: the release day (Noah, 2026-12-05:
- * "today will be the release day"). It never changes: it decides every day's number, and the
- * build stops if the record was made for another day (scripts/queue.ts).
+ * The day puzzle #1 is played, on each player's own calendar: the release day.
+ * It never changes: it decides every day's number, and the build stops if the record was made
+ * for another day (scripts/queue.ts).
  */
 export const LAUNCH = '2026-12-05';
 
@@ -37,9 +37,8 @@ export const localDay = (now: Date): string => `${pad(now.getFullYear(), 4)}-${p
 /**
  * The day to play: the player's date today (localDay), or with `?day=YYYY-MM-DD` a past day from
  * the archive (`picked` is then true). The archive is every day from the launch day to yesterday
- * (Noah, 2026-12-05: a button that "lets a user pick a past day off a calendar and go to that
- * puzzle"); today and the days ahead can't be picked (Noah, 2026-12-04: players must not be able
- * to go to other days, which still holds for days not yet played). A `?day` that is not such a
+ * (the page's Archive button picks one off a calendar); today and the days ahead can't be picked,
+ * so players can't go to days not yet played. A `?day` that is not such a
  * day is returned as `ignored`, so the page can say so, and today is played. With `anyDay` (the
  * dev server only) any real date can be picked, for testing.
  */

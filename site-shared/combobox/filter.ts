@@ -1,14 +1,13 @@
-// The character field's matching and ordering, as pure functions (dispatch 2026-11-24, "The
-// character field", rules 1, 2 and 6). No DOM and no imports, so the sprite viewer and the React
-// frame data page can use this file as it is.
+// The character field's matching and ordering, as pure functions. No DOM and no imports, so the
+// sprite viewer and the React frame data page can use this file as it is.
 
 export interface ComboOption {
   /** What the host receives when the option is picked. */
   value: string;
   /** The name shown, and the name the list is ordered and matched by. */
   label: string;
-  /** Other names the option is also found by when typed, never shown (2026-11-26: frame data's
-   *  wiki names and short names, after the list renamed its characters). */
+  /** Other names the option is also found by when typed, never shown (frame data's
+   *  wiki names and short names). */
   terms?: readonly string[];
 }
 

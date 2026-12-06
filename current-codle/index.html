@@ -5,13 +5,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="description" content="Current Codle: a daily Melty Blood Actress Again Current Code guessing game. One still of a move's boxes; guess the moon, the character and the move." />
     <meta name="color-scheme" content="dark" />
-    <!-- The site name in the title and the font links come from site-shared/vite-plugin.ts -->
     <title>Current Codle · %SITE_NAME%</title>
   </head>
   <body>
     <a class="skip-link" href="#app">Skip to the game</a>
     <div class="shell">
-      <!-- The site sidebar: the shared SiteNav, mounted by src/site.ts -->
       <div id="site-nav" class="site-nav"></div>
       <div class="view">
         <main id="app" class="gutter">
@@ -41,8 +39,6 @@
               <canvas id="stage"></canvas>
             </section>
 
-            <!-- The guess reads as notation, C-Akiha j.236A: moon, character, then the move typed as for
-                 the frame data bot. Unset parts are greyed. -->
             <form id="guess" novalidate>
               <div class="composer">
                 <select name="moon" required aria-label="Moon">
@@ -95,7 +91,6 @@
                 <ol id="s-bars"></ol>
               </section>
 
-              <!-- Stats across players (src/tally-client.ts): shown only when the service answered. -->
               <section id="tally" aria-labelledby="t-title" hidden>
                 <h2 id="t-title"></h2>
                 <dl>

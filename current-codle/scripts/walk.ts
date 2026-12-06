@@ -1,9 +1,8 @@
 // A second pass over one .HA6 layer for the tags the sprite viewer's parser
 // (sprite-viewer/src/formats/ha6.ts) reads past and `npm run match` needs: each frame's
 // end-of-frame action tags AFF1 and AFF2, which say whether a pattern goes on after the frame
-// (scripts/moves.ts pathOf). Every other tag is stepped over. The argument lengths are ha6.md
-// §Argument table's; what the values mean is not documented there, so what is read into them is
-// inference.
+// (scripts/moves.ts pathOf). Every other tag is stepped over. What the values mean is not
+// documented, so what is read into them is inference.
 
 export interface FrameExtra {
   /** AF tags with their argument (0-argument tags map to null), last one wins. */

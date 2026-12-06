@@ -1,6 +1,5 @@
 /**
- * One item you can open (docs/events-resources-design.md, section 3, and its 2026-12-02
- * amendment): a wide card, its words on the left — the kind, the item's title, its description,
+ * One item you can open: a wide card, its words on the left — the kind, the item's title, its description,
  * and, quieter at the foot, who made it — and its media on the right, running the card's full height and touching its border. The
  * whole card is the button that opens the item's modal, the site's one modal (Modal.tsx).
  *

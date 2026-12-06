@@ -1,7 +1,7 @@
-// Phase 2 data tests: docs/design/phase-2-poc.md §Test plan 2 (contract acceptance 2). Run with
-// `npm run test:data`. Every expected value is copied from the doc's §Evidence; a mismatch means
-// the doc or the code is wrong, so report it, never adjust it away. With MBAACC_DATA unset every
-// test is skipped (phase 1 ruling 56). Game files are only listed and read, never written.
+// Data tests for manifests, the roster, layer composition and duration tags. Run with
+// `npm run test:data`. Every expected value is measured from the game's files; a mismatch means
+// the measurement or the code is wrong, so never adjust it away. With MBAACC_DATA unset every
+// test is skipped. Game files are only listed and read, never written.
 import * as fs from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { buildRoster, findEntry, resolveFiles } from '../../src/data/roster';
@@ -12,7 +12,7 @@ import { isBasename, parseManifest, type Manifest } from '../../src/formats/mani
 import { listByExt, readFile, resolveDataDir } from '../helpers/data';
 
 const dataDir = resolveDataDir();
-if (!dataDir) process.stdout.write('MBAACC_DATA is unset; the phase 2 data tests are skipped.\n');
+if (!dataDir) process.stdout.write('MBAACC_DATA is unset; the manifest and roster data tests are skipped.\n');
 
 const LONG = 600_000;
 /** The dev middleware's name rule (vite.config.ts): names it can serve. */
@@ -53,7 +53,7 @@ interface Loaded {
   composed: ComposedCharacter;
 }
 
-/** The page's flow (§Page flow 2) without the worker: manifest → resolve → parse layers → compose. */
+/** The page's flow without the worker: manifest → resolve → parse layers → compose. */
 function loadMoon(names: string[], manifestName: string, base: string): Loaded {
   const manifest = parseManifest(readFile(dataDir, manifestName));
   const files = resolveFiles(manifest, base, names);
@@ -72,7 +72,7 @@ function frameOf(c: ComposedCharacter, id: number, i: number): Frame {
 const sortedBoxes = (f: Frame): [number, Box][] => [...f.boxes].sort((a, b) => a[0] - b[0]);
 const frameTotal = (c: ComposedCharacter) => c.patterns.reduce((n, p) => n + p.frames.length, 0);
 
-describe.skipIf(!dataDir)('Phase 2: manifests (§Evidence a)', () => {
+describe.skipIf(!dataDir)('manifests', () => {
   it('114 top-level manifests; each parses with ≥1 [DataFile] entry; 576 entries; 0 unresolvable; all servable by the dev middleware', () => {
     const names = topLevel();
     const manifests = names.filter((n) => MANIFEST_RE.test(n));
@@ -101,14 +101,14 @@ describe.skipIf(!dataDir)('Phase 2: manifests (§Evidence a)', () => {
         }
       }
     }
-    console.log(`[phase 2 a] manifests ${manifests.length} · entries ${entries} · case-insensitive-only matches ${caseOnly}`);
+    console.log(`[manifests] manifests ${manifests.length} · entries ${entries} · case-insensitive-only matches ${caseOnly}`);
     expect(failures).toEqual([]);
     expect(entries).toBe(576);
     expect(caseOnly).toBe(132);
   });
 });
 
-describe.skipIf(!dataDir)('Phase 2: roster (§Evidence b, R3)', () => {
+describe.skipIf(!dataDir)('roster', () => {
   it('45 bases: 33 with all of 0/1/2, 12 without; g_akiha has no CG', () => {
     const r = buildRoster(topLevel());
     const all3 = (e: (typeof r)[number]) => [0, 1, 2].every((i) => e.variants.some((v) => v.index === i));
@@ -137,7 +137,7 @@ describe.skipIf(!dataDir)('Phase 2: roster (§Evidence b, R3)', () => {
   });
 });
 
-describe.skipIf(!dataDir)('Phase 2: akiha C/F/H (§Evidence c; the demonstration pattern)', () => {
+describe.skipIf(!dataDir)('akiha C/F/H', () => {
   const expected = {
     0: { ids: 283, withFrames: 270, frames: 4626, p1: [12, 13, 14, 15], p1Layer: 'akiha.HA6' },
     1: { ids: 298, withFrames: 288, frames: 4711, p1: [578, 577, 576, 575], p1Layer: 'akiha_1_r.HA6' },
@@ -172,7 +172,7 @@ describe.skipIf(!dataDir)('Phase 2: akiha C/F/H (§Evidence c; the demonstration
     });
   }
 
-  it('Crescent 0:0, 2:5 and 3:8 equal ha6.md §Golden values (phase 1 promise)', () => {
+  it('Crescent 0:0, 2:5 and 3:8 equal the golden values', () => {
     const { composed } = loadMoon(topLevel(), 'akiha_0.txt', 'akiha');
     const f0 = frameOf(composed, 0, 0);
     expect([f0.usePat, f0.spriteId, f0.offsetX, f0.offsetY]).toEqual([0, 0, 0, 8]);
@@ -202,7 +202,7 @@ describe.skipIf(!dataDir)('Phase 2: akiha C/F/H (§Evidence c; the demonstration
   });
 });
 
-describe.skipIf(!dataDir)('Phase 2: whole roster composition (§Evidence c)', () => {
+describe.skipIf(!dataDir)('whole roster composition', () => {
   it('every manifest composes; no id with frames in some layer composes to 0 frames; out-of-range sprites only in p_ciel 340 and s_akiha 537', { timeout: LONG }, () => {
     const names = topLevel();
     const roster = buildRoster(names);
@@ -240,13 +240,13 @@ describe.skipIf(!dataDir)('Phase 2: whole roster composition (§Evidence c)', ()
   });
 });
 
-describe.skipIf(!dataDir)('Phase 2: duration tags (§Evidence e; open question Q4)', () => {
+describe.skipIf(!dataDir)('duration tags', () => {
   it('akiha.HA6 per frame: AFD1–AFD9/AFDL counts as measured, 5 frames without a tag, 0 with several', () => {
     const stats = new Ha6Stats();
     const cd = parseHa6(readFile(dataDir, names1('akiha.HA6')), stats);
     const t = stats.tagCounts;
     console.log(
-      `[phase 2 e] akiha.HA6: FSTR ${t.FSTR} · without duration ${stats.framesWithoutDuration} · with several ${stats.framesWithSeveralDurations}`,
+      `[duration tags] akiha.HA6: FSTR ${t.FSTR} · without duration ${stats.framesWithoutDuration} · with several ${stats.framesWithSeveralDurations}`,
     );
     expect(t.FSTR).toBe(4388);
     // With no frame carrying two tags, tag occurrences are per-frame counts.
@@ -260,7 +260,7 @@ describe.skipIf(!dataDir)('Phase 2: duration tags (§Evidence e; open question Q
     expect(frames.filter((f) => f.duration === undefined)).toHaveLength(5);
   });
 
-  it('Q4 over all 272 .HA6: frames with several duration tags, frames without one (measurement, reported)', { timeout: LONG }, () => {
+  it('over all 272 .HA6: frames with several duration tags, frames without one (measurement, reported)', { timeout: LONG }, () => {
     const files = listByExt(dataDir, '.ha6');
     expect(files.length).toBe(272);
     let fstr = 0;
@@ -275,8 +275,8 @@ describe.skipIf(!dataDir)('Phase 2: duration tags (§Evidence e; open question Q
       several += s.framesWithSeveralDurations;
       if (s.framesWithSeveralDurations) severalIn.push(`${name}:${s.framesWithSeveralDurations}`);
     }
-    console.log(`[phase 2 Q4] 272 .HA6: FSTR ${fstr} · without a duration tag ${without} · with several ${several}${severalIn.length ? ` (${severalIn.join(' ')})` : ''}`);
-    // §Evidence e: FSTR 235583 and FSTR − all duration tags = 1401. With 0 multi-tag frames,
+    console.log(`[duration tags] 272 .HA6: FSTR ${fstr} · without a duration tag ${without} · with several ${several}${severalIn.length ? ` (${severalIn.join(' ')})` : ''}`);
+    // Measured: FSTR 235583 and FSTR − all duration tags = 1401. With 0 multi-tag frames,
     // "frames without a tag" must equal that difference.
     expect(fstr).toBe(235583);
     expect(several).toBe(0);

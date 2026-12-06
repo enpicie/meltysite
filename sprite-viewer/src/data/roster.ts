@@ -1,8 +1,7 @@
-// Characters and moon variants (docs/design/phase-2-poc.md §Model: Roster, Moons, Graphics for a
-// manifest; R4, D3, D4, D6–D8). What the data has comes from its top-level file names; which of
-// those the viewer shows, and under what name, comes from the hand-edited list, site-shared/characters.ts
-// (2026-11-26). Pure: no DOM, no I/O. Manifests are read only when a character or moon is selected.
-// The same list decides which game files are served at all (servedNames, 2026-11-27).
+// Characters and moon variants. What the data has comes from its top-level file names; which of
+// those the viewer shows, and under what name, comes from the hand-edited list, site-shared/characters.ts.
+// Pure: no DOM, no I/O. Manifests are read only when a character or moon is selected.
+// The same list decides which game files are served at all (servedNames).
 // The two local imports name their `.ts` files: vite.config.ts loads this module for the data
 // server, and scripts/copy-data.ts and the root dev and preview scripts load that config under
 // plain `node`, which needs explicit file extensions.
@@ -14,7 +13,7 @@ import { MANIFEST_RE } from './manifestName.ts';
 export interface RosterEntry {
   /** Lower-cased base. */
   key: string;
-  /** The base as written in the lowest-index manifest's file name (no tidying, D4). */
+  /** The base as written in the lowest-index manifest's file name (no tidying). */
   base: string;
   /** Ascending index; `manifest` is the file name as listed. */
   variants: { index: number; manifest: string }[];
@@ -30,7 +29,7 @@ export interface Moon {
 /**
  * The moons the viewer offers, by variant index, and the one place that says so: the moon
  * buttons, their labels and the console note for a missing character all come from here
- * (2026-11-26: Crescent, Full and Half only; numbered extras such as 9 are not offered).
+ * (Crescent, Full and Half only; numbered extras such as 9 are not offered).
  *
  * To offer another moon, add its index here with its label, icon and letter (and put the icon
  * in public/moons/); a line without them fails the type check, and an icon that isn't in
@@ -68,7 +67,7 @@ export interface Character extends RosterEntry {
 }
 
 /**
- * Every base with moon manifests in the top-level names (D3), sorted by key. Bases merge
+ * Every base with moon manifests in the top-level names, sorted by key. Bases merge
  * case-insensitively. When two names give the same base and index (only possible with case
  * variants), the first listed is kept.
  */
@@ -150,7 +149,7 @@ export function findEntry<E extends RosterEntry>(entries: E[], base: string): E 
  * The character the viewer opens first: the one `?char=<base>` names (any case), else akiha,
  * else the first offered (list order). A `?char` that names no offered character (not listed,
  * unknown, or listed but not in the data) is treated as absent, and `note` says so for the
- * console (2026-11-27; the single-file route that opened such a base, D18, is gone).
+ * console.
  * `entry` is undefined only when nothing is offered.
  */
 export function firstCharacter(offered: Character[], charParam: string | null): { entry: Character | undefined; note: string | null } {
@@ -162,7 +161,7 @@ export function firstCharacter(offered: Character[], charParam: string | null): 
 }
 
 // ---------------------------------------------------------------------------
-// Moons (R4; §Evidence d: _type.txt names Type_0/1/2 Crescent/Full/Half; D7)
+// Moons (_type.txt names Type_0/1/2 Crescent/Full/Half)
 // ---------------------------------------------------------------------------
 
 /** An offered moon's label (MOONS): Crescent / Full / Half for 0 / 1 / 2. */
@@ -170,19 +169,19 @@ export function moonLabel(index: MoonIndex): string {
   return MOONS[index].label;
 }
 
-/** Index 0 if the character has it, otherwise the lowest index (D7). */
+/** Index 0 if the character has it, otherwise the lowest index. */
 export function defaultMoon<V extends { index: number }>(entry: { variants: V[] }): V['index'] {
   return (entry.variants.find((v) => v.index === 0) ?? entry.variants[0]).index;
 }
 
 // ---------------------------------------------------------------------------
-// Resolving a manifest's files against the source (§Graphics for a manifest; D8)
+// Resolving a manifest's files against the source
 // ---------------------------------------------------------------------------
 
 export interface ResolvedFiles {
   /** HA6 layers in [DataFile] order, as names that exist in the source. */
   layers: string[];
-  /** The .cg to use, or null when the manifest lists none (.pat-only, D17). */
+  /** The .cg to use, or null when the manifest lists none (.pat-only). */
   cg: string | null;
   /** `<base>.pal` if present, else `<CG stem>.pal`; null when there is no CG. */
   pal: string | null;
@@ -219,7 +218,7 @@ export function resolveFiles(manifest: Manifest, base: string, topLevelNames: st
 }
 
 // ---------------------------------------------------------------------------
-// What is served (2026-11-27: unlisted game files are not served)
+// What is served (unlisted game files are not served)
 // ---------------------------------------------------------------------------
 
 /**

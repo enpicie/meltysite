@@ -2,7 +2,7 @@
  * A Vite plugin every page's build uses, so the parts of <head> the pages share have
  * one copy:
  * - %SITE_NAME% in an index.html becomes SITE_NAME from config.ts (page titles);
- * - the font <link>s (the wireframe's Google Fonts, loaded the same way) are added.
+ * - the font <link>s (Google Fonts) are added.
  *
  * Imported by relative path from each vite.config.ts, not by package name: Vite
  * bundles a config's relative imports into the config, whereas a package import can

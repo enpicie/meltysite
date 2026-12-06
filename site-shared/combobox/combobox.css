@@ -1,8 +1,7 @@
 /* The character field (combobox.ts), in the site's tokens from site.css: --panel, --line, --edge, --muted,
-   --accent, --ink, --display. One copy, used by the frame data page and the sprite viewer
-   (whose own copy was removed when it joined the shell, 2026-11-24).
+   --accent, --ink, --display. One copy, used by the frame data page and the sprite viewer.
    Shapes follow the frame data bar: square, 1px border, --tool-control-h tall (the tools'
-   compact height, 30px; 44px on a phone; 2026-11-25). The height is the min-height alone: no
+   compact height, 30px; 44px on a phone). The height is the min-height alone: no
    vertical padding, the text centred in it. */
 .combo {
   position: relative;

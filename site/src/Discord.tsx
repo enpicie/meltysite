@@ -1,10 +1,10 @@
 /**
- * The home page's Discord button and its modal: Noah's text, then one tab per region
+ * The home page's Discord button and its modal: the intro text, then one tab per region
  * with that region's servers. Everything shown comes from DISCORD in
  * site-shared/config.ts; each server's icon from DISCORD_ICONS (discordIcons.ts, generated
  * by `npm run discord:icons`). The dialog itself (open, close, focus, content mounted only while
  * open, so no invite link is in the page until then) is the site's one modal, Modal.tsx; the
- * tabs are RegionTabs.tsx, which this modal is now the only user of.
+ * tabs are RegionTabs.tsx, which only this modal uses.
  */
 import { DISCORD } from "meltysite-site-shared/config";
 import { discordInviteCode } from "meltysite-site-shared/discordInvite";

@@ -1,8 +1,8 @@
 // A move read as steps, and its last button, so a guess whose first step or last button is right
-// can be marked partly right (yellow). Noah, 2026-12-03: "236A~214A would yield yellow because
-// 236A first part matches"; X in the answer stands for a button, but "X can only match when it is
-// also present in the actual move input". Noah, 2026-12-05: "if it's 2b like fpciel demo, then 5b
-// should be yellow and the letter of the button can show where check/x is".
+// can be marked partly right (yellow). `236A~214A` is yellow because its first part, 236A,
+// matches. X in the answer stands for a button, but X can only match when it is also present in
+// the actual move input. A last button that matches is yellow whatever the directions (`5B`
+// against `2B`), and its letter can show where the check or cross would be.
 
 /** One step of a move: its direction (with `j.` for an air step) and the buttons it allows. */
 export interface Step {

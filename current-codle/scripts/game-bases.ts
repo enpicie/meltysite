@@ -9,7 +9,7 @@ import { CHARACTERS as SITE_CHARACTERS } from 'meltysite-site-shared/characters'
  * moves are drawn from more than one game file base. Every base listed is searched for each of
  * the team's images.
  *
- * Established by the match itself (`npm run match`, 2026-12-04, all 1,849 images): every game
+ * Established by the match itself (`npm run match`, all 1,849 images): every game
  * file base whose name could belong to the team was searched for all the team's images in all
  * three moons (Koha & Mech: kohaku_m, m_hisui_m, m_hisui_p, kohaku, m_hisui; Hisui & Kohaku:
  * hisui, kohaku, kohaku_m, m_hisui_p; Neco & Mech: neco_p, neco, m_hisui_m, m_hisui_p, m_hisui).

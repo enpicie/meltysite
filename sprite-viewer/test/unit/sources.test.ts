@@ -1,8 +1,5 @@
-// S5 T7 (docs/checks/phase-1-test-spec.md, "Tests to write now"; ruling 57 as amended for S5):
-// the data source of doc §Data source. "Case-insensitive lookup is required" (F11), and non-2xx
-// and network failures reject (S1). No real network, no game data. The folder-picker source and
-// its tests (T7h–T7l, listTopLevel cases) went with the picker (dispatch 2026-11-22), and
-// listTopLevel() itself was merged into list() (dispatch 2026-11-23).
+// The data source: case-insensitive lookup is required, and non-2xx and network failures
+// reject. No real network, no game data.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { httpSource } from '../../src/data/httpSource';
 
@@ -53,12 +50,12 @@ async function rejection(p: Promise<unknown>): Promise<unknown> {
   throw new Error('expected the promise to reject');
 }
 
-describe("S5 T7 httpSource('/__data') (F11, S1; doc §Data source)", () => {
+describe("httpSource('/__data')", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
   });
 
-  it("T7a (F11): read('AKIHA.ha6') resolves to the bytes [1,2,3] and requests exactly /__data/akiha.HA6", async () => {
+  it("read('AKIHA.ha6') resolves to the bytes [1,2,3] and requests exactly /__data/akiha.HA6", async () => {
     const seen = stubFetch({ '/__data/index.json': INDEX_OK, '/__data/akiha.HA6': HA6_OK });
     const buf = await httpSource('/__data').read('AKIHA.ha6');
     expect(buf).toBeInstanceOf(ArrayBuffer);
@@ -66,7 +63,7 @@ describe("S5 T7 httpSource('/__data') (F11, S1; doc §Data source)", () => {
     expect(seen).toContain('/__data/akiha.HA6');
   });
 
-  it("T7b (F11): read('nope.cg') rejects with 'Not found: nope.cg' and never requests nope.cg", async () => {
+  it("read('nope.cg') rejects with 'Not found: nope.cg' and never requests nope.cg", async () => {
     const seen = stubFetch({ '/__data/index.json': INDEX_OK, '/__data/akiha.HA6': HA6_OK });
     const e = await rejection(httpSource('/__data').read('nope.cg'));
     expect(e).toBeInstanceOf(Error);
@@ -74,7 +71,7 @@ describe("S5 T7 httpSource('/__data') (F11, S1; doc §Data source)", () => {
     expect(seen.some((u) => u.toLowerCase().includes('nope'))).toBe(false);
   });
 
-  it('T7c (F11): across two reads, index.json is fetched once', async () => {
+  it('across two reads, index.json is fetched once', async () => {
     const seen = stubFetch({ '/__data/index.json': INDEX_OK, '/__data/akiha.HA6': HA6_OK });
     const src = httpSource('/__data');
     await src.read('AKIHA.ha6');
@@ -82,7 +79,7 @@ describe("S5 T7 httpSource('/__data') (F11, S1; doc §Data source)", () => {
     expect(indexFetches(seen)).toBe(1);
   });
 
-  it("T7d (S1): akiha.cg answering 500 makes read('akiha.cg') reject with a message containing 500", async () => {
+  it("akiha.cg answering 500 makes read('akiha.cg') reject with a message containing 500", async () => {
     stubFetch({
       '/__data/index.json': INDEX_OK,
       '/__data/akiha.cg': () => new Response('server error', { status: 500 }),
@@ -92,7 +89,7 @@ describe("S5 T7 httpSource('/__data') (F11, S1; doc §Data source)", () => {
     expect((e as Error).message).toContain('500');
   });
 
-  it("T7e (S1): fetch rejecting for akiha.cg makes read('akiha.cg') reject", async () => {
+  it("fetch rejecting for akiha.cg makes read('akiha.cg') reject", async () => {
     stubFetch({
       '/__data/index.json': INDEX_OK,
       '/__data/akiha.cg': () => Promise.reject(new TypeError('network down')),
@@ -100,7 +97,7 @@ describe("S5 T7 httpSource('/__data') (F11, S1; doc §Data source)", () => {
     await rejection(httpSource('/__data').read('akiha.cg')); // throws unless it rejects
   });
 
-  it('T7f (F7, S1): a fresh source whose index.json answers 200 text/html (the SPA fallback) rejects list()', async () => {
+  it('a fresh source whose index.json answers 200 text/html (the SPA fallback) rejects list()', async () => {
     stubFetch({
       '/__data/index.json': () =>
         new Response('<!doctype html><html><body>app</body></html>', {
@@ -111,15 +108,14 @@ describe("S5 T7 httpSource('/__data') (F11, S1; doc §Data source)", () => {
     await rejection(httpSource('/__data').list()); // throws unless it rejects
   });
 
-  it("T7g: label === 'Dev server'", () => {
+  it("label === 'Dev server'", () => {
     stubFetch({});
     expect(httpSource('/__data').label).toBe('Dev server');
   });
 });
 
-// Phase 2 (docs/design/phase-2-poc.md §DataSource, D3; test plan 1): list() gives the top-level
-// names the roster is built from (it was also listTopLevel() until dispatch 2026-11-23 merged them).
-describe('Phase 2 list() (D3)', () => {
+// list() gives the top-level names the roster is built from.
+describe('list()', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
   });
@@ -133,7 +129,7 @@ describe('Phase 2 list() (D3)', () => {
     expect(indexFetches(seen)).toBe(1);
   });
 
-  it('the source has one listing method, list() (listTopLevel() merged into it)', () => {
+  it('the source has one listing method, list()', () => {
     expect(Object.keys(httpSource('/__data')).sort()).toEqual(['label', 'list', 'read']);
   });
 });

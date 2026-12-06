@@ -1,7 +1,6 @@
-// The manifest file-name rule. On its own since 2026-11-24, when scripts/copy-data.ts imported it
-// directly under plain `node` (which needs explicit file extensions on imports); since 2026-11-27
-// that script loads it through roster.ts, which names its imports' `.ts` files for the same
-// reason. Keep this file free of imports.
+// The manifest file-name rule. scripts/copy-data.ts loads it through roster.ts under plain
+// `node`, which needs explicit file extensions on imports, so roster.ts names its imports' `.ts`
+// files. Keep this file free of imports.
 
-/** A moon project file: `<base>_<N>.txt`, case-insensitive (§Evidence a). */
+/** A moon project file: `<base>_<N>.txt`, case-insensitive. */
 export const MANIFEST_RE = /^(.+)_(\d+)\.txt$/i;

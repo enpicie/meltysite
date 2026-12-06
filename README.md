@@ -35,7 +35,6 @@ terraform/     frontend/ (the site: an S3 bucket behind CloudFront), backend/ (t
                Lambda + API Gateway, and Current Codle's stats table) and data/ (the data
                kept apart from the site: a served bucket behind its own CloudFront
                address, and a bucket that is never served). See Deploy below.
-design/        the wireframe (design/wireframe.html) the layout follows.
 scripts/       dev.mjs (the whole site from source, with live reload), assemble.mjs (builds dist/),
                preview.mjs (serves it) and discord-icons.ts (updates the Discord server icons).
 ```
@@ -108,8 +107,6 @@ cd frame-data && npm start       # the frame data page on 5184, its fixture API 
   (`HOME_LOGO` in the config: its path, alt text and natural size; replace the file and those
   values together). An undecided URL is `null`: the element still shows,
   as plain text instead of a link.
-- **Placeholders:** every piece of stand-in copy, URL and art slot is marked with the word
-  `PLACEHOLDER`; one search finds them all.
 - **The Discord server icons:** `npm run discord:icons` (Node 22.18 or later) downloads each
   invite's server icon from Discord into `site/public/discord-icons/` and rewrites
   `site/src/discordIcons.ts`, the map the Discord modal reads. Commit both. Run it after
@@ -173,7 +170,7 @@ does a page URL without its trailing slash (`/learn`, `/frame-data`). The sideba
 all have the slash (`NAV_GROUPS` in `site-shared/config.ts`).
 
 **The data** is not part of any release, and no release uploads to its buckets or deletes
-from them (`terraform/data`; Noah, 2026-12-05). Both buckets keep old versions of every file.
+from them (`terraform/data`). Both buckets keep old versions of every file.
 
 | Bucket | Served | Folder | Holds |
 |---|---|---|---|
@@ -181,15 +178,11 @@ from them (`terraform/data`; Noah, 2026-12-05). Both buckets keep old versions o
 | | | `sprite-viewer/` | the sprite viewer's game data |
 | `meltysite-private-data` | never: it has no distribution and no bucket policy | `current-codle/` | the record (`queue.json`) and the move data |
 
-Both buckets were made on 2026-12-05 and the data went up the same day, before release
-v0.2.0. The served address is the `current_codle_data_url` output of `terraform/data`, without
+The served address is the `current_codle_data_url` output of `terraform/data`, without
 its last folder.
 
-**The sprite viewer's game data** has one home, the static data bucket, and the page has read
-it from there since v0.2.0. It was first uploaded to the site's bucket; that copy went with the
-first release after v0.2.1, when the release stopped leaving `sprite-viewer/data/` alone
-(Noah, 2026-12-05: "there should only be one copy of any data"). See "The game data on the
-site (once)" in `sprite-viewer/README.md`.
+**The sprite viewer's game data** has one home, the static data bucket, and the page reads
+it from there. See "The game data on the site (once)" in `sprite-viewer/README.md`.
 
 **Current Codle's data folder** (one answer file per day and the valid guesses) is not part of
 any release either. It lives in the static data bucket, folder `current-codle/`; it is uploaded by

@@ -1,6 +1,5 @@
 /**
- * The home page's Download button and its modal (2026-11-24; it replaced the Get the Game
- * page at /get/). Noah's text (DOWNLOAD in site-shared/config.ts), the one download button
+ * The home page's Download button and its modal. The text (DOWNLOAD in site-shared/config.ts), the one download button
  * (the single INSTALLER_URL), the Steam version, Poverty Caster, and the parts to download by
  * hand if the installer doesn't work. The dialog itself is the site's one modal, Modal.tsx.
  */
@@ -12,7 +11,7 @@ export function DownloadButton() {
   return <ModalButton label="Download" className="big fill" titleId="download-title" content={(close) => <DownloadContent onClose={close} />} />;
 }
 
-/** The modal's content: heading and Close, Noah's text, the installer, Steam, the parts. */
+/** The modal's content: heading and Close, the text, the installer, Steam, the parts. */
 export function DownloadContent({ onClose }: { onClose: () => void }) {
   return (
     <ModalBody titleId="download-title" title={DOWNLOAD.title} onClose={onClose}>

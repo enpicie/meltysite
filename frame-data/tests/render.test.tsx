@@ -26,8 +26,8 @@ describe("ToolBar", () => {
     <ToolBar characters={characters} character={akiha} moon="Half_Moon" query="5a" onCharacter={noop} onMoon={noop} onQuery={noop} />,
   );
 
-  // Corrected 2026-11-25 (dispatch, tool bars compact): Noah took the visible "Frame data" label
-  // out of the bar; the page's h1 stays, for assistive technology, visually hidden.
+  // The bar has no visible "Frame data" label; the page's h1 stays, for assistive technology,
+  // visually hidden.
   it("has character field, moon radios and search, in that order, and the page's h1 visually hidden", () => {
     const order = ["char-select", "moons", "search"].map((cls) => html.indexOf(`class="${cls}`));
     expect(order.every((at) => at >= 0)).toBe(true);

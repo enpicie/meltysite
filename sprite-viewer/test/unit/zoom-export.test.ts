@@ -1,7 +1,5 @@
-// docs/dispatch/2026-11-22-zoom-export-no-folder.md: zoom (requirement 1; on top of the default
-// scale and with its range chosen again since docs/dispatch/2026-11-23-default-view.md), the
-// PNG export's bounds, painting, filename and disabled state (requirement 2), the picker's removal
-// from the page (requirement 3) and the moon buttons' icons and letters (requirement 5).
+// Zoom (on top of the default scale), the PNG export's bounds, painting, filename and
+// disabled state, the picker's removal from the page and the moon buttons' icons and letters.
 import * as fs from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { Box } from '../../src/formats/ha6';
@@ -16,7 +14,7 @@ import { MAX_ZOOM_STEPS, MIN_ZOOM_STEPS, Zoom, ZOOM_STEP } from '../../src/view/
 const html = fs.readFileSync(new URL('../../index.html', import.meta.url), 'utf8');
 
 // ---------------------------------------------------------------------------
-// 1. Zoom
+// Zoom
 // ---------------------------------------------------------------------------
 
 describe('Zoom: ×1.25 per press on top of the default scale, clamped, Reset to 1', () => {
@@ -43,7 +41,7 @@ describe('Zoom: ×1.25 per press on top of the default scale, clamped, Reset to 
     for (let i = 0; i < MAX_ZOOM_STEPS - MIN_ZOOM_STEPS; i++) expect(z.out()).toBe(true);
     expect(z.out()).toBe(false);
     expect(z.factor).toBe(1.25 ** MIN_ZOOM_STEPS);
-    expect(z.factor).toBeCloseTo(0.26, 2); // the range chosen again for the default view (dispatch 2026-11-23)
+    expect(z.factor).toBeCloseTo(0.26, 2); // the lower end of the range
   });
 
   it('Reset returns to exactly 1 from either side, and is a no-op at 1', () => {
@@ -67,7 +65,7 @@ describe('Zoom: ×1.25 per press on top of the default scale, clamped, Reset to 
   });
 });
 
-describe('viewTransform with zoom: the default scale times the multiplier, about the origin (§3)', () => {
+describe('viewTransform with zoom: the default scale times the multiplier, about the origin', () => {
   it('zoom 1 (the default) is the plain default view', () => {
     expect(viewTransform(800, 450, 1, 1)).toEqual(viewTransform(800, 450, 1));
   });
@@ -157,7 +155,7 @@ describe('zoom keys: + = and numpad + zoom in, - and numpad - zoom out, inert wh
 });
 
 // ---------------------------------------------------------------------------
-// 2. Export PNG
+// Export PNG
 // ---------------------------------------------------------------------------
 
 const ALL = [true, true, true, true, true, true, true];
@@ -303,7 +301,7 @@ describe('opaqueBounds: the painted image is trimmed to its non-transparent pixe
 describe('exportFileName: <character>_<moon>_<pattern id>_f<frame>_p<palette>.png', () => {
   const base = { character: 'akiha', moon: 'Crescent', patternId: 0, frame: 0, palette: 1, boxes: false };
 
-  it('the dispatch example', () => {
+  it('a plain example', () => {
     expect(exportFileName(base)).toBe('akiha_crescent_0_f0_p1.png');
   });
 
@@ -331,10 +329,10 @@ describe('exportFileName: <character>_<moon>_<pattern id>_f<frame>_p<palette>.pn
 });
 
 // ---------------------------------------------------------------------------
-// 3. The data folder picker is gone
+// The data folder picker is gone
 // ---------------------------------------------------------------------------
 
-describe('no data folder picker (requirement 3)', () => {
+describe('no data folder picker', () => {
   it('the page has no folder button or input', () => {
     expect(html).not.toMatch(/id="folder|webkitdirectory|Data folder/);
   });
@@ -346,13 +344,12 @@ describe('no data folder picker (requirement 3)', () => {
 });
 
 // ---------------------------------------------------------------------------
-// 5. Moon icons and C / F / H
+// Moon icons and C / F / H
 // ---------------------------------------------------------------------------
 
-// 2026-11-24 (dispatch, tool bar): the buttons lose the 1 / 2 / 3 key hint, so `key` leaves the
-// shape. Oracle corrected, not weakened: the tooltip still names the key, and the keys themselves
-// are still asserted by the keyboard map tests (ui-logic.test.ts).
-describe('moon buttons: icon + C / F / H, full name as accessible name and tooltip (requirement 5)', () => {
+// The buttons carry no key hint, so `key` is not in the shape. The tooltip still names the
+// key, and the keys themselves are asserted by the keyboard map tests (ui-logic.test.ts).
+describe('moon buttons: icon + C / F / H, full name as accessible name and tooltip', () => {
   it('Crescent, Full, Half', () => {
     expect(([0, 1, 2] as const).map((i) => moonButton(i, '/'))).toEqual([
       { icon: '/moons/crescent.png', text: 'C', label: 'Crescent', title: 'Crescent moon (1)' },
@@ -361,7 +358,7 @@ describe('moon buttons: icon + C / F / H, full name as accessible name and toolt
     ]);
   });
 
-  // 2026-11-26 (audit F3): a moon added to MOONS without its icon in public/moons/ fails here.
+  // A moon added to MOONS without its icon in public/moons/ fails here.
   it('every moon offered (MOONS) has a button whose icon is in public/moons/', () => {
     for (const i of MOON_INDICES) {
       const icon = moonButton(i, '/').icon;

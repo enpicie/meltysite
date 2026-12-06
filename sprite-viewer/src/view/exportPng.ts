@@ -1,4 +1,4 @@
-// Export the current frame as a PNG (dispatch 2026-11-22, requirement 2): native size (1 sprite
+// Export the current frame as a PNG: native size (1 sprite
 // pixel = 1 image pixel, whatever the zoom), transparent background, cropped to the content. With
 // "Include boxes", the boxes the stage shows (Toggle Views categories) are drawn too and the image
 // grows to hold them. The origin + and the ground line are never exported. Client-side only.

@@ -1,4 +1,4 @@
-// .cg index + decoder (docs/formats/cg.md; rulings 6, 8, 22–26, 59).
+// .cg index + decoder.
 // Pure TypeScript, no DOM: runs in the worker, in Vitest and in Node. All reads go through
 // a DataView at byte offsets.
 import { decodeName } from './sjis';
@@ -6,11 +6,11 @@ import { decodeName } from './sjis';
 export type CgEmptyReason = 'type-1' | 'out-of-range' | 'no-record' | 'bad-aligns' | 'zero-size';
 
 export interface CgWarnings {
-  /** Pixels that fell outside the output (cg.md §Decoding: non-zero means the model is wrong). */
+  /** Pixels that fell outside the output (non-zero means the model is wrong). */
   clipped: number;
-  /** Cells drawn whose owning image has a different type (cg.md §Decoding notes). */
+  /** Cells drawn whose owning image has a different type. */
   typeMismatch: number;
-  /** Ruling 25: aligns with a bad page or a block past EOF, and cells past a page edge. */
+  /** Aligns with a bad page or a block past EOF, and cells past a page edge. */
   skippedAligns: number;
 }
 
@@ -29,7 +29,7 @@ export interface CgEmpty {
 
 export type CgDecodeResult = CgDecoded | CgEmpty;
 
-/** Image record metadata for the readout (ruling 23). */
+/** Image record metadata for the readout. */
 export interface CgImageInfo {
   name: string;
   type: number;
@@ -40,9 +40,9 @@ export interface CgFile {
   readonly imageCount: number;
   /** Byte length of the source buffer. */
   readonly byteLength: number;
-  /** Align table offset + H[2] × 24 (ruling 59). */
+  /** Align table offset + H[2] × 24. */
   readonly alignTableEnd: number;
-  /** Ruling 25 counts found while building the cell table. */
+  /** Counts found while building the cell table. */
   readonly buildWarnings: CgWarnings;
   /** Filename, type and bpp of image `index`, or null when it has no record. */
   info(index: number): CgImageInfo | null;
@@ -52,18 +52,18 @@ export interface CgFile {
 }
 
 const MAGIC = 'BMP Cutter3';
-const MIN_SIZE = 0x4f30; // cg.md §Header
+const MIN_SIZE = 0x4f30;
 const OFF_H = 0x2014;
 const OFF_IMAGE_TABLE = 0x2044;
 const OFF_ALIGN_TABLE = 0x4f24;
 const MAX_IMAGES = 3000;
-/** S4-G3 caps (a default: measured maxima are 326 pages and sprite bounds in the low hundreds). */
+/** Caps (a default: measured maxima are 326 pages and sprite bounds in the low hundreds). */
 const MAX_PAGES = 4096;
 const MAX_SIDE = 4096;
 const RECORD_SIZE = 72;
 const ALIGN_SIZE = 24;
 
-/** cg.md §Building the cell table: prefix size by type. */
+/** Prefix size by type. */
 function prefixSize(type: number): number {
   return type === 2 || type === 4 ? 1024 : type === 3 ? 4 : 0;
 }
@@ -100,7 +100,7 @@ interface ImageRecord {
   alignCount: number;
 }
 
-/** Reads the header and builds the cell table once (cg.md §Building the cell table). */
+/** Reads the header and builds the cell table once. */
 export function parseCg(buffer: ArrayBuffer): CgFile {
   const len = buffer.byteLength;
   if (len < MIN_SIZE) throw new Error(`.cg too short: ${len} bytes (minimum 0x4F30)`);
@@ -237,13 +237,13 @@ export function parseCg(buffer: ArrayBuffer): CgFile {
     const rec = readRecord(index);
     if (!rec) return { empty: 'no-record' };
     if (rec.type === -1) return { empty: 'type-1' };
-    // A type outside cg.md's table has no known block layout: treated as having no usable record.
+    // A type outside the known ones has no known block layout: treated as having no usable record.
     if (!isKnownType(rec.type)) return { empty: 'no-record' };
     if (!alignsOk(rec)) return { empty: 'bad-aligns' };
     const W = rec.x2 - rec.x1 + 1;
     const H = rec.y2 - rec.y1 + 1;
     if (W < 1 || H < 1) return { empty: 'zero-size' };
-    // S4-G3: absurd bounds mean no usable record; checked before anything is allocated.
+    // Absurd bounds mean no usable record; checked before anything is allocated.
     if (W > MAX_SIDE || H > MAX_SIDE) return { empty: 'no-record' };
     if (rec.offset + RECORD_SIZE + prefixSize(rec.type) > len) return { empty: 'no-record' };
     return { rec };
@@ -259,7 +259,7 @@ export function parseCg(buffer: ArrayBuffer): CgFile {
     const bpp = bytesPerPixel(type);
     const warnings: CgWarnings = { clipped: 0, typeMismatch: 0, skippedAligns: 0 };
     const rgba = new Uint8ClampedArray(W * H * 4);
-    // Ruling 8: write pixels as u32 through a Uint32Array view. This assumes a little-endian
+    // Write pixels as u32 through a Uint32Array view. This assumes a little-endian
     // host, where 0xAABBGGRR lands in memory as R, G, B, A, the order ImageData expects.
     const out = new Uint32Array(rgba.buffer);
 
@@ -294,7 +294,7 @@ export function parseCg(buffer: ArrayBuffer): CgFile {
           const bh = cellH[k];
           const cr = cellR[k];
           const cc = cellC[k];
-          // Convert with the drawing image's type (cg.md §Decoding): guard the block extent for
+          // Convert with the drawing image's type: guard the block extent for
           // that type, which can differ from the owner's when the types mismatch.
           const lastK = (cr * 16 + 15) * bw + cc * 16 + 15;
           const lastByte = type === 4 ? start + bw * bh + lastK : start + lastK * bpp + bpp - 1;

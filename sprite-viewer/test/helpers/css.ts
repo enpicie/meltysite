@@ -1,5 +1,5 @@
 // A small reader for the viewer's own stylesheet, so tests can ask what a rule declares without
-// depending on how it is written (sixth review F2): rules are found by selector wherever they sit
+// depending on how it is written: rules are found by selector wherever they sit
 // (merged selectors, inside @media or @container), declarations by property (shorthand or
 // longhand), and lengths are compared in px whatever their unit, with var() resolved through
 // :root custom properties and calc() of plain lengths evaluated. Enough for this stylesheet;

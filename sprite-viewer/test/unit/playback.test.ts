@@ -1,6 +1,4 @@
-// Phase 2 acceptance 1 (docs/design/phase-2-poc.md §Test plan 1, §Duration and playback; R8,
-// D11–D13): the playback clock with an injected time source. Speed (D14) and loop-off were
-// removed with their controls on 2026-11-21 (design note §Removed), and their tests with them.
+// The playback clock with an injected time source.
 import { describe, expect, it } from 'vitest';
 import { frameMs, gameFrames, GAME_FRAME_MS, PlaybackClock, type ClockInput } from '../../src/view/playback';
 
@@ -36,12 +34,12 @@ describe('frame timing (60 game frames per second)', () => {
     expect(frames).toEqual([0, 1]);
   });
 
-  it('a missing duration plays as 1 game frame (D11)', () => {
+  it('a missing duration plays as 1 game frame', () => {
     expect(gameFrames(undefined)).toBe(1);
     expect(run([undefined, 5], [GAME_FRAME_MS - EPS, GAME_FRAME_MS + EPS]).frames).toEqual([0, 1]);
   });
 
-  it('duration 0 plays as 1 game frame (D11)', () => {
+  it('duration 0 plays as 1 game frame', () => {
     expect(gameFrames(0)).toBe(1);
     expect(run([0, 5], [GAME_FRAME_MS - EPS, GAME_FRAME_MS + EPS]).frames).toEqual([0, 1]);
   });
@@ -67,7 +65,7 @@ describe('catch-up and hold', () => {
     expect(frames).toEqual([0, 0, 0, 1]);
   });
 
-  it('holds while the current sprite is pending and does not bank the waiting time (D13)', () => {
+  it('holds while the current sprite is pending and does not bank the waiting time', () => {
     // frame 0 not ready until t = 500; then it still lasts its full 50 ms. Three frames, so a
     // wrap can't land back on 0 by coincidence.
     const ready = (i: number, t: number) => i !== 0 || t >= 500;

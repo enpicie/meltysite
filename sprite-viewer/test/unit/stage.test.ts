@@ -1,7 +1,5 @@
-// The pure parts of the stage. Default view: docs/dispatch/2026-11-23-default-view.md
-// requirement 1 (one scale for every move, ground line low; it replaced the 2026-11-21 per-move
-// fit, whose moveExtent and fitTransform tests went with it). Colors and categories:
-// phase-2-poc.md §UI Boxes, D21, ha6.md §Slot categories.
+// The pure parts of the stage: the default view (one scale for every move, ground line low),
+// and the box colors and categories.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Box } from '../../src/formats/ha6';
 import {
@@ -16,7 +14,7 @@ import {
   type Scene,
 } from '../../src/view/stage';
 
-describe('spriteRect: placed at (−128 + offsetX + x1, −224 + offsetY + y1), native size (cg.md §Placing)', () => {
+describe('spriteRect: placed at (−128 + offsetX + x1, −224 + offsetY + y1), native size', () => {
   it('places a decoded sprite', () => {
     expect(spriteRect(0, 0, { x1: 100, y1: 40, width: 60, height: 184 })).toEqual({ x1: -28, y1: -184, x2: 32, y2: 0 });
     expect(spriteRect(-10, 5, { x1: 0, y1: 0, width: 1, height: 1 })).toEqual({ x1: -138, y1: -219, x2: -137, y2: -218 });
@@ -24,14 +22,14 @@ describe('spriteRect: placed at (−128 + offsetX + x1, −224 + offsetY + y1), 
 });
 
 // ---------------------------------------------------------------------------
-// Default view (dispatch 2026-11-23, requirement 1)
+// Default view
 // ---------------------------------------------------------------------------
 
-/** Standing Crescent Akiha, pattern 0 frame 0: the hurt box measured in the dispatch. */
+/** Standing Crescent Akiha, pattern 0 frame 0: its hurt box. */
 const AKIHA_HURT: Box = [-14, -94, 16, 0];
 
 describe('default view: the scale is the stage height / VISIBLE_GAME_HEIGHT', () => {
-  it('the constants are the dispatch values: 320 game px visible, ground 84% down', () => {
+  it('the constants: 320 game px visible, ground 84% down', () => {
     expect(VISIBLE_GAME_HEIGHT).toBe(320);
     expect(GROUND_Y_FRACTION).toBe(0.84);
   });
@@ -65,7 +63,7 @@ describe('default view: the origin is centred across and the ground line is 84% 
     expect(viewTransform(800, 450, 2)).toMatchObject({ ox: 800, oy: 756 });
   });
 
-  it('rounds the origin to a whole device pixel (ruling 39), within half a pixel of the target', () => {
+  it('rounds the origin to a whole device pixel, within half a pixel of the target', () => {
     const { ox, oy } = viewTransform(777, 431, 1.25);
     expect(Number.isInteger(ox) && Number.isInteger(oy)).toBe(true);
     expect(Math.abs(ox - (777 * 1.25) / 2)).toBeLessThanOrEqual(0.5);
@@ -172,14 +170,14 @@ describe('default view: Stage.draw uses one scale for every move; only a resize 
   });
 });
 
-describe('box categories (D21: 7 legend chips)', () => {
-  it('maps every slot 0–32 to the ha6.md category ranges', () => {
+describe('box categories (7 legend chips)', () => {
+  it('maps every slot 0–32 to its category range', () => {
     const got = Array.from({ length: 33 }, (_, s) => categoryIndex(s));
     const want = [0, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 3, 4, ...Array(12).fill(5), ...Array(8).fill(6)];
     expect(got).toEqual(want);
   });
 
-  it('keeps phase 1 names and colors (ruling 42/46)', () => {
+  it('gives each category its name and color', () => {
     expect(CATEGORIES).toHaveLength(7);
     expect(slotCategory(0)).toEqual({ name: 'collision', rgb: [255, 255, 255] });
     expect(slotCategory(1)).toEqual({ name: 'hurt', rgb: [51, 255, 51] });

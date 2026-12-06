@@ -1,5 +1,4 @@
-// Phase 2 acceptance 1 (docs/design/phase-2-poc.md §Test plan 1, §Model: Manifest, D24):
-// the moon project file parser on synthetic Shift-JIS bytes. No game data.
+// The moon project file parser on synthetic Shift-JIS bytes. No game data.
 import { describe, expect, it } from 'vitest';
 import { isBasename, parseManifest } from '../../src/formats/manifest';
 
@@ -34,7 +33,7 @@ const AKIHA_0 = [
   '',
 ];
 
-describe('parseManifest (phase-2-poc.md §Model: Manifest)', () => {
+describe('parseManifest', () => {
   it('reads the four sections of a CRLF manifest in FileNN order, names verbatim (mixed case kept)', () => {
     const m = parseManifest(bytes(AKIHA_0.join('\r\n')));
     expect(m.projectName).toBe('akiha_0');

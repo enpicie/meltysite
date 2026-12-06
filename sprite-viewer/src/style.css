@@ -1,16 +1,16 @@
-/* Layout (phase-2-poc.md §UI, R9; design note 2026-11-21 §Layout): top bar, pattern panel with
+/* Layout: top bar, pattern panel with
    the overlay toggles under it | stage + transport, status line. The stage takes every pixel
-   the panels don't. 2026-11-25 (dispatch, readout overlay): the readout is text over the
-   stage's upper right, under an eye button there (hidden by default); it was a third column.
-   2026-11-24 (dispatch, sprite viewer into the shell): the page colours and fonts are the site's
+   the panels don't. The readout is text over the
+   stage's upper right, under an eye button there (hidden by default).
+   The page colours and fonts are the site's
    (site-shared/site.css: --stage, --panel, --ink, --muted, --line, --accent, --body, --mono),
-   loaded before this file; the viewer's own #1e1e1e / #252526 / #3794ff palette is gone. What
-   encodes data is not page colour and stays as it was: the box categories, origin and ground
+   loaded before this file. What
+   encodes data is not page colour: the box categories, origin and ground
    (src/view/stage.ts, drawn on the canvas) and the legend swatches. */
 :root {
-  /* rem base: the pattern panel is sized in rem (16rem), as before */
+  /* rem base: the pattern panel is sized in rem (16rem) */
   font-size: 14px;
-  /* --hover and --sel, the viewer's two tones, are site tokens since 2026-11-25 (site.css). */
+  /* --hover and --sel, the viewer's two tones, are site tokens (site.css). */
 }
 * {
   box-sizing: border-box;
@@ -57,7 +57,7 @@ button,
 select {
   background: var(--stage);
   border: 1px solid var(--edge);
-  /* Square, as every control on the site (2026-11-25, UI touch-up; was 4px). */
+  /* Square, as every control on the site. */
   border-radius: 0;
   padding: 0.2rem 0.55rem;
   cursor: pointer;
@@ -93,11 +93,11 @@ select:disabled {
 #char {
   min-width: 12em;
 }
-/* 2026-11-25 (dispatch, bar on one row): a fixed width for the longest text, "Palette 36 / 36"
+/* A fixed width for the longest text, "Palette 36 / 36"
    (15 characters of the mono face; 36 is the most palettes any character has), with digits of
    one width, so stepping the palette moves nothing else in the bar. The slot keeps that width
    while it is empty (before a character has loaded), so nothing after it moves when the text
-   appears (tool bars compact, 2026-11-25). */
+   appears. */
 #palette {
   flex: none;
   width: 15ch;
@@ -113,7 +113,7 @@ select:disabled {
   accent-color: var(--accent);
 }
 /* The label is the checkbox's pointer target: the bar's control height, so it is 24px or more
-   to click (the box alone is 13px; 2026-11-25). */
+   to click (the box alone is 13px). */
 #export-boxes-label {
   min-height: var(--tool-control-h);
 }
@@ -141,10 +141,10 @@ select:disabled {
   background: var(--accent-fill);
   color: var(--accent-ink);
 }
-/* 2026-11-24 (dispatch, tool bar): the viewer's bar (the #bar that holds the .tool-title) takes the structure,
+/* The viewer's bar (the #bar that holds the .tool-title) takes the structure,
    spacing and control shapes of the frame data page's bar: character field, moons, then the
-   tool's own controls. The names editor shares the rules above and is left as it was.
-   2026-11-25 (dispatch, tool bars compact): the title is visually hidden (the page's h1 for
+   tool's own controls. The names editor shares the rules above.
+   The title is visually hidden (the page's h1 for
    assistive technology; the sidebar marks the page), the controls are the tools' compact
    height (--tool-control-h), and the gaps and padding are frame data's: 8px between, 8px
    above and below, 16px at the sides. */
@@ -159,7 +159,7 @@ select:disabled {
 }
 /* The field starts from its readable minimum (128px holds the longest name, "b_kohaku_m", with
    the field's padding) and takes free room first, up to 220px; only then does the spacer grow.
-   So as the view narrows the empty space goes first, then the field (2026-11-25). */
+   So as the view narrows the empty space goes first, then the field. */
 .char-select {
   flex: 1000 1 128px;
   max-width: 220px;
@@ -306,7 +306,7 @@ select:disabled {
   flex-wrap: wrap;
   gap: 0.3rem;
 }
-/* The overlay toggles and the category chips: the tools' one compact height (2026-11-25). */
+/* The overlay toggles and the category chips: the tools' one compact height. */
 #overlays button {
   min-height: var(--tool-control-h);
   font-size: 12px;
@@ -337,7 +337,7 @@ select:disabled {
 }
 #stage-msg {
   position: absolute;
-  /* Over the readout text: the message is never covered (2026-11-25). */
+  /* Over the readout text: the message is never covered. */
   z-index: 3;
   left: 50%;
   top: 1rem;
@@ -347,7 +347,7 @@ select:disabled {
   background: rgba(0, 0, 0, 0.6);
   color: #ffd27b;
   width: max-content;
-  /* 44px clear on each side (2026-11-25): centred, it never reaches the eye button in the
+  /* 44px clear on each side: centred, it never reaches the eye button in the
      corner (8px in, 28px wide), so the eye stays clickable while a message shows. */
   max-width: calc(100% - 88px);
   white-space: pre-line;
@@ -410,7 +410,7 @@ select:disabled {
   min-width: 2em;
 }
 
-/* readout: the eye button in the stage's upper right, the text under it (2026-11-25) */
+/* readout: the eye button in the stage's upper right, the text under it */
 #readout-toggle {
   position: absolute;
   top: 8px;
@@ -467,9 +467,8 @@ select:disabled {
 }
 
 /* narrow screens ----------------------------------------------------------
-   2026-11-25 (dispatch, narrow-screen notice): at 900px wide and under (src/view/narrow.ts asks
-   the same query; it was the site's 720px sidebar fold until the tool bars went compact, when
-   the bar was measured to need 898px for one row; 2026-11-25) the page shows
+   At 900px wide and under (src/view/narrow.ts asks
+   the same query; the bar needs 898px for one row) the page shows
    its heading and one line in place of the viewer, and src/page.ts doesn't start the viewer.
    Pure CSS, so it is there from the first paint, with or without script. The look is the site's
    inner pages' panel (site/src/views.css: .stage, .panel), made with the same tokens. */

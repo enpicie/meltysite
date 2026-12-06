@@ -49,7 +49,7 @@ describe('a guess as the form takes it', () => {
     expect(guessOf('full', 'Akiha_Tohno', '22a', names)).toEqual(akiha('full', '22A'));
   });
 
-  it('is refused otherwise (Noah: "refuse them")', () => {
+  it('is refused otherwise', () => {
     expect(guessOf('crescent', 'Akiha_Tohno', '', names)).toBeNull();
     expect(guessOf('crescent', 'Akiha_Tohno', '5Z', names)).toBeNull();
     // Full Akiha has no 63214C; Crescent does.
@@ -85,7 +85,7 @@ describe('grading', () => {
     expect(gradeMarks(akiha('half', '5C'), fiveC, names)).toEqual(GREEN);
   });
 
-  it('counts any move of the group as the answer: a different input (Noah, 2026-12-03)', () => {
+  it('counts any move of the group as the answer: a different input', () => {
     // A different button, in the same moon and across moons.
     expect(gradeMarks(akiha('crescent', '214B'), answerFor('akiha:crescent:214A'), names)).toEqual(GREEN);
     expect(gradeMarks(akiha('half', '214A'), answerFor('akiha:crescent:214B'), names)).toEqual(GREEN);
@@ -125,8 +125,8 @@ const RED: MoveMark = { mark: 'red', firstStep: '', lastButton: '' };
 const GREEN_MOVE: MoveMark = { mark: 'green', firstStep: '', lastButton: '' };
 const ryougiGuess = (typed: string): Guess => ({ moon: 'crescent', character: 'Shiki_Ryougi', move: typed });
 
-describe('yellow: the first step right (Noah, 2026-12-03)', () => {
-  // The answer in Noah's example: C-Ryougi 236A/B~236X, with its alts from the frame data.
+describe('yellow: the first step right', () => {
+  // The answer: C-Ryougi 236A/B~236X, with its alts from the frame data.
   const [input, ...alts] = names.Shiki_Ryougi.crescent!.find(([first]) => first === '236A/B~236X')!;
   const ryougi = { input, alts };
   const mark = (typed: string, answer = ryougi) => moveMark(ryougiGuess(typed), answer, names);
@@ -147,7 +147,7 @@ describe('yellow: the first step right (Noah, 2026-12-03)', () => {
     for (const other of ['5[C]', '22]X[ (Lv 1)', '5C (Laser)', '']) expect(stepsOf(other)).toBeNull();
   });
 
-  it("marks Noah's examples as he gave them", () => {
+  it('marks the worked examples', () => {
     for (const right of ['236A~236A', '236B~236B', '236A~236B', '236A~236X', '236a~236c']) expect(mark(right)).toEqual(GREEN_MOVE);
     // 236A~214A (it names 236A/B~214X): its typed last button A fits the answer's X too, and A is shown.
     expect(mark('236A~214A')).toEqual(yellow('236A', 'A'));
@@ -180,7 +180,7 @@ describe('yellow: the first step right (Noah, 2026-12-03)', () => {
   });
 });
 
-describe('yellow: the last button right (Noah, 2026-12-05: "if it\'s 2b ... then 5b should be yellow")', () => {
+describe('yellow: the last button right (5B against 2B)', () => {
   const two = (input: string) => ({ input, alts: [] });
 
   it('5B against 2B is yellow and shows B; 2A is red; 2B is green', () => {
@@ -318,7 +318,7 @@ describe('yellow: the last button right (Noah, 2026-12-05: "if it\'s 2b ... then
   });
 });
 
-describe('a move with a follow-up as the answer (Noah: "a complex one with a yellow case")', () => {
+describe('a move with a follow-up as the answer', () => {
   const answer = answerFor('ryougi:crescent:236A/B~236X');
   const ryougi = (typed: string): Guess => ({ moon: 'crescent', character: 'Shiki_Ryougi', move: typed });
 

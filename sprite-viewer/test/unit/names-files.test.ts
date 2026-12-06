@@ -1,5 +1,4 @@
-// The check over the repo's names/ folder (design note §2, "Canonical format, and the check"):
-// every entry is <key>.json with a valid key, and every file is valid and byte-for-byte
+// The check over the repo's names/ folder: every entry is <key>.json with a valid key, and every file is valid and byte-for-byte
 // canonical. Part of `npm test`; `npm run names:check` runs it alone. No folder: nothing to check.
 import * as fs from 'node:fs';
 import * as path from 'node:path';

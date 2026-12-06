@@ -1,7 +1,7 @@
-// Synthetic-buffer builders for the unit tests (doc §Acceptance 1).
-// Layouts follow docs/formats/{ha6,cg,pal}.md byte for byte; nothing here reads game files.
+// Synthetic-buffer builders for the unit tests.
+// Layouts follow the .ha6, .cg and .pal formats byte for byte; nothing here reads game files.
 
-/** Little-endian byte writer with no alignment (ha6.md §Tag stream: the stream isn't aligned). */
+/** Little-endian byte writer with no alignment (the HA6 tag stream isn't aligned). */
 export class ByteWriter {
   private bytes: number[] = [];
 
@@ -59,12 +59,12 @@ export class ByteWriter {
 }
 
 // ---------------------------------------------------------------------------
-// HA6 (ha6.md §Header, §Tag stream)
+// HA6
 // ---------------------------------------------------------------------------
 
 export type Rect = [number, number, number, number];
 
-/** A tag-stream writer with helpers for the bold tags of ha6.md §Argument table. */
+/** A tag-stream writer with helpers for the bold tags. */
 export class Ha6Writer extends ByteWriter {
   pstr(id: number): this {
     return this.tag('PSTR').u32(id);
@@ -112,7 +112,7 @@ export interface Ha6Options {
   slotCount?: number;
 }
 
-/** header + body + "_END" (ha6.md §Structure: file := header pattern* "_END"). */
+/** header + body + "_END": file := header pattern* "_END". */
 export function buildHa6(body: (w: Ha6Writer) => void, opts: Ha6Options = {}): ArrayBuffer {
   const w = new Ha6Writer();
   w.ascii('Hantei6DataFile', 31); // 0x00..0x1E: magic + NUL padding
@@ -132,7 +132,7 @@ export function padded(bytes: ArrayLike<number>, size: number): number[] {
 }
 
 // ---------------------------------------------------------------------------
-// CG (cg.md §Header, §Image record, §Align record)
+// CG
 // ---------------------------------------------------------------------------
 
 export interface SynthAlign {
@@ -143,7 +143,7 @@ export interface SynthAlign {
   sx: number;
   sy: number;
   page: number;
-  /** cg.md: non-zero copy flag = reuse existing cells (owns no block). */
+  /** Non-zero copy flag = reuse existing cells (owns no block). */
   copy?: boolean;
 }
 
@@ -164,7 +164,7 @@ const CG_HEADER_SIZE = 0x4f28; // through the align-table offset at 0x4F24
 
 /**
  * Builds a .cg: header, image records (record + prefix + blocks) in index order,
- * then the align table, which ends exactly at EOF (cg.md §Header).
+ * then the align table, which ends exactly at EOF.
  * A `null` image gets offset 0 ("no image").
  */
 export function buildCg(opts: { pageCount: number; images: (SynthImage | null)[] }): ArrayBuffer {
@@ -244,7 +244,7 @@ export function block(w: number, h: number, f: (k: number) => number | number[])
 }
 
 // ---------------------------------------------------------------------------
-// PAL (pal.md §Layout)
+// PAL
 // ---------------------------------------------------------------------------
 
 /** u32 count, then count × 256 entries of R, G, B, A. */

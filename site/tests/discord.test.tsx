@@ -4,8 +4,7 @@
  * (withConfig.ts), never repeated here, so editing the servers needs no test edit.
  *
  * What markup can't show: the repo's tests run in Node with no DOM, so showModal(), focus,
- * Escape, the backdrop click and the arrow keys are proven in the browser run instead
- * (build report, "Discord modal").
+ * Escape, the backdrop click and the arrow keys are proven in a browser instead.
  */
 import { DISCORD } from "meltysite-site-shared/config";
 import { discordInviteCode } from "meltysite-site-shared/discordInvite";

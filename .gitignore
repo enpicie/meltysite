@@ -1,7 +1,6 @@
 node_modules/
 /dist/
-# Kept on disk for local work, never in the repo (Noah, 2026-12-03): the design notes, build
-# records and dispatch contracts, and the design mock-ups.
+# Local notes, not part of the repo.
 /docs/
 /design/
 /sprite-viewer/docs/

@@ -1,22 +1,15 @@
-// Phase 2 page (docs/design/phase-2-poc.md §Page flow, §UI): data source → roster → character
-// and moon → manifest → worker (parse + compose) → pattern list, stage, transport, readout.
-// Phase 1's rules carry over where the phase 2 doc doesn't change them (phase-1.md rulings 1,
-// 18–23, 27, 44, 45, 47, 49, 50, 52). 2026-11-21 (docs/design/2026-11-21-viewer-fixes-and-
-// editor.md): the stage fits the whole move, overlay toggles, Space everywhere but text fields,
-// no zoom/speed/loop controls, and display names from names/*.json. 2026-11-22 (dispatch, Tab
-// cycles palettes): a key steps through the character's palettes (Shift+Right / Shift+Left since
-// 2026-11-24; it was Tab / Shift+Tab). 2026-11-22 (dispatch,
-// zoom, export, no data folder): zoom (−, +, Reset and the keys), Export PNG of the current frame,
-// and the 📁 Data folder picker removed: data comes from the dev server only. 2026-11-23 (dispatch,
-// default view): one default scale for every move, ground line low in the stage, in place of the fit.
-// 2026-11-24 (dispatch, sprite viewer into the shell): the page is a page of the site, with the
-// shared sidebar (./site) and the site's tokens; the shortcuts leave the sidebar's own keys alone.
-// 2026-11-25 (dispatch, narrow-screen notice): ./page is the entry now (sidebar, CSS) and imports
-// this module only when the screen is wider than 900px (./view/narrow); setLive turns the viewer off and on as
-// the screen crosses that width. 2026-11-26 (dispatch, character list): the characters, and the
-// name each is shown under, come from the hand-edited list site-shared/characters.ts. 2026-11-27
-// (dispatch, unlisted data not served): the single-file `?char` route (D18) is gone; a `?char`
-// that names no offered character opens the default one, with a console note.
+// The viewer page: data source → roster → character and moon → manifest → worker (parse +
+// compose) → pattern list, stage, transport, readout.
+// Every move is drawn at one default scale, with the ground line low in the stage. Overlay
+// toggles, Space plays and pauses everywhere but text fields, zoom (−, +, Reset and the keys),
+// Export PNG of the current frame, and display names from names/*.json. A key steps through the
+// character's palettes (Shift+Right / Shift+Left).
+// The page is a page of the site, with the shared sidebar (./site) and the site's tokens; the
+// shortcuts leave the sidebar's own keys alone. ./page is the entry (sidebar, CSS) and imports
+// this module only when the screen is wider than 900px (./view/narrow); setLive turns the viewer
+// off and on as the screen crosses that width. The characters, and the name each is shown under,
+// come from the hand-edited list site-shared/characters.ts. A `?char` that names no offered
+// character opens the default one, with a console note.
 import { CHARACTERS } from 'meltysite-site-shared/characters';
 import type { DataSource } from './data/DataSource';
 import { httpSource, siteDataUrl } from './data/httpSource';
@@ -42,8 +35,8 @@ import { Zoom } from './view/zoom';
 const LRU_SIZE = 256;
 const NO_CG_TEXT = 'no .cg for this character (.pat graphics not supported)';
 /**
- * Stage overlay and footer while no data source is loaded (acceptance review A1; dispatch
- * 2026-11-22: the folder picker is gone, so the dev server's MBAACC_DATA is the only route).
+ * Stage overlay and footer while no data source is loaded (there is no folder picker, so the
+ * dev server's MBAACC_DATA is the only route).
  */
 const SETUP_TEXT = 'No game data loaded.\nPut MBAACC_DATA=<the extracted data folder> in .env.local and restart npm run dev.';
 
@@ -94,7 +87,7 @@ const exporter = new ExportControls(() => void exportFrame(), () => render());
 const clock = new PlaybackClock();
 
 let source: DataSource | null = null;
-/** True once startup has found no data source (A1). */
+/** True once startup has found no data source. */
 let noSource = false;
 let fileNames: string[] = [];
 /** The listed characters the data has (site-shared/characters.ts). */
@@ -115,7 +108,7 @@ let frame = 0;
 const inFlight = new Set<string>();
 /**
  * Non-bitmap replies (empty / error) for the current pattern's sprites, by LRU key. Not in the
- * LRU (ruling 21); cleared when the pattern changes. Lets playback move past a sprite that can't
+ * LRU; cleared when the pattern changes. Lets playback move past a sprite that can't
  * be drawn instead of holding on it.
  */
 const misses = new Map<string, { text: string; meta: SpriteMeta }>();
@@ -132,7 +125,7 @@ function spriteTypeText(meta: SpriteMeta): string | null {
   return meta.type === undefined ? null : `${meta.type} / ${meta.bpp} bpp`;
 }
 
-/** Missing-sprite wording (ruling 45). */
+/** Missing-sprite wording. */
 function emptyText(image: number, reason: string): string {
   switch (reason) {
     case 'type-1':
@@ -153,7 +146,7 @@ function emptyText(image: number, reason: string): string {
 }
 
 // ---------------------------------------------------------------------------
-// Sprites: lookup, requests, prefetch (ruling 44: boxes at once, sprite when it arrives)
+// Sprites: lookup, requests, prefetch (boxes at once, sprite when it arrives)
 // ---------------------------------------------------------------------------
 
 /** Does this frame need a decoded .cg image? */
@@ -177,7 +170,7 @@ function spriteFor(f: Frame): { text: string; type: string | null; sprite: { bit
   return { text: `${id} · decoding…`, type: null, sprite: null };
 }
 
-/** Ready to show: no sprite needed, or its bitmap or its miss reply is here (D13). */
+/** Ready to show: no sprite needed, or its bitmap or its miss reply is here. */
 function isReady(f: Frame | undefined): boolean {
   if (!f || !needsSprite(f)) return true;
   const key = BitmapLru.key(f.spriteId, palettes.palette);
@@ -193,7 +186,7 @@ function request(image: number, palette: number): void {
 }
 
 /**
- * R8, D15: queue the pattern's distinct .cg sprites, from the current frame and wrapping;
+ * Queue the pattern's distinct .cg sprites, from the current frame and wrapping;
  * cached, in-flight and known-missing ones are skipped. At most 82 measured (< LRU 256).
  */
 function prefetch(p: ListedPattern, from: number): void {
@@ -343,7 +336,7 @@ function selectPattern(id: number, frameIndex: number): void {
   if (i >= 0) selectPatternIndex(i, frameIndex);
 }
 
-/** Stepping, scrubbing and selecting a frame pause playback and draw at once (R8). */
+/** Stepping, scrubbing and selecting a frame pause playback and draw at once. */
 function setFrame(i: number): void {
   const p = currentPattern();
   if (!p || p.frames.length === 0) return;
@@ -353,7 +346,7 @@ function setFrame(i: number): void {
 }
 
 /**
- * Shift+Right / Shift+Left (dispatch 2026-11-24, palette keys; Tab until then): the next or
+ * Shift+Right / Shift+Left: the next or
  * previous palette, wrapping. Frame and
  * playback stay as they are; the pattern's sprites are queued in the new palette, current frame
  * first. The scale doesn't depend on the sprites, so the stage only waits on the decode.
@@ -365,7 +358,7 @@ function stepPalette(d: number): void {
   render();
 }
 
-/** Frame stepping wraps (phase 1 ruling 49). */
+/** Frame stepping wraps. */
 function stepFrame(d: number): void {
   const p = currentPattern();
   if (!p || p.frames.length === 0) return;
@@ -415,7 +408,7 @@ function tick(now: number): void {
 }
 
 // ---------------------------------------------------------------------------
-// Opening: worker lifecycle, character, moon (§Page flow; §Worker protocol)
+// Opening: worker lifecycle, character, moon
 // ---------------------------------------------------------------------------
 
 function resetWorker(): Worker {
@@ -453,7 +446,7 @@ function onWorkerMessage(m: FromWorker): void {
     patterns = withNames(character.patterns, names.byKey.get(sel.key.toLowerCase()), sel.moon);
     imageCount = m.imageCount;
     palettes.setSlots(m.paletteCycle);
-    const bw = m.warnings; // S4-G1: cell-table build warnings, logged once per open when non-zero
+    const bw = m.warnings; // cell-table build warnings, logged once per open when non-zero
     if (bw.clipped || bw.typeMismatch || bw.skippedAligns) {
       console.warn(`${workerGraphics && workerGraphics !== 'none' ? workerGraphics.cg : '.cg'} cell table: clipped ${bw.clipped}, type mismatches ${bw.typeMismatch}, skipped ${bw.skippedAligns}`);
     }
@@ -472,7 +465,7 @@ function onWorkerMessage(m: FromWorker): void {
       index = c.index;
       f = c.frame;
     } else {
-      const zero = patterns.findIndex((p) => p.id === 0); // default pattern 0 (ruling 47)
+      const zero = patterns.findIndex((p) => p.id === 0); // default pattern 0
       index = patterns.length === 0 ? -1 : zero >= 0 ? zero : 0;
     }
     selectPatternIndex(index, f);
@@ -521,8 +514,8 @@ async function readAll(src: DataSource, files: string[], token: number): Promise
 }
 
 /**
- * Opens one moon of a roster character (§Page flow 2). A character change starts a new worker
- * and LRU; a moon change keeps them when the .cg and .pal are the same files (D16).
+ * Opens one moon of a roster character. A character change starts a new worker
+ * and LRU; a moon change keeps them when the .cg and .pal are the same files.
  */
 async function openMoon(entry: Character, moon: MoonIndex, characterChange: boolean): Promise<void> {
   if (!source) return;
@@ -619,7 +612,7 @@ async function switchMoon(index: number): Promise<void> {
 }
 
 // ---------------------------------------------------------------------------
-// Keyboard (§Keyboard shortcuts; one listener, phase 1 ruling 50)
+// Keyboard (one listener)
 // ---------------------------------------------------------------------------
 
 function run(a: Action): void {
@@ -691,7 +684,7 @@ window.addEventListener('keydown', (e) => {
 });
 
 // ---------------------------------------------------------------------------
-// Startup (§Page flow 1; phase 1 ruling 18)
+// Startup
 // ---------------------------------------------------------------------------
 
 async function useSource(src: DataSource): Promise<void> {
@@ -730,7 +723,7 @@ async function start(): Promise<void> {
     await useSource(dev);
     return;
   }
-  // The built page reads the data the site serves (dispatch 2026-11-24 §B2).
+  // The built page reads the data the site serves.
   const url = siteDataUrl(import.meta.env);
   const site = httpSource(url, 'Site');
   try {
@@ -742,7 +735,7 @@ async function start(): Promise<void> {
   await useSource(site);
 }
 
-/** No source: say what to do on the stage and in the footer (A1). */
+/** No source: say what to do on the stage and in the footer. */
 function showNoSource(): void {
   noSource = true;
   status.set(SETUP_TEXT.replace('\n', ' '));

@@ -1,10 +1,10 @@
-// 2026-11-26 (dispatch, character list): the hand-edited list reaches the Character field under
-// its display names, and a list line's `drawnOnly` keeps only the patterns that draw a sprite.
+// The hand-edited list reaches the Character field under its display names, and a list line's
+// `drawnOnly` keeps only the patterns that draw a sprite.
 // Made-up characters and files only: nothing here depends on what site-shared/characters.ts holds.
-// 2026-11-26 (audit F1): what the page does with the list and with `drawnOnly`, through the
+// What the page does with the list and with `drawnOnly`, through the
 // functions it calls once each: offeredCharacters (the field's characters and the console notes,
 // viewer and editor), openRequest (the `open` the page sends) and openCharacter (the worker's
-// answer to it). F4: the console note for a listed base that isn't offered.
+// answer to it); and the console note for a listed base that isn't offered.
 import { describe, expect, it } from 'vitest';
 import { buildRoster, listRoster, missingNote, MOON_INDICES, MOONS, offeredCharacters, type Character } from '../../src/data/roster';
 import { parseCg } from '../../src/formats/cg';

@@ -1,5 +1,5 @@
 /**
- * The site sidebar from design/wireframe.html: the same list on every page, with the
+ * The site sidebar: the same list on every page, with the
  * current page marked. On a phone it folds into a bar with the wordmark (a link home) and a
  * Menu button; on a wide screen the wordmark sits at the sidebar's foot and there is no Menu
  * button (site.css, .sidetop).

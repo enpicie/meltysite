@@ -1,19 +1,17 @@
-// Readout, status line and overlay toggles (phase-1.md §Controls and readout, rulings 46–51;
-// phase-2-poc.md §UI Readout, Status line, Boxes; R7, R9, D21; design note 2026-11-21 §Overlay
-// toggles: Boxes, Origin, Ground and All beside the category chips; the readout starts hidden).
-// 2026-11-25 (dispatch, readout overlay): the readout is text over the stage's upper right,
-// shown and hidden by the eye button there; it was a column on the right with a bar button.
+// Readout, status line and overlay toggles (Boxes, Origin, Ground and All beside the category
+// chips; the readout starts hidden). The readout is text over the stage's upper right,
+// shown and hidden by the eye button there.
 import type { Frame, Pattern } from '../formats/ha6';
 import { el, keepFocus } from './dom';
 import { gameFrames } from './playback';
 import { CATEGORIES, slotCategory, type OverlayFlags } from './stage';
 
-/** `id — name`, or the id alone when the pattern has no name (ruling 30). */
+/** `id — name`, or the id alone when the pattern has no name. */
 export function patternLabel(p: Pattern): string {
   return p.name ? `${p.id} — ${p.name}` : `${p.id}`;
 }
 
-/** "3f", or "none (1 assumed)" for an untagged frame (D11); 0 notes that it plays as 1. */
+/** "3f", or "none (1 assumed)" for an untagged frame; 0 notes that it plays as 1. */
 export function durationText(frame: Frame | null): string {
   if (!frame) return '';
   if (frame.duration === undefined) return 'none (1 assumed)';
@@ -28,11 +26,11 @@ export interface ReadoutInfo {
   moon: string;
   /** The HA6 file the pattern came from. */
   layer: string;
-  /** Set when the name was borrowed from an earlier layer (D10). */
+  /** Set when the name was borrowed from an earlier layer. */
   nameFrom: string | null;
   frameIndex: number;
   frame: Frame | null;
-  /** e.g. "36 · aki00_036.bmp", "36 · decoding…", or a missing-sprite reason (ruling 45). */
+  /** e.g. "36 · aki00_036.bmp", "36 · decoding…", or a missing-sprite reason. */
   sprite: string;
   /** e.g. "0 / 8 bpp"; null when unknown. */
   spriteType: string | null;
@@ -60,7 +58,7 @@ export class Readout {
     this.pre.textContent = '';
   }
 
-  /** Monospace block, one field per line; boxes in ascending slot order (ruling 51). */
+  /** Monospace block, one field per line; boxes in ascending slot order. */
   set(info: ReadoutInfo): void {
     const { pattern, frameIndex, frame } = info;
     const lines = [`pattern  ${patternLabel(pattern)}${info.nameFrom ? `  (name from ${info.nameFrom})` : ''}`];
@@ -118,7 +116,7 @@ export function toggleAll(f: OverlayFlags): OverlayFlags {
 
 /**
  * The Overlays section: All, Boxes, Origin and Ground buttons, then seven category chips in
- * ha6.md colors (R7, D21) that double as the box legend. Everything starts on.
+ * the box colors that double as the box legend. Everything starts on.
  */
 export class Overlays {
   flags: OverlayFlags = { categories: CATEGORIES.map(() => true), origin: true, ground: true };

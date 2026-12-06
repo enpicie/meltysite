@@ -51,7 +51,7 @@ describe("Home", () => {
     const { src, alt, width, height } = HOME_LOGO;
     expect(html).toContain(`<h1 class="home-logo"><img src="${escapeHtml(src)}" alt="${escapeHtml(alt)}" width="${width}" height="${height}"/></h1>`);
     expect(html.match(/<h1[\s>]/g)).toHaveLength(1);
-    // The text title it replaced is gone (2026-11-25).
+    // There is no text title beside the logo.
     expect(html).not.toContain('class="title"');
     expect(html).not.toContain('class="play"');
   });

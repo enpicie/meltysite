@@ -1,7 +1,6 @@
-// The editor's save server (docs/design/2026-11-21-viewer-fixes-and-editor.md §Editor): reads
-// and writes names/<key>.json and nothing else. Same approach as the mizuumi viewer's server:
-// local requests only, every write checked (valid, canonical, and unchanged on disk since the
-// editor loaded it), each file written atomically.
+// The editor's save server: reads and writes names/<key>.json and nothing else. Local requests
+// only, every write checked (valid, canonical, and unchanged on disk since the editor loaded
+// it), each file written atomically.
 import { createHash, randomBytes } from 'node:crypto';
 import * as fs from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';

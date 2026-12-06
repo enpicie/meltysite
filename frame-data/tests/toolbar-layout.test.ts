@@ -1,8 +1,7 @@
 /**
  * The bar's layout rules, read from the page's stylesheet by what applies at a window width
- * (tests/helpers/css.ts), not by how the CSS is written. Added 2026-11-25 (dispatch, frame
- * data's search shrinks). They hold the relationships that keep the bar on one row above the
- * phone layout; the real widths are a browser measurement (the build record carries them), so
+ * (tests/helpers/css.ts), not by how the CSS is written. They hold the relationships that keep
+ * the bar on one row above the phone layout; the real widths are a browser measurement, so
  * no pixel figure is asserted here.
  */
 import { readFileSync } from "node:fs";
@@ -64,7 +63,7 @@ describe("frame data's bar above the phone layout", () => {
 
 describe("frame data's bar height", () => {
   // The bar publishes its measured height as --toolbar-h (ToolBar.tsx). If the bar also took its
-  // own height from that, it could never get shorter after being taller (requirement 9).
+  // own height from that, it could never get shorter after being taller.
   it("is as tall as its contents: no height of the bar comes from --toolbar-h", () => {
     const heights = sheet.everywhere(".toolbar").filter(([prop]) => /(^|-)(height|block-size)$/.test(prop));
     for (const [prop, value] of heights) expect(value, prop).not.toMatch(/var\(\s*--toolbar-h\b/);

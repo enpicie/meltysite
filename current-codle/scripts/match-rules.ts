@@ -148,12 +148,12 @@ export const nameable = (moveNames: MoveNames, character: string, moon: Moon, na
 
 /**
  * A move can be an answer when it matched, its still shows at least one hurt box and at least one
- * attack box (green and red: one colour alone is too ambiguous, Noah 2026-12-04), and a guess can
+ * attack box (green and red: one colour alone is too ambiguous), and a guess can
  * name it.
  */
 export const canBeAnswer = (kind: Kind, still: StillKinds, canName: boolean): boolean => isMatchedKind(kind) && still.attack > 0 && still.hurt > 0 && canName;
 
-/** Why a move is not an answer: one of a short fixed list, in plain words (Noah, 2026-12-04: "we should have a record of what's omitted so i know"). */
+/** Why a move is not an answer: one of a short fixed list, in plain words. */
 export const REASONS = [
   'no red box on the image',
   'no green box on the image',

@@ -1,5 +1,4 @@
-// LRU of decoded bitmaps keyed by (image, palette) (phase 1 §Worker; ruling 27). Moved out of
-// main.ts on 2026-11-21.
+// LRU of decoded bitmaps keyed by (image, palette).
 import type { SpriteMeta } from '../worker/protocol';
 
 export interface Decoded extends SpriteMeta {

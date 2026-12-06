@@ -26,7 +26,7 @@
 .toolbar {
   grid-area: bar;
   position: sticky; top: 0; z-index: 10;
-  /* 2026-11-25 (dispatch, tool bars compact): no title (the page's h1 is visually hidden; the
+  /* No title (the page's h1 is visually hidden; the
      sidebar marks the page), 30px controls (--tool-control-h), 8px gaps and 8px above and
      below, as the sprite viewer's bar. The phone keeps its own (below). */
   display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
@@ -118,10 +118,10 @@
   .search { flex-basis: 100%; max-width: none; margin-left: 0; }
 }
 /* ---- above the phone: one row ----
-   2026-11-25 (dispatch, frame data's search shrinks): the bar does not wrap. The empty space
+   The bar does not wrap. The empty space
    goes first, then the search box, down to its floor; the field and the moons keep their size.
    From a window wide enough for every control at its starting width (839px with a page
-   scrollbar) nothing shrinks, so the bar there is as it was. The floor holds a typed move input
+   scrollbar) nothing shrinks. The floor holds a typed move input
    ("longest input would be like 63214c"), not the placeholder, which is cut off when the box
    is narrower: 6 characters plus half of one to spare (ch follows whichever font is in use),
    about 1em for the browser's clear button, and the input's padding and borders. */

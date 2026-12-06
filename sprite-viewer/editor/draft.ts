@@ -1,4 +1,4 @@
-// Edits to a names file as the editor makes them (pure; design note §Editor). Values are trimmed;
+// Edits to a names file as the editor makes them (pure). Values are trimmed;
 // an empty value removes the field, a move left with nothing is removed, and so is an empty
 // `moons`. What remains is what serializeNames writes.
 import { isEmpty, serializeNames, type MoveNames, type NamesFile } from '../src/names/names';

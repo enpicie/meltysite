@@ -28,9 +28,8 @@
  * decides which character the sprite viewer opens first when akiha isn't listed (the first
  * line's).
  *
- * Names first matched 2026-11-26 from the frame data bot's names (melty-frame-data-bot,
- * CHAR_MAPPINGS), then edited by hand. Lines with no `frameData`: Hermes (frame data has none),
- * neco_p, and the commented-out partner lines.
+ * Lines with no `frameData`: Hermes (frame data has none), neco_p, and the commented-out
+ * partner lines.
  */
 export interface ListedCharacter {
   base: string;
@@ -69,8 +68,8 @@ export const CHARACTERS: readonly ListedCharacter[] = [
   { base: 'warc', name: 'Red Arcueid', frameData: 'Red_Arcueid' },
   { base: 'wlen', name: 'White Len', frameData: 'White_Len' },
   { base: 'hermes', name: 'Dust of Osiris', drawnOnly: true },
-  // { base: 'kohaku_m', name: 'Koha-Mech' }, // name follows FrameDisplay's label; Noah's to reword
-  // { base: 'm_hisui_m', name: 'Mech-Hisui M' }, // name follows FrameDisplay's label; Noah's to reword
-  // { base: 'm_hisui_p', name: 'Mech-Hisui P' }, // name follows FrameDisplay's label; Noah's to reword
+  // { base: 'kohaku_m', name: 'Koha-Mech' }, // name follows FrameDisplay's label
+  // { base: 'm_hisui_m', name: 'Mech-Hisui M' }, // name follows FrameDisplay's label
+  // { base: 'm_hisui_p', name: 'Mech-Hisui P' }, // name follows FrameDisplay's label
   { base: 'neco_p', name: 'Neco (Necomech)' },
 ];

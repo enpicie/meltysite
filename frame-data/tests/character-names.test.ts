@@ -1,9 +1,8 @@
 /**
- * 2026-11-26 (dispatch, character names match): frame data shows each character under the name
- * the site's one character list (site-shared/characters.ts) gives it, and a rename there loses
- * nothing that worked before: the field still finds a character by its wiki name, and every
- * address opens what it opened. The field also finds a character by its short names: new with
- * that change, kept by Noah's ruling of 2026-11-26. Made-up list lines only: nothing here depends
+ * Frame data shows each character under the name the site's one character list
+ * (site-shared/characters.ts) gives it, and a rename there loses nothing: the field still finds
+ * a character by its wiki name, and every address opens what it opened. The field also finds a
+ * character by its short names. Made-up list lines only: nothing here depends
  * on what the real list holds, except the last block, which checks its shape.
  */
 import { CHARACTERS, type ListedCharacter } from "meltysite-site-shared/characters";

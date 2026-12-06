@@ -74,7 +74,7 @@ export function googleDocId(address: string): string | null {
 
 /**
  * A picture of the doc's first page, served by Google Drive for a doc shared by link (an
- * 800 × 1035 PNG at this size, tested on Noah's two docs on 2026-12-02). It follows the doc as
+ * 800 × 1035 PNG at this size). It follows the doc as
  * it changes; a doc that stops being shared gives no picture, and the card falls back to the
  * doc's opening lines as text (pages/Learn.tsx).
  */

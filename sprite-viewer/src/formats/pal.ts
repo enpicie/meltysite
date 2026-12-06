@@ -1,10 +1,10 @@
-// .pal parser: (ArrayBuffer) → Uint32Array[] (docs/formats/pal.md; ruling 7).
+// .pal parser: (ArrayBuffer) → Uint32Array[].
 
 /**
  * Returns `count` display-ready palettes of 256 entries each, as little-endian u32
- * (0xAABBGGRR, the byte order ImageData expects: pal.md §Color entries):
+ * (0xAABBGGRR, the byte order ImageData expects):
  * alpha forced to 0 (stored 0) or 255 (any other value), entry 0 = 0x00000000 in every palette.
- * Throws when the file size is not 4 + count × 1024 (pal.md §Layout; the 0x0C variant is not supported).
+ * Throws when the file size is not 4 + count × 1024 (the 0x0C variant is not supported).
  */
 export function parsePal(buffer: ArrayBuffer): Uint32Array[] {
   if (buffer.byteLength < 4) throw new Error(`.pal too short: ${buffer.byteLength} bytes`);
@@ -29,16 +29,15 @@ export function parsePal(buffer: ArrayBuffer): Uint32Array[] {
 }
 
 /**
- * Palettes the viewer cycles through (dispatch 2026-11-22, requirement 2). Noah: "there are 36
- * palettes per character by default", so only slots 0–35 are considered.
+ * Palettes the viewer cycles through. A character has 36 palettes by default, so only slots
+ * 0–35 are considered.
  */
 export const CYCLE_SLOTS = 36;
 
 /**
  * The palette slots the palette keys (Shift+Right / Shift+Left) cycle through, in order: slots 0 … min(count, `slots`) − 1, skipping any
  * slot that looks the same as an earlier slot when drawn. Takes parsePal's output, so entry 0
- * (always transparent) and alpha (0 or 255) are compared as drawn, not as stored (dispatch
- * 2026-11-22, palette dedupe; Noah: "if theyre identical, count them as 1").
+ * (always transparent) and alpha (0 or 255) are compared as drawn, not as stored.
  */
 export function paletteCycle(palettes: Uint32Array[], slots = CYCLE_SLOTS): number[] {
   const n = Math.min(palettes.length, slots);

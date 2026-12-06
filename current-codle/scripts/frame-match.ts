@@ -77,7 +77,7 @@ export const FIRST_RULE: SlotRule = {
  * the images downloaded: scheme A draws hurt and attack in WIKI_COLOURS' green and red (every one
  * of Crescent Ryougi's); scheme B in green 66,224,68 and red 221,68,68 (e.g. Crescent Aoko's 5A);
  * scheme C in green 76,255,76 and red 255,76,76 (e.g. Neco's and NAC's). Of the 1,849 images,
- * readInScheme reads 1,588 in A, 92 in B and 169 in C (2026-12-04). Schemes B and C showed no
+ * readInScheme reads 1,588 in A, 92 in B and 169 in C. Schemes B and C showed no
  * other colour of their own, so their other colours are scheme A's, read but ASSUMED, and their
  * first rule scores hurt and attack only: what else they draw is measured (`npm run match` measures each scheme's slots
  * separately, and prints how many images each scheme read).
@@ -119,7 +119,7 @@ export interface SchemeRead {
 
 /**
  * The most stray border an image may hold and still count as read whole. MEASURED on all 1,849
- * images with this reader (2026-12-04): 1,815 hold none, 25 hold 1 to 12 pixels (sprite or
+ * images with this reader: 1,815 hold none, 25 hold 1 to 12 pixels (sprite or
  * effect pixels in another scheme's shade), one holds 49 (Crescent Aoko's 22C, not settled), and
  * 8 hold 200 to 1,364, each a picture with boxes drawn in two schemes. The line sits in that gap,
  * at a round number, and is not tuned to any count.
@@ -203,8 +203,7 @@ export const TOLERANCE = 0.02;
 /**
  * A match is IN DOUBT, and never used, when its score is near the line (more than DOUBT_MISFIT
  * disagrees) or a frame with other boxes comes close (within NEAR_OTHER). Reliable answers matter
- * more than a complete set (Noah, 2026-12-04: "good reasonable reliable answers > complete set of
- * every move"). On Crescent Ryougi the matches were at most 1.3% off and the nearest other frame
+ * more than a complete set. On Crescent Ryougi the matches were at most 1.3% off and the nearest other frame
  * 7.8%; these lines sit inside that gap and are not tuned to any count.
  */
 export const DOUBT_MISFIT = 0.015;
@@ -213,8 +212,7 @@ export const NEAR_OTHER = 0.04;
 /**
  * The two ways an image draws a frame's boxes. Most draw every box on its own lines (`on the
  * lines`). Some draw the attack boxes one image pixel in at the top and the right, and every other
- * box on its lines (`one pixel in`). MEASURED by the audit of 2026-12-05
- * (docs/build-records/2026-12-04-current-codle-hime-and-green-red-audit.md, point 1), each side of
+ * box on its lines (`one pixel in`). MEASURED, each side of
  * each box of every matched still against its image's own pixels: on the 88 images matched one
  * pixel in (155 moves, 13 characters), all 298 attack boxes lie exactly one pixel lower at the top
  * and one pixel further left at the right, their bottom and left on the frame's lines, and every
