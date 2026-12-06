@@ -9,7 +9,7 @@ export default defineConfig({
   root: "web",
   // Relative asset URLs, so the built page works from any path on the site (/, /frame-data/, ...).
   base: "./",
-  plugins: [react(), siteHtml()],
+  plugins: [react(), siteHtml("/frame-data/")],
   build: { outDir: "dist", emptyOutDir: true },
   server: {
     host: HOST,

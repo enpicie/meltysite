@@ -15,6 +15,9 @@
  */
 export const SITE_NAME = "Melty Blood AACC";
 
+/** The site's address, with no slash at its end: what a link preview's image and page addresses are built on. */
+export const SITE_URL = "https://play.melty.here";
+
 /** What the site is, in a line: every page's description, shown in search results and link previews. */
 export const SITE_DESCRIPTION = "Community home for Melty Blood Actress Again Current Code. Game download, event calendar, tools, and a daily game.";
 /**

@@ -85,5 +85,5 @@ export const SITE_BASE = '/current-codle/';
 export default defineConfig(({ command, mode }) => ({
   base: command === 'build' ? SITE_BASE : '/',
   // react: the shared sidebar (src/site.ts); siteHtml: the title's site name and the fonts.
-  plugins: [react(), siteHtml(), devData(dataDir(mode))],
+  plugins: [react(), siteHtml(SITE_BASE), devData(dataDir(mode))],
 }));

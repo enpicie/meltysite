@@ -14,7 +14,7 @@ export default defineConfig({
   // Root-absolute asset URLs: the site is served from /.
   base: "/",
   appType: "mpa",
-  plugins: [react(), siteHtml()],
+  plugins: [react(), siteHtml("/")],
   build: {
     outDir: "dist",
     emptyOutDir: true,

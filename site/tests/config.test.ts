@@ -3,11 +3,11 @@
  * decided-and-real or null, the installer stays one versionless link to a page, every sidebar
  * link has a page, and the site name reaches every page title from one place.
  */
-import { DISCORD, HOME_ART, INSTALLER_URL, NAV_GROUPS, SITE_DESCRIPTION, SITE_NAME, URLS } from "meltysite-site-shared/config";
+import { DISCORD, HOME_ART, INSTALLER_URL, NAV_GROUPS, SITE_DESCRIPTION, SITE_NAME, SITE_URL, URLS } from "meltysite-site-shared/config";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { DESCRIPTION_TAG, FONT_TAGS, ICON_TAG, replaceSiteName } from "../../site-shared/vite-plugin.ts";
+import { DESCRIPTION_TAG, FONT_TAGS, ICON_TAG, pagePath, pageTitle, previewTags, replaceSiteName } from "../../site-shared/vite-plugin.ts";
 import { PAGES } from "../vite.config.ts";
 
 const SITE = join(import.meta.dirname, "..");
@@ -84,6 +84,26 @@ describe("pages", () => {
     expect(DESCRIPTION_TAG.attrs).toEqual({ name: "description", content: SITE_DESCRIPTION });
     const html = [...PAGES.map((page) => join(SITE, page)), join(REPO, "frame-data/web/index.html"), join(REPO, "sprite-viewer/index.html"), join(REPO, "current-codle/index.html")];
     for (const file of html) expect(readFileSync(file, "utf8"), file).not.toContain('name="description"');
+  });
+
+  it("gives a page its link-preview tags: the site's name, description and icon, its own title and address", () => {
+    expect(previewTags("Learn Melty · Melty Blood AACC", "/learn/").map((tag) => [tag.tag, tag.attrs?.property, tag.attrs?.content])).toEqual([
+      ["meta", "og:site_name", SITE_NAME],
+      ["meta", "og:title", "Learn Melty · Melty Blood AACC"],
+      ["meta", "og:description", SITE_DESCRIPTION],
+      ["meta", "og:image", "https://play.melty.here/favicon.png"],
+      ["meta", "og:url", "https://play.melty.here/learn/"],
+    ]);
+    expect(SITE_URL).toBe("https://play.melty.here");
+  });
+
+  it("reads a page's title from its index.html, and its address from where its build goes", () => {
+    expect(pageTitle("<head><title>Events · %SITE_NAME%</title></head>")).toBe(`Events · ${SITE_NAME}`);
+    expect(pageTitle("<head></head>")).toBe(SITE_NAME);
+    expect(pagePath("/", "/index.html")).toBe("/");
+    expect(pagePath("/", "/learn/index.html")).toBe("/learn/");
+    expect(pagePath("/frame-data/", "/index.html")).toBe("/frame-data/");
+    expect(pagePath("/current-codle/", "index.html")).toBe("/current-codle/");
   });
 
   it("loads the site's three fonts", () => {

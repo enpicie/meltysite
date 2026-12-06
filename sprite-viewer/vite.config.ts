@@ -187,7 +187,7 @@ export default defineConfig(({ command, mode }) => {
   return {
     base: command === 'build' ? SITE_BASE : '/',
     // react: the shared sidebar (src/site.ts); siteHtml: the title's site name and the fonts.
-    plugins: [react(), siteHtml(), devData(dataDir)],
+    plugins: [react(), siteHtml(SITE_BASE), devData(dataDir)],
     worker: { format: 'es' },
   };
 });
