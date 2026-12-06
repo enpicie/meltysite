@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LAUNCH, dayOf, dayOfPuzzle, isDay, localDay, localPuzzle, puzzleNumber, utcDay } from '../../src/daily.ts';
+import { LAUNCH, archiveDays, dayOf, dayOfPuzzle, isDay, localDay, localPuzzle, puzzleNumber, utcDay } from '../../src/daily.ts';
 import { AHEAD, BEHIND, CHANGING, inZone } from '../helpers/zone.ts';
 
 describe('day', () => {
@@ -70,7 +70,7 @@ describe('day', () => {
     expect(puzzleNumber(utcDay(now), '2026-12-04')).toBe(1);
   });
 
-  it('takes ?day=YYYY-MM-DD where picking a day is allowed (the dev server), and ignores anything else', () => {
+  it('takes any real ?day=YYYY-MM-DD on the dev server, and ignores anything else', () => {
     // Noon UTC is the same date in every zone from UTC-12 to UTC+11, the machine's included.
     const now = new Date('2026-12-02T12:00:00Z');
     expect(dayOf('', now, true)).toEqual({ day: '2026-12-02', picked: false });
@@ -79,10 +79,63 @@ describe('day', () => {
     expect(dayOf('?day=2026-02-30', now, true)).toEqual({ day: '2026-12-02', picked: false, ignored: '2026-02-30' });
   });
 
-  it('never reads ?day= on the live page: every player gets today, forward or back', () => {
-    const now = new Date('2026-12-02T12:00:00Z');
-    for (const search of ['', '?day=2027-01-15', '?day=2026-12-01', '?day=2026-12-03', '?day=tomorrow', '?DAY=2027-01-15&day=2027-01-15'])
-      expect(dayOf(search, now, false), search).toEqual({ day: '2026-12-02', picked: false });
+  describe('on the live page, ?day= plays a past day from the archive and nothing else', () => {
+    const launch = '2026-12-05';
+    // Every case names its zone, so none depends on the machine's: 20:00 UTC on the 10th is 08:00 on the 10th at UTC-12.
+    const now = new Date('2026-12-10T20:00:00Z');
+    const live = (search: string) => inZone(BEHIND, () => dayOf(search, now, false, launch));
+
+    it('plays any day from the launch day to yesterday', () => {
+      for (const day of ['2026-12-05', '2026-12-07', '2026-12-09']) expect(live(`?day=${day}`), day).toEqual({ day, picked: true });
+    });
+
+    it("plays today as today's game: it counts, as with no ?day= at all", () => {
+      expect(live('?day=2026-12-10')).toEqual({ day: '2026-12-10', picked: false });
+      expect(live('')).toEqual({ day: '2026-12-10', picked: false });
+    });
+
+    it('never plays a day ahead, a day before launch, or anything that is not a date: today is played, and the page is told', () => {
+      for (const asked of ['2026-12-11', '2027-01-15', '2026-12-04', '2020-01-01', 'tomorrow', '2026-02-30', '', '2026-12-9'])
+        expect(live(`?day=${asked}`), asked).toEqual({ day: '2026-12-10', picked: false, ignored: asked });
+    });
+
+    it('reads only the parameter named day', () => {
+      expect(live('?DAY=2026-12-06')).toEqual({ day: '2026-12-10', picked: false });
+    });
+
+    it("goes by the player's own date: yesterday there may be today here", () => {
+      // 04:00 UTC on the 10th is still the 9th at UTC-12, and already the 10th at UTC+14.
+      const early = new Date('2026-12-10T04:00:00Z');
+      expect(inZone(BEHIND, () => dayOf('?day=2026-12-09', early, false, launch))).toEqual({ day: '2026-12-09', picked: false });
+      expect(inZone(AHEAD, () => dayOf('?day=2026-12-09', early, false, launch))).toEqual({ day: '2026-12-09', picked: true });
+    });
+  });
+});
+
+describe('the archive', () => {
+  // 20:00 UTC is 08:00 the same day at UTC-12, the zone every case here runs in.
+  const on = (day: string) => inZone(BEHIND, () => archiveDays(new Date(`${day}T20:00:00Z`), '2026-12-05'));
+
+  it('runs from the launch day to yesterday', () => {
+    expect(on('2026-12-10')).toEqual({ first: '2026-12-05', last: '2026-12-09' });
+    expect(on('2026-12-06')).toEqual({ first: '2026-12-05', last: '2026-12-05' });
+  });
+
+  it('is empty on the launch day and before it: no day is past yet', () => {
+    expect(on('2026-12-05')).toBeNull();
+    expect(on('2026-12-01')).toBeNull();
+  });
+
+  it('crosses a month and a year end', () => {
+    expect(on('2027-01-01')).toEqual({ first: '2026-12-05', last: '2026-12-31' });
+    expect(on('2027-03-01')).toEqual({ first: '2026-12-05', last: '2027-02-28' });
+  });
+
+  it("is the player's own yesterday, not UTC's", () => {
+    // 04:00 UTC on the 10th: the 9th at UTC-12 (yesterday is the 8th), the 10th at UTC+14 (yesterday is the 9th).
+    const early = new Date('2026-12-10T04:00:00Z');
+    expect(inZone(BEHIND, () => archiveDays(early, '2026-12-05'))).toEqual({ first: '2026-12-05', last: '2026-12-08' });
+    expect(inZone(AHEAD, () => archiveDays(early, '2026-12-05'))).toEqual({ first: '2026-12-05', last: '2026-12-09' });
   });
 });
 

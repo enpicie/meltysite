@@ -296,10 +296,17 @@ From this folder, or with `--workspace current-codle` from the repo root.
 
 ## Trying things
 
-- `?day=YYYY-MM-DD` plays that day's puzzle, **on the dev server only**. The built page never
-  reads it (Noah, 2026-12-04: players must not be able to go to other days), so it does nothing
-  on the live site or in `npm run preview`. The day is otherwise the player's date today, on
-  their device's clock and in its time zone.
+- `?day=YYYY-MM-DD` plays that day's puzzle. On the live site and in `npm run preview` it
+  takes a past day only, from the launch day to the player's yesterday: that is the archive
+  (below). A day ahead, or anything else, is refused with a notice and today is played (Noah,
+  2026-12-04: players must not be able to go to other days, which still holds for days not yet
+  played). On the dev server it takes any real date, for testing. The day is otherwise the
+  player's date today, on their device's clock and in its time zone.
+- **The archive** (Noah, 2026-12-05): an Archive button at the right of the title row opens the
+  browser's own calendar on the past days and goes to the one picked; a Today link comes back.
+  The button shows from the day after launch, once a day is past. A past day played this way
+  is kept in the browser like any day, adds nothing to the player's stats or streak, and sends
+  nothing to the stats across players.
 - Guesses are kept per day in the browser's localStorage (`current-codle:<day>`); clear site data
   to replay a day.
 
@@ -308,8 +315,8 @@ From this folder, or with `--workspace current-codle` from the repo root.
 The player's own, as Wordle keeps them: played, solved %, streak, best streak, and how many
 guesses each solve took (1 to 10). They show under the result once a day is over. They are kept
 in this browser only (`current-codle:stats`: puzzle number → guesses it was solved in, or 0), so
-there is no account and no server, and clearing site data clears them. A day played by `?day=` (dev
-server only) shows them but adds nothing to them.
+there is no account and no server, and clearing site data clears them. A day played by `?day=` (a
+past day from the archive, or any day on the dev server) shows them but adds nothing to them.
 
 **Across players**, under the player's own: how many players have finished this puzzle, the share
 who solved it, the average guesses among those who solved, and the spread of guesses as bars with

@@ -15,12 +15,15 @@
       <div id="site-nav" class="site-nav"></div>
       <div class="view">
         <main id="app" class="gutter">
-          <!-- The title and, beside it, the puzzle's number (main.ts). -->
           <div class="title-row">
             <h1>Current Codle</h1>
             <span class="muted" id="puzzle"></span>
+            <span class="archive">
+              <a id="today" href="./" hidden>Today</a>
+              <button type="button" id="archive" hidden>Archive</button>
+              <input type="date" id="archive-day" class="archive-day" aria-label="Play a past day" tabindex="-1" aria-hidden="true" />
+            </span>
           </div>
-          <!-- Closed until asked for, so the still and the guess are on screen without scrolling. -->
           <details class="rules">
             <summary>How to play</summary>
             <ol>

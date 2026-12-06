@@ -35,16 +35,26 @@ const pad = (n: number, width: number): string => String(n).padStart(width, '0')
 export const localDay = (now: Date): string => `${pad(now.getFullYear(), 4)}-${pad(now.getMonth() + 1, 2)}-${pad(now.getDate(), 2)}`;
 
 /**
- * The day to play: the player's date today (localDay). Where `canPick` is true (the dev server
- * only: Noah, 2026-12-04, "day should not be on live page because then it means people can
- * manually go to other days"), `?day=YYYY-MM-DD` plays that day instead when it is a real date,
- * for testing (`picked` is then true), and a `?day` that isn't a date is returned as `ignored`, so
- * the page can say so. Where it is false, `?day` is not read at all.
+ * The day to play: the player's date today (localDay), or with `?day=YYYY-MM-DD` a past day from
+ * the archive (`picked` is then true). The archive is every day from the launch day to yesterday
+ * (Noah, 2026-12-05: a button that "lets a user pick a past day off a calendar and go to that
+ * puzzle"); today and the days ahead can't be picked (Noah, 2026-12-04: players must not be able
+ * to go to other days, which still holds for days not yet played). A `?day` that is not such a
+ * day is returned as `ignored`, so the page can say so, and today is played. With `anyDay` (the
+ * dev server only) any real date can be picked, for testing.
  */
-export function dayOf(search: string, now: Date, canPick: boolean): { day: string; picked: boolean; ignored?: string } {
-  const asked = canPick ? new URLSearchParams(search).get('day') : null;
-  if (asked === null) return { day: localDay(now), picked: false };
-  return isDay(asked) ? { day: asked, picked: true } : { day: localDay(now), picked: false, ignored: asked };
+export function dayOf(search: string, now: Date, anyDay: boolean, launch: string = LAUNCH): { day: string; picked: boolean; ignored?: string } {
+  const today = localDay(now);
+  const asked = new URLSearchParams(search).get('day');
+  if (asked === null || asked === today) return { day: today, picked: false };
+  const inArchive = isDay(asked) && (anyDay || (asked >= launch && asked < today));
+  return inArchive ? { day: asked, picked: true } : { day: today, picked: false, ignored: asked };
+}
+
+/** The archive's first and last day at `now`: the launch day to the player's yesterday. Null while no day is past. */
+export function archiveDays(now: Date, launch: string = LAUNCH): { first: string; last: string } | null {
+  const last = utcDay(new Date(Date.parse(localDay(now)) - DAY_MS));
+  return last >= launch ? { first: launch, last } : null;
 }
 
 /** The puzzle number `day` plays: 1 on the launch day, one more each day after. Below 1 before launch. */

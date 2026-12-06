@@ -7,6 +7,14 @@
 /* The title, and the puzzle's number to its right. */
 .title-row { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
 #puzzle { font-family: var(--display); font-size: 20px; }
+/* The archive, at the right of the title row: a link back to today, and the button that opens the
+   calendar. The date field is the calendar's anchor: out of sight until a browser can't open it
+   from the button (main.ts), when it is shown as it is. */
+.archive { margin-left: auto; position: relative; display: flex; align-items: center; gap: 12px; }
+#today { color: var(--muted); font-size: 14px; }
+#today:hover { color: var(--ink); }
+#app .archive-day { position: absolute; right: 0; bottom: 0; width: 1px; height: 1px; min-height: 0; padding: 0; border: 0; opacity: 0; pointer-events: none; }
+#app .archive-day.shown { position: static; width: auto; height: auto; min-height: var(--control-h); padding: 0 12px; border: 1px solid var(--edge); opacity: 1; pointer-events: auto; }
 textarea { font: inherit; color: inherit; }
 .notice { margin: 12px 0; padding: 8px 12px; border: 1px solid var(--accent); background: var(--panel); }
 

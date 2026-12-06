@@ -3,7 +3,7 @@
 import './site.ts';
 import './style.css';
 import { CHARACTERS, characterName } from './bot.ts';
-import { LAUNCH, dayOf, localPuzzle, puzzleNumber } from './daily.ts';
+import { LAUNCH, archiveDays, dayOf, localPuzzle, puzzleNumber } from './daily.ts';
 import { MOONS, dataUrl, loadAnswer, loadGuesses, type Answer, type AnswerMove, type Moon, type MoveNames } from './data.ts';
 import { GIVE_UP_AFTER, MAX_GUESSES, canGiveUp, ending, giveUp, openDay, over, play, sameBoxes, shareText, solved, squares, type Day, type Store } from './game.ts';
 import { FIELDS, guessOf, matched, type Guess, type Mark, type MoveMark } from './guess.ts';
@@ -48,15 +48,48 @@ const cells = (g: Guess): string[] => [MOON_LETTER[g.moon], characterName(g.char
 /** A move as notation, read the way a guess is: `F-Akiha j.236C`. */
 const notation = (m: Pick<AnswerMove, 'character' | 'moon' | 'input'>): string => `${MOON_LETTER[m.moon]}-${characterName(m.character)} ${m.input}`;
 
+/**
+ * The archive: a button that opens the browser's own calendar on the days from launch to
+ * yesterday, and goes to the day picked (daily.ts dayOf). It shows once a day is past. On a past
+ * day a link goes back to today.
+ */
+function archive(now: Date, day: string, picked: boolean): void {
+  $('today').hidden = !picked;
+  const days = archiveDays(now);
+  if (!days) return;
+  const button = $<HTMLButtonElement>('archive');
+  const field = $<HTMLInputElement>('archive-day');
+  field.min = days.first;
+  field.max = days.last;
+  if (picked) field.value = day;
+  button.hidden = false;
+  button.addEventListener('click', () => {
+    try {
+      field.showPicker();
+    } catch {
+      // No calendar to open from a button here (an older browser): show the date field itself.
+      field.classList.add('shown');
+      field.removeAttribute('aria-hidden');
+      field.tabIndex = 0;
+      field.focus();
+    }
+  });
+  field.addEventListener('change', () => {
+    if (field.value && field.checkValidity()) window.location.search = `?day=${field.value}`;
+  });
+}
+
 async function main(): Promise<void> {
-  const { day, picked, ignored } = dayOf(window.location.search, new Date(), import.meta.env.DEV);
+  const now = new Date();
+  const { day, picked, ignored } = dayOf(window.location.search, now, import.meta.env.DEV);
   const number = puzzleNumber(day);
   $('puzzle').textContent = number >= 1 ? `#${number}` : '';
   if (number < 1) {
     notice(`Current Codle starts on ${LAUNCH}.`);
     return;
   }
-  if (ignored !== undefined) notice(`?day=${ignored} isn't a date (YYYY-MM-DD), so this is today's game.`);
+  if (ignored !== undefined) notice(`${ignored} isn't a past day, so this is today's game.`);
+  archive(now, day, picked);
 
   // The only two files the game reads: this puzzle's answer, and the valid guesses.
   let answer: Answer;
