@@ -3,7 +3,7 @@
 
 /**
  * The characters a guess can name: one line per character the bot knows (src/data/mizuumi.py
- * CHAR_MAPPINGS). `name` is one of the bot's own names for it, as the dropdown shows it; `path` is
+ * CHAR_MAPPINGS). `name` is one of the bot's own names for it, as the character field shows it; `path` is
  * the bot's value for it, the frame data's name for the character (`character_name` in the
  * scraper's files), which the game data uses too.
  */

@@ -14,41 +14,55 @@
       <div class="view">
         <main id="app" class="gutter">
           <div class="title-row">
-            <h1>Current Codle</h1>
-            <span class="muted" id="puzzle"></span>
+            <div class="title">
+              <h1>Current Codle</h1>
+              <span class="muted" id="puzzle"></span>
+              <button type="button" id="help-open" class="help-open" title="How to play" aria-label="How to play" aria-haspopup="dialog">?</button>
+            </div>
             <span class="archive">
               <a id="today" href="./" hidden>Today</a>
               <button type="button" id="archive" hidden>Archive</button>
               <input type="date" id="archive-day" class="archive-day" aria-label="Play a past day" tabindex="-1" aria-hidden="true" />
             </span>
           </div>
-          <details class="rules">
-            <summary>How to play</summary>
-            <ol>
-              <li>You see one move's hitbox, hurtbox, collision box. Other colors are projectile, clash, or special boxes.</li>
-              <li>The character faces right. Jump moves are drawn from the ground.</li>
-              <li><strong>Guess the moon, the character and the move. Type the move as you would for the frame data bot: 236A, j.236C.</strong></li>
-              <li><strong>If multiple moves have the same hitbox/hurtbox, all matching moves are viable answers (e.g. C-Akiha and C-Vakiha 5B)</strong></li>
-              <li>You can give up after 5 guesses.</li>
-            </ol>
-          </details>
+          <dialog id="help" class="modal" aria-labelledby="help-title">
+            <div class="modal-body">
+              <div class="modal-head">
+                <h2 id="help-title">How to play</h2>
+                <button type="button" class="modal-close">Close</button>
+              </div>
+              <ol class="rules">
+                <li>You see one move's hitbox, hurtbox, collision box. Other colors are projectile, clash, or special boxes.</li>
+                <li>The character faces right. Jump moves are drawn from the ground.</li>
+                <li><strong>Guess the moon, the character and the move. Type the move as you would for the frame data bot: 236A, j.236C.</strong></li>
+                <li><strong>If multiple moves have the same hitbox/hurtbox, all matching moves are viable answers (e.g. C-Akiha and C-Vakiha 5B)</strong></li>
+                <li>You can give up after 5 guesses.</li>
+              </ol>
+            </div>
+          </dialog>
           <p class="notice" id="notice" hidden></p>
 
           <div id="game" hidden>
-            <section aria-label="The move, boxes only">
+            <section id="stage-wrap" class="stage-wrap" aria-label="The move, boxes only">
               <canvas id="stage"></canvas>
+              <div class="zoom" role="group" aria-label="Zoom">
+                <button type="button" id="zoom-out" title="Zoom out" aria-label="Zoom out">−</button>
+                <button type="button" id="zoom-in" title="Zoom in" aria-label="Zoom in">+</button>
+              </div>
             </section>
 
             <form id="guess" novalidate>
               <div class="composer">
-                <select name="moon" required aria-label="Moon">
-                  <option value="" selected disabled hidden>?</option>
-                  <option value="crescent">C</option>
-                  <option value="full">F</option>
-                  <option value="half">H</option>
-                </select><span class="dash" aria-hidden="true">-</span><select name="character" required aria-label="Character">
-                  <option value="" selected disabled hidden>Character</option>
-                </select>
+                <span class="moon-pick">
+                  <button type="button" class="moon-button" aria-label="Moon" aria-haspopup="listbox" aria-expanded="false" aria-controls="moon-list">?</button>
+                  <ul id="moon-list" class="moon-list" role="listbox" aria-label="Moon" hidden></ul>
+                  <input type="hidden" name="moon" value="" />
+                </span><span class="dash" aria-hidden="true">-</span><span id="character-host" class="character-field"></span><input type="hidden" name="character" value="" /><button type="button" id="characters-open" class="characters-open" title="Character select" aria-label="Character select" aria-haspopup="dialog">
+                  <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false">
+                    <circle cx="12" cy="8" r="4" fill="currentColor" />
+                    <path d="M4 21c0-4.4 3.6-8 8-8s8 3.6 8 8z" fill="currentColor" />
+                  </svg>
+                </button>
                 <input class="move" name="move" required autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="j.236C" aria-label="Move" aria-describedby="move-hint move-status" />
               </div>
               <p class="hint muted" id="move-hint">Type the move as you would for the frame data bot. Directions are given in numpad notation.</p>
@@ -59,6 +73,16 @@
                 <button type="button" id="give-up" disabled>Give up</button>
               </div>
             </form>
+
+            <dialog id="characters" class="modal" aria-labelledby="characters-title">
+              <div class="modal-body">
+                <div class="modal-head">
+                  <h2 id="characters-title">Character select</h2>
+                  <button type="button" class="modal-close">Close</button>
+                </div>
+                <div class="character-grid"></div>
+              </div>
+            </dialog>
 
             <table id="rows">
               <thead>

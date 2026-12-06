@@ -1,5 +1,5 @@
 /* The character field (combobox.ts), in the site's tokens from site.css: --panel, --line, --edge, --muted,
-   --accent, --ink, --display. One copy, used by the frame data page and the sprite viewer.
+   --accent, --ink, --display. One copy, used by the frame data page, the sprite viewer and Current Codle.
    Shapes follow the frame data bar: square, 1px border, --tool-control-h tall (the tools'
    compact height, 30px; 44px on a phone). The height is the min-height alone: no
    vertical padding, the text centred in it. */

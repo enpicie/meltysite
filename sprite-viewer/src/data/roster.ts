@@ -41,9 +41,9 @@ export interface Moon {
  * test/unit/character-list.test.ts) change with it.
  */
 export const MOONS = {
-  0: { label: 'Crescent', icon: 'crescent.png', letter: 'C' },
-  1: { label: 'Full', icon: 'full.png', letter: 'F' },
-  2: { label: 'Half', icon: 'half.png', letter: 'H' },
+  0: { label: 'Crescent', icon: 'crescent.svg', letter: 'C' },
+  1: { label: 'Full', icon: 'full.svg', letter: 'F' },
+  2: { label: 'Half', icon: 'half.svg', letter: 'H' },
 } as const satisfies Record<number, Moon>;
 
 /** A variant index the viewer offers (a key of MOONS). */

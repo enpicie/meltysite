@@ -34,8 +34,12 @@ counts.
   world for about 50 hours rather than 24 (from midnight at UTC+14 to midnight at UTC-12), so a
   player ahead can tell the answer to one behind. A player's day is at most one ahead of the UTC
   date or one behind it; the build and the stats service count in UTC and allow for that.
-- **The view**: every answer is drawn in one view, the bounds of every box of every move that
-  can be an answer (and the character's feet), so sizes and places compare from day to day.
+- **The view**: every answer shares one view, the bounds of every box of every move that
+  can be an answer (and the character's feet). The still shows part of it, at one of five zoom
+  levels (`ZOOMS` in `src/stage.ts`: the whole view, then 1.5, 2, 2.5 and 3 times that), centred
+  on the day's boxes and kept inside the view. A still opens at 2, so sizes compare from day to
+  day; boxes too large for that open at the closest lower level that shows them whole. The two
+  zoom buttons in the still's corner step through the levels; a phone has none.
 
 ## The move data
 

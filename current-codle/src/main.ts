@@ -2,12 +2,16 @@
 // that answer's file and the valid guesses, shows the still, and takes guesses.
 import './site.ts';
 import './style.css';
+import { Combobox } from 'meltysite-site-shared/combobox';
 import { CHARACTERS, characterName } from './bot.ts';
+import { characterPick } from './character-pick.ts';
 import { archiveDays, dayOf, localPuzzle, puzzleNumber } from './daily.ts';
 import { MOONS, dataUrl, loadAnswer, loadGuesses, type Answer, type AnswerMove, type Moon, type MoveNames } from './data.ts';
 import { GIVE_UP_AFTER, MAX_GUESSES, canGiveUp, ending, giveUp, openDay, over, play, sameBoxes, shareText, solved, squares, type Day, type Store } from './game.ts';
 import { FIELDS, guessOf, matched, type Guess, type Mark, type MoveMark } from './guess.ts';
-import { drawStill } from './stage.ts';
+import { modal } from './modal.ts';
+import { moonPick } from './moon-pick.ts';
+import { ZOOMS, drawStill, openingZoom, viewSize } from './stage.ts';
 import { readResults, recordResult, statsOf } from './stats.ts';
 import type { Tally } from './tally.ts';
 import { sendPending, tallyFor, tallyUrl, type TallyDeps } from './tally-client.ts';
@@ -81,6 +85,7 @@ function archive(now: Date, day: string, picked: boolean): void {
 
 async function main(): Promise<void> {
   const now = new Date();
+  modal($<HTMLButtonElement>('help-open'), $<HTMLDialogElement>('help'));
   const { day, picked, ignored } = dayOf(window.location.search, now, import.meta.env.DEV);
   const number = puzzleNumber(day);
   $('puzzle').textContent = number >= 1 ? `#${number}` : '';
@@ -108,18 +113,46 @@ async function main(): Promise<void> {
   let state: Day = openDay(names, day, answer, store);
   $('game').hidden = false;
 
-  // The move: one still, boxes only, a static image.
+  // The move: one still, boxes only, a static image. The zoom buttons step through ZOOMS.
   const stage = $<HTMLCanvasElement>('stage');
-  const draw = () => drawStill(stage, answer.boxes, answer.view);
+  const zoomOut = $<HTMLButtonElement>('zoom-out');
+  const zoomIn = $<HTMLButtonElement>('zoom-in');
+  // The page sizes the still by its height (style.css .stage-wrap), so it needs the view's shape.
+  const view = viewSize(answer.view);
+  $('stage-wrap').style.setProperty('--ratio', String(view.w / view.h));
+  let zoom = openingZoom(answer.boxes, answer.view);
+  const draw = () => {
+    drawStill(stage, answer.boxes, answer.view, ZOOMS[zoom]);
+    zoomOut.disabled = zoom === 0;
+    zoomIn.disabled = zoom === ZOOMS.length - 1;
+  };
+  const step = (by: number) => {
+    zoom = Math.min(Math.max(zoom + by, 0), ZOOMS.length - 1);
+    draw();
+  };
+  zoomOut.addEventListener('click', () => step(-1));
+  zoomIn.addEventListener('click', () => step(1));
   draw();
   window.addEventListener('resize', draw);
 
   // The guess form.
   const form = $<HTMLFormElement>('guess');
   const field = (name: string) => form.elements.namedItem(name) as HTMLInputElement | HTMLSelectElement;
-  const characterSelect = field('character') as HTMLSelectElement;
-  const options = CHARACTERS.map((c) => new Option(c.name, c.path));
-  for (const o of options.sort((a, b) => a.text.localeCompare(b.text))) characterSelect.add(o);
+  moonPick(form.querySelector<HTMLElement>('.moon-pick')!);
+  // The character: the site's type-to-filter field, which also finds a character by its frame
+  // data name (Akiha Vermilion for VAkiha). The form reads the choice from the hidden field.
+  const characterField = field('character') as HTMLInputElement;
+  const setCharacter = (path: string) => {
+    characterField.value = path;
+    characterField.dispatchEvent(new Event('change', { bubbles: true }));
+  };
+  const character = new Combobox($('character-host'), { label: 'Character', onPick: setCharacter });
+  character.field.placeholder = 'Character';
+  character.setGroups([{ label: null, options: CHARACTERS.map((c) => ({ value: c.path, label: c.name, terms: [decodeURIComponent(c.path).replaceAll('_', ' ')] })) }]);
+  characterPick($<HTMLButtonElement>('characters-open'), $<HTMLDialogElement>('characters'), () => characterField.value, (path) => {
+    character.setValue(path);
+    setCharacter(path);
+  });
   const moveField = field('move') as HTMLInputElement;
   const moveStatus = $('move-status');
   const submit = form.querySelector<HTMLButtonElement>('button[type="submit"]')!;

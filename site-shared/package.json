@@ -14,6 +14,7 @@
     "./SiteNav": "./SiteNav.tsx",
     "./combobox": "./combobox/combobox.ts",
     "./combobox/filter": "./combobox/filter.ts",
+    "./moons/*": "./moons/*",
     "./site.css": "./site.css"
   },
   "peerDependencies": {

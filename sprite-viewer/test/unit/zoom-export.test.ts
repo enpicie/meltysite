@@ -352,9 +352,9 @@ describe('no data folder picker', () => {
 describe('moon buttons: icon + C / F / H, full name as accessible name and tooltip', () => {
   it('Crescent, Full, Half', () => {
     expect(([0, 1, 2] as const).map((i) => moonButton(i, '/'))).toEqual([
-      { icon: '/moons/crescent.png', text: 'C', label: 'Crescent', title: 'Crescent moon (1)' },
-      { icon: '/moons/full.png', text: 'F', label: 'Full', title: 'Full moon (2)' },
-      { icon: '/moons/half.png', text: 'H', label: 'Half', title: 'Half moon (3)' },
+      { icon: '/moons/crescent.svg', text: 'C', label: 'Crescent', title: 'Crescent moon (1)' },
+      { icon: '/moons/full.svg', text: 'F', label: 'Full', title: 'Full moon (2)' },
+      { icon: '/moons/half.svg', text: 'H', label: 'Half', title: 'Half moon (3)' },
     ]);
   });
 
@@ -366,12 +366,11 @@ describe('moon buttons: icon + C / F / H, full name as accessible name and toolt
     }
   });
 
-  it('the icons are in the repo as 130×130 PNGs', () => {
+  it('the icons are in the repo as square SVGs, the same files the other pages use (site-shared/moons/)', () => {
     for (const f of ['crescent', 'full', 'half']) {
-      const b = fs.readFileSync(new URL(`../../public/moons/${f}.png`, import.meta.url));
-      expect(b.subarray(1, 4).toString('latin1'), f).toBe('PNG');
-      expect([b.readUInt32BE(16), b.readUInt32BE(20)], f).toEqual([130, 130]);
-      expect(b[25], `${f} colour type 6 = RGBA`).toBe(6);
+      const svg = fs.readFileSync(new URL(`../../public/moons/${f}.svg`, import.meta.url), 'utf8');
+      expect(svg, f).toMatch(/^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" width="40" height="40" viewBox="\d+ 4 40 40">/);
+      expect(svg, f).toBe(fs.readFileSync(new URL(`../../../site-shared/moons/${f}.svg`, import.meta.url), 'utf8'));
     }
   });
 });

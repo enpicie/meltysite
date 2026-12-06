@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="52 4 40 40">
+  <defs><path id="moon" d="M56.007 24.001 A15.992 15.992 0 1 0 87.992 24.001 A15.992 15.992 0 1 0 56.007 24.001 Z"/></defs>
+  <g fill="none" stroke="#0266fe" stroke-linejoin="round">
+    <use href="#moon" stroke-width="7" stroke-opacity="0.08"/>
+    <use href="#moon" stroke-width="5.4" stroke-opacity="0.16"/>
+    <use href="#moon" stroke-width="4" stroke-opacity="0.3"/>
+    <use href="#moon" stroke-width="2.8" stroke-opacity="0.6"/>
+    <use href="#moon" stroke-width="1.6" stroke-opacity="1"/>
+  </g>
+  <use href="#moon" fill="#fff"/>
+</svg>

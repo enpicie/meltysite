@@ -117,11 +117,10 @@ scraper repo isn't checked out next to `meltysite/`, and `CHAR_MAPPINGS_FILE=<pa
 it at another copy. A character missing from the copy still shows up; its URL just uses
 the full wiki name.
 
-**Moon icons** are in `web/src/assets/moons/` (`crescent.png`, `full.png`, `half.png`), the
-owner's icons (the same files as the sprite viewer's `public/moons/`), wired through one
+**Moon icons** are in `site-shared/moons/` (`crescent.svg`, `full.svg`, `half.svg`), shared
+with Current Codle (the same files as the sprite viewer's `public/moons/`), wired through one
 map, `web/src/moonIcons.ts`. To change one, replace the file, or point the matching
-`import ... from "./assets/moons/...."` line at the top of `moonIcons.ts` at a new file, and
-rebuild. Nothing else refers to the icons. Any image type works; they are drawn at
+`import` line at the top of `moonIcons.ts` at a new file, and rebuild. Any image type works; they are drawn at
 20 x 20 px, so a square image with a transparent background reads best. The buttons show
 C, F, H in that order (`MOON_BAR_ORDER` in `web/src/model.ts`); only the bar's order
 differs from the API's Crescent, Half, Full.
