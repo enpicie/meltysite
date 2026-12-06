@@ -40,7 +40,7 @@ describe("Home", () => {
 
 describe("the home logo", () => {
   it.each([
-    { src: "/logo.png", alt: "Melty Blood Actress Again Current Code", width: 933, height: 332 },
+    { src: "/brand/logo.png", alt: "Melty Blood Actress Again Current Code", width: 933, height: 332 },
     { src: "/other/mark.webp", alt: "Tom & Jerry's <Logo>", width: 400, height: 100 },
   ])("draws $src as the page's one h1, with its alt text and size", async (logo) => {
     const { Home } = await withConfig({ HOME_LOGO: logo });

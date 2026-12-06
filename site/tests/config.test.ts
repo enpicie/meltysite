@@ -86,12 +86,13 @@ describe("pages", () => {
     for (const file of html) expect(readFileSync(file, "utf8"), file).not.toContain('name="description"');
   });
 
-  it("gives a page its link-preview tags: the site's name, description and icon, its own title and address", () => {
+  it("gives a page its link-preview tags: the site's name, description and preview image, its own title and address", () => {
     expect(previewTags("Learn Melty · Melty Blood AACC", "/learn/").map((tag) => [tag.tag, tag.attrs?.property, tag.attrs?.content])).toEqual([
       ["meta", "og:site_name", SITE_NAME],
       ["meta", "og:title", "Learn Melty · Melty Blood AACC"],
       ["meta", "og:description", SITE_DESCRIPTION],
-      ["meta", "og:image", "https://play.melty.here/favicon.png"],
+      ["meta", "og:image", "https://play.melty.here/brand/link-preview.png"],
+      ["meta", undefined, "summary_large_image"],
       ["meta", "og:url", "https://play.melty.here/learn/"],
     ]);
     expect(SITE_URL).toBe("https://play.melty.here");
@@ -114,8 +115,10 @@ describe("pages", () => {
   });
 
   it("gives every page the site icon, a PNG in the site's public folder", () => {
-    expect(ICON_TAG.attrs).toEqual({ rel: "icon", type: "image/png", href: "/favicon.png" });
-    const icon = readFileSync(join(SITE, "public/favicon.png"));
+    expect(ICON_TAG.attrs).toEqual({ rel: "icon", type: "image/png", href: "/brand/favicon.png" });
+    const icon = readFileSync(join(SITE, "public/brand/favicon.png"));
     expect(icon.subarray(1, 4).toString("latin1")).toBe("PNG");
+    const preview = readFileSync(join(SITE, "public/brand/link-preview.png"));
+    expect(preview.subarray(1, 4).toString("latin1")).toBe("PNG");
   });
 });

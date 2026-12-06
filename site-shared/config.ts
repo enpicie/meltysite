@@ -23,23 +23,23 @@ export const SITE_DESCRIPTION = "Community home for Melty Blood Actress Again Cu
 /**
  * The home page title: the game's full logo, with its drop shadow,
  * drawn by HomeTitle (site/src/pages/Home.tsx) as the page's one <h1>, whose name is `alt`.
- * The file is site/public/logo.png, used as it is; `width` and `height` are its natural
+ * The file is site/public/brand/logo.png, used as it is; `width` and `height` are its natural
  * size, so the page keeps the space while it loads.
  */
 export const HOME_LOGO: { src: string; alt: string; width: number; height: number } = {
-  src: "/logo.png",
+  src: "/brand/logo.png",
   alt: "Melty Blood Actress Again Current Code",
   width: 933,
   height: 332,
 };
 /**
- * The sidebar's name (SiteNav): the "MELTY BLOOD" lettering lifted out of logo.png, its
- * white outline and red fill kept and the emblem behind it cut away. site/public/wordmark.png, 3x the 22px it is
+ * The sidebar's name (SiteNav): the "MELTY BLOOD" lettering lifted out of brand/logo.png, its
+ * white outline and red fill kept and the emblem behind it cut away. site/public/brand/wordmark.png, 3x the 22px it is
  * shown at; `width` and `height` are its natural size. Its alt text is SITE_NAME. It is at
  * the top of the phone bar and at the foot of the wide sidebar.
  */
 export const WORDMARK: { src: string; width: number; height: number } = {
-  src: "/wordmark.png",
+  src: "/brand/wordmark.png",
   width: 469,
   height: 66,
 };

@@ -103,7 +103,7 @@ cd frame-data && npm start       # the frame data page on 5184, its fixture API 
 ## Changing things
 
 - **The site name, the sidebar, any outside URL, the installer link, the home art:**
-  `site-shared/config.ts`, then rebuild. The home title is the game's logo, `site/public/logo.png`
+  `site-shared/config.ts`, then rebuild. The home title is the game's logo, `site/public/brand/logo.png`
   (`HOME_LOGO` in the config: its path, alt text and natural size; replace the file and those
   values together). An undecided URL is `null`: the element still shows,
   as plain text instead of a link.
