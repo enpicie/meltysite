@@ -50,10 +50,16 @@ export function dayOf(search: string, now: Date, anyDay: boolean, launch: string
   return inArchive ? { day: asked, picked: true } : { day: today, picked: false, ignored: asked };
 }
 
-/** The archive's first and last day at `now`: the launch day to the player's yesterday. Null while no day is past. */
-export function archiveDays(now: Date, launch: string = LAUNCH): { first: string; last: string } | null {
-  const last = utcDay(new Date(Date.parse(localDay(now)) - DAY_MS));
-  return last >= launch ? { first: launch, last } : null;
+/**
+ * The moment the page takes as now: the clock's. On the dev server (`dev`), `?today=YYYY-MM-DD`
+ * makes it noon on that day instead, to try another day's page: its game and its archive. The
+ * built page never reads it.
+ */
+export function nowOf(search: string, clock: Date, dev: boolean): Date {
+  const asked = new URLSearchParams(search).get('today');
+  if (!dev || asked === null || !isDay(asked)) return clock;
+  const m = DAY.exec(asked)!;
+  return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12);
 }
 
 /** The puzzle number `day` plays: 1 on the launch day, one more each day after. Below 1 before launch. */

@@ -5,7 +5,7 @@ import './style.css';
 import { Combobox } from 'meltysite-site-shared/combobox';
 import { CHARACTERS, characterName } from './bot.ts';
 import { characterPick } from './character-pick.ts';
-import { archiveDays, dayOf, localPuzzle, puzzleNumber } from './daily.ts';
+import { LAUNCH, dayOf, localDay, localPuzzle, nowOf, puzzleNumber } from './daily.ts';
 import { MOONS, dataUrl, loadAnswer, loadGuesses, type Answer, type AnswerMove, type Moon, type MoveNames } from './data.ts';
 import { GIVE_UP_AFTER, MAX_GUESSES, canGiveUp, ending, giveUp, openDay, over, play, sameBoxes, shareText, solved, squares, type Day, type Store } from './game.ts';
 import { FIELDS, guessOf, matched, type Guess, type Mark, type MoveMark } from './guess.ts';
@@ -52,21 +52,27 @@ const cells = (g: Guess): string[] => [MOON_LETTER[g.moon], characterName(g.char
 /** A move as notation, read the way a guess is: `F-Akiha j.236C`. */
 const notation = (m: Pick<AnswerMove, 'character' | 'moon' | 'input'>): string => `${MOON_LETTER[m.moon]}-${characterName(m.character)} ${m.input}`;
 
+/** The page's address for `day` (null: today's game), keeping whatever else the address carries. */
+function addressFor(day: string | null): string {
+  const query = new URLSearchParams(window.location.search);
+  if (day === null) query.delete('day');
+  else query.set('day', day);
+  const text = query.toString();
+  return text ? `?${text}` : window.location.pathname;
+}
+
 /**
- * The archive: a button that opens the browser's own calendar on the days from launch to
- * yesterday, and goes to the day picked (daily.ts dayOf). It shows once a day is past. On a past
- * day a link goes back to today.
+ * The archive: a button that opens the browser's own calendar on the days from launch to today,
+ * the day on show marked, and goes to the day picked (daily.ts dayOf); picking today is the way
+ * back from a past day. On the launch day the calendar holds that day alone.
  */
-function archive(now: Date, day: string, picked: boolean): void {
-  $('today').hidden = !picked;
-  const days = archiveDays(now);
-  if (!days) return;
+function archive(now: Date, day: string): void {
+  const today = localDay(now);
   const button = $<HTMLButtonElement>('archive');
   const field = $<HTMLInputElement>('archive-day');
-  field.min = days.first;
-  field.max = days.last;
-  if (picked) field.value = day;
-  button.hidden = false;
+  field.min = LAUNCH;
+  field.max = today;
+  field.value = day;
   button.addEventListener('click', () => {
     try {
       field.showPicker();
@@ -79,12 +85,14 @@ function archive(now: Date, day: string, picked: boolean): void {
     }
   });
   field.addEventListener('change', () => {
-    if (field.value && field.checkValidity()) window.location.search = `?day=${field.value}`;
+    if (field.value && field.checkValidity()) window.location.assign(addressFor(field.value === today ? null : field.value));
   });
 }
 
 async function main(): Promise<void> {
-  const now = new Date();
+  // The dev server can be given another date to try (daily.ts nowOf); the built page has no such code.
+  const clock = () => (import.meta.env.DEV ? nowOf(window.location.search, new Date(), true) : new Date());
+  const now = clock();
   modal($<HTMLButtonElement>('help-open'), $<HTMLDialogElement>('help'));
   const { day, picked, ignored } = dayOf(window.location.search, now, import.meta.env.DEV);
   const number = puzzleNumber(day);
@@ -92,7 +100,7 @@ async function main(): Promise<void> {
   // Before the launch day (a device whose clock is behind it) there is no game to show.
   if (number < 1) return;
   if (ignored !== undefined) notice(`${ignored} isn't a past day, so this is today's game.`);
-  archive(now, day, picked);
+  archive(now, day);
 
   // The only two files the game reads: this puzzle's answer, and the valid guesses.
   let answer: Answer;
@@ -262,7 +270,7 @@ async function main(): Promise<void> {
 
   /** The player's own stats. A day played by ?day= is for testing: it shows them but adds nothing to them. */
   function renderStats(): void {
-    const stats = statsOf(picked ? readResults(store) : recordResult(store, state), localPuzzle(new Date()));
+    const stats = statsOf(picked ? readResults(store) : recordResult(store, state), localPuzzle(clock()));
     $('s-played').textContent = String(stats.played);
     $('s-solved').textContent = `${stats.solvedPercent}%`;
     $('s-streak').textContent = String(stats.streak);

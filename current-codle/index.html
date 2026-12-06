@@ -13,15 +13,19 @@
       <div class="view">
         <main id="app" class="gutter">
           <div class="title-row">
-            <div class="title">
-              <h1>Current Codle</h1>
+            <h1>Current Codle</h1>
+            <span class="by-title">
               <span class="muted" id="puzzle"></span>
-              <button type="button" id="help-open" class="help-open" title="How to play" aria-label="How to play" aria-haspopup="dialog">?</button>
-            </div>
-            <span class="archive">
-              <a id="today" href="./" hidden>Today</a>
-              <button type="button" id="archive" hidden>Archive</button>
-              <input type="date" id="archive-day" class="archive-day" aria-label="Play a past day" tabindex="-1" aria-hidden="true" />
+              <span class="archive">
+                <button type="button" id="archive" class="round" title="Archive" aria-label="Archive">
+                  <svg viewBox="0 0 24 24" width="8" height="8" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="4" y="5" width="16" height="15" rx="2" />
+                    <path d="M4 10h16M8 3v4M16 3v4" />
+                  </svg>
+                </button>
+                <input type="date" id="archive-day" class="archive-day" aria-label="Play a past day" tabindex="-1" aria-hidden="true" />
+              </span>
+              <button type="button" id="help-open" class="round" title="How to play" aria-label="How to play" aria-haspopup="dialog">?</button>
             </span>
           </div>
           <dialog id="help" class="modal" aria-labelledby="help-title">

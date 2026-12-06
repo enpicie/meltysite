@@ -9,20 +9,24 @@
   #app { --game-zoom: 1.5; zoom: var(--game-zoom); }
 }
 #app h1 { font-size: 28px; }
-/* The title row: in the middle the title, the puzzle's number and the help button; at the right
-   the archive. The empty first column is as wide as the third, which keeps the middle centred. */
-.title-row { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; }
-.title { grid-column: 2; display: flex; align-items: baseline; gap: 12px; }
+/* The title row, centred: the title, then on its baseline the puzzle's number with two small
+   round buttons, as tall as the number's digits and in its colour. ? opens How to play; the
+   calendar opens the archive. */
+.title-row { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: 4px 10px; }
+.by-title { display: inline-flex; align-items: center; gap: 8px; }
 #puzzle { font-family: var(--display); font-size: 20px; }
-/* The square ? after the number: it opens How to play. */
-#app .help-open { align-self: center; min-height: 0; width: 26px; height: 26px; padding: 0; font-family: var(--display); font-size: 15px; line-height: 1; color: var(--muted); }
-#app .help-open:hover { color: var(--ink); }
-/* The archive: a link back to today, and the button that opens the calendar. The date field is
-   the calendar's anchor: out of sight until a browser can't open it from the button (main.ts),
-   when it is shown as it is. */
-.archive { grid-column: 3; justify-self: end; position: relative; display: flex; align-items: center; gap: 12px; }
-#today { color: var(--muted); font-size: 14px; }
-#today:hover { color: var(--ink); }
+/* 14px is the height of a digit in the number's 20px. The button takes presses 4px past its edge. */
+#app .round {
+  position: relative; min-height: 0; width: 14px; height: 14px; padding: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: none; border: 1px solid currentColor; border-radius: 50%;
+  color: var(--muted); font-family: var(--display); font-size: 10px; font-weight: 700; line-height: 1;
+}
+#app .round::after { content: ""; position: absolute; inset: -4px; }
+#app .round:hover { background: none; color: var(--ink); }
+/* The archive's button, and the date field that is the calendar's anchor: out of sight until a
+   browser can't open the calendar from the button (main.ts), when it is shown as it is. */
+.archive { position: relative; display: inline-flex; align-items: center; }
 #app .archive-day { position: absolute; right: 0; bottom: 0; width: 1px; height: 1px; min-height: 0; padding: 0; border: 0; opacity: 0; pointer-events: none; }
 #app .archive-day.shown { position: static; width: auto; height: auto; min-height: var(--control-h); padding: 0 12px; border: 1px solid var(--edge); opacity: 1; pointer-events: auto; }
 textarea { font: inherit; color: inherit; }

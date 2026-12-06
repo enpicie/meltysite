@@ -294,11 +294,15 @@ From this folder, or with `--workspace current-codle` from the repo root.
   (below). A day ahead, or anything else, is refused with a notice and today is played, so players can't go to days not yet
   played. On the dev server it takes any real date, for testing. The day is otherwise the
   player's date today, on their device's clock and in its time zone.
-- **The archive**: an Archive button at the right of the title row opens the
-  browser's own calendar on the past days and goes to the one picked; a Today link comes back.
-  The button shows from the day after launch, once a day is past. A past day played this way
+- **The archive**: the small calendar button after the puzzle's number opens the
+  browser's own calendar on the days from launch to today and goes to the one picked; picking
+  today comes back from a past day.
+  A past day played this way
   is kept in the browser like any day, adds nothing to the player's stats or streak, and sends
   nothing to the stats across players.
+- `?today=YYYY-MM-DD`, **on the dev server only**, makes the page take that date as today: its
+  game and the days its archive offers. `?today=2026-12-06&day=2026-12-05` plays the launch day
+  from the archive, as it will be the day after. The built page has no such code.
 - Guesses are kept per day in the browser's localStorage (`current-codle:<day>`); clear site data
   to replay a day.
 

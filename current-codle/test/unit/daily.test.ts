@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LAUNCH, archiveDays, dayOf, dayOfPuzzle, isDay, localDay, localPuzzle, puzzleNumber, utcDay } from '../../src/daily.ts';
+import { LAUNCH, dayOf, dayOfPuzzle, isDay, localDay, localPuzzle, nowOf, puzzleNumber, utcDay } from '../../src/daily.ts';
 import { AHEAD, BEHIND, CHANGING, inZone } from '../helpers/zone.ts';
 
 describe('day', () => {
@@ -112,33 +112,6 @@ describe('day', () => {
   });
 });
 
-describe('the archive', () => {
-  // 20:00 UTC is 08:00 the same day at UTC-12, the zone every case here runs in.
-  const on = (day: string) => inZone(BEHIND, () => archiveDays(new Date(`${day}T20:00:00Z`), '2026-12-05'));
-
-  it('runs from the launch day to yesterday', () => {
-    expect(on('2026-12-10')).toEqual({ first: '2026-12-05', last: '2026-12-09' });
-    expect(on('2026-12-06')).toEqual({ first: '2026-12-05', last: '2026-12-05' });
-  });
-
-  it('is empty on the launch day and before it: no day is past yet', () => {
-    expect(on('2026-12-05')).toBeNull();
-    expect(on('2026-12-01')).toBeNull();
-  });
-
-  it('crosses a month and a year end', () => {
-    expect(on('2027-01-01')).toEqual({ first: '2026-12-05', last: '2026-12-31' });
-    expect(on('2027-03-01')).toEqual({ first: '2026-12-05', last: '2027-02-28' });
-  });
-
-  it("is the player's own yesterday, not UTC's", () => {
-    // 04:00 UTC on the 10th: the 9th at UTC-12 (yesterday is the 8th), the 10th at UTC+14 (yesterday is the 9th).
-    const early = new Date('2026-12-10T04:00:00Z');
-    expect(inZone(BEHIND, () => archiveDays(early, '2026-12-05'))).toEqual({ first: '2026-12-05', last: '2026-12-08' });
-    expect(inZone(AHEAD, () => archiveDays(early, '2026-12-05'))).toEqual({ first: '2026-12-05', last: '2026-12-09' });
-  });
-});
-
 describe('the time-zone helper (helpers/zone.ts)', () => {
   it('leaves TZ as it found it: unset when it was unset, the same value when it was set', () => {
     const was = process.env.TZ;
@@ -181,5 +154,28 @@ describe("the day's puzzle number", () => {
     expect(dayOfPuzzle(1, '2026-12-10')).toBe('2026-12-10');
     expect(dayOfPuzzle(17, '2026-12-10')).toBe('2026-12-26');
     for (const day of ['2026-12-10', '2027-03-01', '2028-02-29']) expect(dayOfPuzzle(puzzleNumber(day, '2026-12-10'), '2026-12-10')).toBe(day);
+  });
+});
+
+describe('the moment the page takes as now', () => {
+  const clock = new Date('2026-12-05T20:00:00Z');
+
+  it('is the clock on the built page, whatever the address says', () => {
+    for (const search of ['', '?today=2026-12-10', '?day=2026-12-06&today=2026-12-10']) expect(nowOf(search, clock, false)).toBe(clock);
+  });
+
+  it('on the dev server is the clock too, unless ?today= names a real date', () => {
+    for (const search of ['', '?day=2026-12-06', '?today=', '?today=tomorrow', '?today=2026-02-30']) expect(nowOf(search, clock, true)).toBe(clock);
+  });
+
+  it("on the dev server, with ?today=, is noon on that day in the player's zone: that day's game", () => {
+    for (const zone of [AHEAD, BEHIND]) {
+      inZone(zone, () => {
+        const now = nowOf('?today=2026-12-10', clock, true);
+        expect(localDay(now)).toBe('2026-12-10');
+        expect(now.getHours()).toBe(12);
+        expect(dayOf('?today=2026-12-10', now, true)).toEqual({ day: '2026-12-10', picked: false });
+      });
+    }
   });
 });
