@@ -14,6 +14,9 @@
  * wordmark's alt text (below).
  */
 export const SITE_NAME = "Melty Blood AACC";
+
+/** What the site is, in a line: every page's description, shown in search results and link previews. */
+export const SITE_DESCRIPTION = "Community home for Melty Blood Actress Again Current Code. Game download, event calendar, tools, and a daily game.";
 /**
  * The home page title: the game's full logo, with its drop shadow,
  * drawn by HomeTitle (site/src/pages/Home.tsx) as the page's one <h1>, whose name is `alt`.

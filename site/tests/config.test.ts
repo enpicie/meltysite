@@ -3,11 +3,11 @@
  * decided-and-real or null, the installer stays one versionless link to a page, every sidebar
  * link has a page, and the site name reaches every page title from one place.
  */
-import { DISCORD, HOME_ART, INSTALLER_URL, NAV_GROUPS, SITE_NAME, URLS } from "meltysite-site-shared/config";
+import { DISCORD, HOME_ART, INSTALLER_URL, NAV_GROUPS, SITE_DESCRIPTION, SITE_NAME, URLS } from "meltysite-site-shared/config";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { FONT_TAGS, replaceSiteName } from "../../site-shared/vite-plugin.ts";
+import { DESCRIPTION_TAG, FONT_TAGS, ICON_TAG, replaceSiteName } from "../../site-shared/vite-plugin.ts";
 import { PAGES } from "../vite.config.ts";
 
 const SITE = join(import.meta.dirname, "..");
@@ -80,10 +80,22 @@ describe("pages", () => {
     }
   });
 
+  it("takes every page's description from config: no page writes its own", () => {
+    expect(DESCRIPTION_TAG.attrs).toEqual({ name: "description", content: SITE_DESCRIPTION });
+    const html = [...PAGES.map((page) => join(SITE, page)), join(REPO, "frame-data/web/index.html"), join(REPO, "sprite-viewer/index.html"), join(REPO, "current-codle/index.html")];
+    for (const file of html) expect(readFileSync(file, "utf8"), file).not.toContain('name="description"');
+  });
+
   it("loads the site's three fonts", () => {
     const sheet = FONT_TAGS.find((tag) => tag.attrs?.rel === "stylesheet")?.attrs?.href;
     expect(sheet).toContain("IBM+Plex+Mono");
     expect(sheet).toContain("Inter");
     expect(sheet).toContain("Space+Grotesk");
+  });
+
+  it("gives every page the site icon, a PNG in the site's public folder", () => {
+    expect(ICON_TAG.attrs).toEqual({ rel: "icon", type: "image/png", href: "/favicon.png" });
+    const icon = readFileSync(join(SITE, "public/favicon.png"));
+    expect(icon.subarray(1, 4).toString("latin1")).toBe("PNG");
   });
 });
