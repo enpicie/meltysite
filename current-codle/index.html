@@ -17,13 +17,13 @@
             <span class="by-title">
               <span class="muted" id="puzzle"></span>
               <span class="archive">
-                <button type="button" id="archive" class="round" title="Archive" aria-label="Archive">
+                <button type="button" id="archive" class="round" title="Archive" aria-label="Archive" aria-haspopup="dialog" aria-expanded="false" aria-controls="calendar">
                   <svg viewBox="0 0 24 24" width="8" height="8" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
                     <rect x="4" y="5" width="16" height="15" rx="2" />
                     <path d="M4 10h16M8 3v4M16 3v4" />
                   </svg>
                 </button>
-                <input type="date" id="archive-day" class="archive-day" aria-label="Play a past day" tabindex="-1" aria-hidden="true" />
+                <div id="calendar" class="calendar" role="dialog" aria-label="Archive" hidden></div>
               </span>
               <button type="button" id="help-open" class="round" title="How to play" aria-label="How to play" aria-haspopup="dialog">?</button>
             </span>

@@ -4,6 +4,7 @@ import './site.ts';
 import './style.css';
 import { Combobox } from 'meltysite-site-shared/combobox';
 import { CHARACTERS, characterName } from './bot.ts';
+import { calendar } from './calendar.ts';
 import { characterPick } from './character-pick.ts';
 import { LAUNCH, dayOf, localDay, localPuzzle, nowOf, puzzleNumber } from './daily.ts';
 import { MOONS, dataUrl, loadAnswer, loadGuesses, type Answer, type AnswerMove, type Moon, type MoveNames } from './data.ts';
@@ -62,30 +63,17 @@ function addressFor(day: string | null): string {
 }
 
 /**
- * The archive: a button that opens the browser's own calendar on the days from launch to today,
+ * The archive: a button that opens the calendar (calendar.ts) on the days from launch to today,
  * the day on show marked, and goes to the day picked (daily.ts dayOf); picking today is the way
  * back from a past day. On the launch day the calendar holds that day alone.
  */
 function archive(now: Date, day: string): void {
   const today = localDay(now);
-  const button = $<HTMLButtonElement>('archive');
-  const field = $<HTMLInputElement>('archive-day');
-  field.min = LAUNCH;
-  field.max = today;
-  field.value = day;
-  button.addEventListener('click', () => {
-    try {
-      field.showPicker();
-    } catch {
-      // No calendar to open from a button here (an older browser): show the date field itself.
-      field.classList.add('shown');
-      field.removeAttribute('aria-hidden');
-      field.tabIndex = 0;
-      field.focus();
-    }
-  });
-  field.addEventListener('change', () => {
-    if (field.value && field.checkValidity()) window.location.assign(addressFor(field.value === today ? null : field.value));
+  calendar($<HTMLButtonElement>('archive'), $('calendar'), {
+    first: LAUNCH,
+    last: today,
+    shown: day,
+    go: (picked) => window.location.assign(addressFor(picked === today ? null : picked)),
   });
 }
 
