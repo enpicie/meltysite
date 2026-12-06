@@ -292,21 +292,22 @@ root `README.md`.
 
 The game will never be updated, so the data only needs copying and uploading once, by hand.
 
-**Where it lives is changing (Noah, 2026-12-05).** Its home is the static data bucket,
+**Where it lives (since 2026-12-05, release v0.2.0).** Its home is the static data bucket,
 `meltysite-static-data`, folder `sprite-viewer/`, beside Current Codle's data
 (`terraform/data`; the root README's Deploy section). No release uploads to that bucket or
 deletes from it, and it keeps old versions of every file. The release builds this page with
 `VITE_DATA_URL` set to that folder's address, and stops before building if `index.json` is not
 there.
 
-**Today (2026-12-05) the data is still where it was first uploaded:** the site's bucket,
-`meltysite-frontend`, under `sprite-viewer/data/` (decided 2026-12-03), and the static data
-bucket does not exist yet. Every release mirrors the site's bucket to the build with
+**The first copy is still where it was first uploaded:** the site's bucket,
+`meltysite-frontend`, under `sprite-viewer/data/` (decided 2026-12-03). The page no longer
+reads it. Every release mirrors the site's bucket to the build with
 `aws s3 sync --delete` (the shared `enpicie/gh-action-workflow-s3-upload` action, as
 find-my-fgc does), and the data is never in the build, so the release passes the action
 `exclude: sprite-viewer/data/*` (`.github/workflows/workflow-deploy.yml`, action v1.1.0). The
 sync neither uploads to nor deletes from an excluded path, so a release leaves the data alone.
-That line stays until the move below is done and checked.
+Steps 1 to 4 of the move below were done on 2026-12-05; step 5, removing that line, is what is
+left.
 
 ### Moving it to the static data bucket (once)
 

@@ -18,7 +18,8 @@
 # The served bucket is at its distribution's *.cloudfront.net address, with no custom domain:
 # nobody types this address, and a domain would need a certificate and a DNS record added by
 # hand. The site's pages are at another address, so the module adds CORS headers for
-# allowed_origins.
+# allowed_origins. The module gzips text files at the edge (v1.3.1): nothing sits in front of
+# this address to do it, as something does for the site's own.
 
 locals {
   allowed_origins = [for origin in split(",", var.allowed_origins) : trimspace(origin) if trimspace(origin) != ""]
@@ -34,7 +35,7 @@ locals {
 # Static data: served
 ####################################################
 module "static_data" {
-  source = "git::https://github.com/enpicie/tf-module-s3-cloudfront-website.git?ref=v1.3.0"
+  source = "git::https://github.com/enpicie/tf-module-s3-cloudfront-website.git?ref=v1.3.1"
 
   website_name         = local.static_name
   cors_allowed_origins = local.allowed_origins

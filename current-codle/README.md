@@ -245,8 +245,7 @@ No release uploads to either or deletes from either, and both keep old versions 
 file. The sprite viewer's data sits beside the game's in the served bucket, in a folder of its
 own.
 
-**Not applied yet (2026-12-05):** the stack has never run in AWS, and it needs the hosting
-module's v1.3.0 (the `cors_allowed_origins` input), which is not tagged yet.
+Both buckets were made and the data first uploaded on 2026-12-05, before release v0.2.0.
 
 - **The buckets** are made by the **Data Bucket** workflow (`.github/workflows/data.yml`, run
   by hand from the Actions tab). Every release applies the same stack, which then changes

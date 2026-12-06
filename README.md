@@ -134,7 +134,7 @@ GitHub Actions, in the shape of find-my-fgc's pipeline. Push a tag starting with
    `frame-data/README.md`.
 4. **deploy-data**, alongside deploy-backend: `workflow-deploy-data.yml` applies
    `terraform/data/` (state at `projects/meltysite/<env>/data.tfstate`): the served bucket
-   `meltysite-static-data` (the same module, v1.3.0, with versioning) and the bucket that is
+   `meltysite-static-data` (the same module, v1.3.1, with versioning) and the bucket that is
    never served, `meltysite-private-data`. It reads the addresses Current Codle's and the
    sprite viewer's data are served at. It uploads nothing: the data is uploaded by hand.
    **Data Bucket** (`data.yml`) runs this step alone, from the Actions tab.
@@ -181,14 +181,14 @@ from them (`terraform/data`; Noah, 2026-12-05). Both buckets keep old versions o
 | | | `sprite-viewer/` | the sprite viewer's game data |
 | `meltysite-private-data` | never: it has no distribution and no bucket policy | `current-codle/` | the record (`queue.json`) and the move data |
 
-**Not applied yet (2026-12-05):** the stack has never run in AWS, and it needs the hosting
-module's v1.3.0 (the `cors_allowed_origins` input), which is not tagged yet. No Terraform tool
-has checked it.
+Both buckets were made on 2026-12-05 and the data went up the same day, before release
+v0.2.0. The served address is the `current_codle_data_url` output of `terraform/data`, without
+its last folder.
 
-**The sprite viewer's game data** is uploaded by hand, once. Today it is still in the site's
-bucket under `sprite-viewer/data/`, where the release's sync leaves it alone (`exclude` in
-`workflow-deploy.yml`). It moves to the static data bucket by a bucket-to-bucket copy; the
-exclude line and the old copy go only in a later release, after the new copy is checked. See
+**The sprite viewer's game data** was copied to the static data bucket on 2026-12-05, and the
+page has read it from there since v0.2.0. The first copy is still in the site's bucket under
+`sprite-viewer/data/`, where the release's sync leaves it alone (`exclude` in
+`workflow-deploy.yml`). Removing that line makes the next release delete the old copy. See
 "The game data on the site (once)" in `sprite-viewer/README.md`.
 
 **Current Codle's data folder** (one answer file per day and the valid guesses) is not part of
