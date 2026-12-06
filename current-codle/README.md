@@ -163,11 +163,9 @@ CODLE_DATA=C:\path\to\meltysite\current-codle\data
 - The same record, move data and day always give the same queue: the order comes from a hash of
   each group's id and the pass, not from a random number.
 
-**Before the first release:** `LAUNCH` is a placeholder until the release day is chosen, and
-the local folder was built for it. Set `LAUNCH` to the release day, delete the local data
-folder (it has never been uploaded) and run `npm run answers`. From a week before launch the
-record holds that day: a build with a different `LAUNCH` then stops, because changing it would
-renumber days already played.
+**The launch day** is 2026-12-05 (`LAUNCH`; Noah, 2026-12-05: "today will be the release day"),
+and the local folder was built for it that day. The record holds that day: a build with a
+different `LAUNCH` stops, because changing it would renumber days already played.
 
 **Checking it is intact:** `npm run answers:check` checks the folder against the record: every
 answer there, byte for byte the file that was built; the valid guesses likewise; the launch day

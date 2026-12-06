@@ -9,11 +9,11 @@
 // side of it (scripts/queue.ts LEAD_DAYS, tally.ts).
 
 /**
- * The day puzzle #1 is played, on each player's own calendar. PLACEHOLDER: set this to the
- * release day before the first release, then run `npm run answers`. After launch it never
- * changes: it decides every day's number.
+ * The day puzzle #1 is played, on each player's own calendar: the release day (Noah, 2026-12-05:
+ * "today will be the release day"). It never changes: it decides every day's number, and the
+ * build stops if the record was made for another day (scripts/queue.ts).
  */
-export const LAUNCH = '2026-12-04';
+export const LAUNCH = '2026-12-05';
 
 const DAY = /^(\d{4})-(\d{2})-(\d{2})$/;
 const DAY_MS = 86_400_000;
