@@ -10,7 +10,7 @@ export function Events() {
   return (
     <main id="content" className="events" tabIndex={-1}>
       <h1 className="sr-only">Events</h1>
-      <iframe className="events-frame" src={URLS.eventsCalendar} title="Upcoming events, from melty.here" />
+      <iframe className="events-frame" src={URLS.eventsCalendar} title="Upcoming events and ongoing netplay series." />
     </main>
   );
 }

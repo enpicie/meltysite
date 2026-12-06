@@ -4,17 +4,6 @@ import type { Character } from '../data/roster';
 import type { CgEmptyReason, CgWarnings } from '../formats/cg';
 import type { ComposedCharacter } from '../formats/compose';
 
-export interface OpenTimings {
-  /** Parsing every HA6 layer. */
-  ha6Ms: number;
-  /** composeLayers. */
-  composeMs: number;
-  /** 0 when the graphics are kept or absent. */
-  palMs: number;
-  /** .cg header read + cell-table build; 0 when the graphics are kept or absent. */
-  cgIndexMs: number;
-}
-
 /**
  * Graphics for `open`: new buffers (a character change; transferred), 'keep' the loaded .cg and
  * palettes (a moon change of the same character, D16), or 'none' (no .cg, e.g. .pat-only, D17).
@@ -72,7 +61,6 @@ export type FromWorker =
       paletteCount: number;
       /** The palette slots the palette keys cycle through (pal.ts paletteCycle); [] with graphics 'none'. */
       paletteCycle: number[];
-      timings: OpenTimings;
       /** Cell-table build counts (CgFile.buildWarnings; S4-G1); zeros when kept or absent. */
       warnings: CgWarnings;
     }

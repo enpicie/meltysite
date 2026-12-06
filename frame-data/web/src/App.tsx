@@ -106,7 +106,6 @@ export function App() {
       {load.status === "ready" && !selection && (
         <main className="state gutter">
           <h1>No frame data yet</h1>
-          <p className="muted">The table is empty. Check back soon.</p>
         </main>
       )}
       {load.status === "ready" && selection && (
@@ -126,7 +125,6 @@ export function App() {
             moon={selection.item.moon}
             moves={selection.item.moves}
             query={view.q}
-            generatedAt={load.data.generatedAt}
           />
         </main>
       )}
@@ -136,14 +134,13 @@ export function App() {
   );
 }
 
-function MovesPane(props: { characterName: string; characterLabel: string; moon: string; moves: FrameDataResponse["items"][number]["moves"]; query: string; generatedAt: string }) {
+function MovesPane(props: { characterName: string; characterLabel: string; moon: string; moves: FrameDataResponse["items"][number]["moves"]; query: string }) {
   const { moves, query } = props;
   const labels = useMemo(() => moveLabels(moves), [moves]);
   const shown = useMemo(
     () => moves.map((move, index) => ({ move, index })).filter(({ move }) => moveMatches(move, query)),
     [moves, query],
   );
-  const updated = props.generatedAt ? new Date(props.generatedAt) : null;
   return (
     <section className="moves-pane gutter" id="moves" tabIndex={-1} aria-labelledby="moves-heading">
       <div className="moves-head">
@@ -163,12 +160,11 @@ function MovesPane(props: { characterName: string; characterLabel: string; moon:
           ))}
         </div>
       ) : (
-        <p className="no-match">{moves.length ? "No moves match. Try fewer characters, or clear the search." : "No moves recorded for this moon."}</p>
+        <p className="no-match">{moves.length ? "No moves match." : "No moves recorded for this moon."}</p>
       )}
       <p className="source muted">
         Frame data and hitbox images from the{" "}
-        <a href={wikiPage(props.characterName, props.moon)} target="_blank" rel="noopener noreferrer">Mizuumi wiki</a>
-        {updated && !Number.isNaN(updated.getTime()) && <>. Read {updated.toLocaleString()}</>}.
+        <a href={wikiPage(props.characterName, props.moon)} target="_blank" rel="noopener noreferrer">Mizuumi wiki</a>.
       </p>
     </section>
   );

@@ -98,7 +98,7 @@ describe("Events", () => {
   it("is melty.here's calendar in a frame, named for a screen reader, under a hidden h1", () => {
     expect(render(<Events />)).toBe(
       '<main id="content" class="events" tabindex="-1"><h1 class="sr-only">Events</h1>' +
-        `<iframe class="events-frame" src="${URLS.eventsCalendar}" title="Upcoming events, from melty.here"></iframe></main>`,
+        `<iframe class="events-frame" src="${URLS.eventsCalendar}" title="Upcoming events and ongoing netplay series."></iframe></main>`,
     );
   });
 });

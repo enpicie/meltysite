@@ -16,7 +16,7 @@ export async function fetchFrameData(signal?: AbortSignal): Promise<FrameDataRes
     res = await fetch(API_URL, { signal, headers: { accept: "application/json" } });
   } catch (error) {
     if ((error as Error).name === "AbortError") throw error;
-    throw new LoadError("Couldn't reach the frame data server. Check your connection and try again.");
+    throw new LoadError("Couldn't reach the frame data server.");
   }
   if (!res.ok) {
     let message = `The frame data server answered ${res.status}.`;

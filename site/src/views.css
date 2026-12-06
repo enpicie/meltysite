@@ -160,13 +160,13 @@ details .stack { padding: 0 14px 12px; }
 /* A picture of the doc's first page, where Google gives one: over the opening lines, its top
    showing, which is where a doc's title is. */
 .thumb-doc .thumb-page { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; object-fit: cover; object-position: top; }
-/* Where the doc lives, and the page mark in the corner, on a strip of the page's own colour
-   across the foot, so neither the fading lines nor the page picture run under the label. */
+/* The page mark in the corner, on a strip of the page's own colour across the foot, so neither
+   the fading lines nor the page picture run under it. */
 .thumb-tag {
   position: absolute; inset: auto 0 0 0; z-index: 2; padding: 3px 10px 5px 12px;
-  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  display: flex; align-items: center; justify-content: flex-end;
   background: color-mix(in srgb, var(--ink) 6%, var(--panel));
-  font-family: var(--mono); font-size: 11px; color: var(--muted);
+  color: var(--muted);
 }
 .thumb-mark { flex: none; display: block; }
 /* The modal's player: 16:9, or upright for a Short. Only there while the modal is open. */

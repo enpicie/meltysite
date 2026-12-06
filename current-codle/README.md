@@ -254,7 +254,8 @@ Both buckets were made and the data first uploaded on 2026-12-05, before release
 - **The page** is built with `VITE_CODLE_DATA_URL` set to that address; the release stops if
   it has none, and stops if `guesses.json` is not at it. The address is not the site's, so the bucket's distribution sends a CORS header
   for the origins in `ALLOWED_ORIGINS` (`.github/deployment.env`). Without that header a
-  browser refuses the fetch and the page says it couldn't reach the file.
+  browser refuses the fetch, the page says "Couldn't load this game." and the console says which
+  file it couldn't reach.
 - **Until the folder is uploaded** no release goes through. So, the first time: run
   **Data Bucket**, upload (step 5 above), check the hosted copy, then release.
 - **Everything in the served bucket is readable at its address.** The record, `queue.json`,
@@ -387,7 +388,7 @@ No AWS needed: the local API keeps the counters in `frame-data/api/dev/current-c
 2. At the repo root, run `npm run dev` and open `http://127.0.0.1:5200/current-codle/`. (Or
    `npm run build`, then `npm run preview` and `http://127.0.0.1:5189/current-codle/`.)
 3. Play today's puzzle to the end: solve it, give up after 5 guesses, or use all 10. Under
-   "Your stats", a section "Everyone on #N" shows 1 player.
+   "Your stats", a section "Stats for all players" shows 1 player.
 4. Reload: the same row is read again, not counted again (still 1).
 5. To count another player, clear this site's data in the browser (or open a private window)
    and play again: it shows 2.

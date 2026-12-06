@@ -162,8 +162,8 @@ function needsSprite(f: Frame): boolean {
 }
 
 function spriteFor(f: Frame): { text: string; type: string | null; sprite: { bitmap: ImageBitmap; x1: number; y1: number } | null } {
-  if (f.usePat !== 0) return { text: 'sprite from .pat (not supported)', type: null, sprite: null };
-  if (f.spriteId < 0) return { text: 'no sprite (no AFGP)', type: null, sprite: null };
+  if (f.usePat !== 0) return { text: 'sprite not supported', type: null, sprite: null };
+  if (f.spriteId < 0) return { text: 'no sprite', type: null, sprite: null };
   if (workerGraphics === 'none') return { text: NO_CG_TEXT, type: null, sprite: null };
   const id = f.spriteId;
   const key = BitmapLru.key(id, palettes.palette);
@@ -431,7 +431,7 @@ function resetWorker(): Worker {
     onWorkerMessage(e.data);
   };
   w.onerror = (e) => {
-    if (w === worker) status.set(`${source?.label ?? ''} · worker error: ${e.message}`, true);
+    if (w === worker) status.set(`${source?.label ?? ''} · ${e.message}`, true);
   };
   worker = w;
   return w;
@@ -440,8 +440,6 @@ function resetWorker(): Worker {
 /** Context of the open in flight, read when `opened` arrives. */
 let pending: {
   token: number;
-  label: string;
-  readMs: number;
   carry: { id: number | null; frame: number } | null;
   resume: boolean;
 } | null = null;
@@ -455,17 +453,17 @@ function onWorkerMessage(m: FromWorker): void {
     patterns = withNames(character.patterns, names.byKey.get(sel.key.toLowerCase()), sel.moon);
     imageCount = m.imageCount;
     palettes.setSlots(m.paletteCycle);
-    const parseMs = m.timings.ha6Ms + m.timings.composeMs + m.timings.palMs + m.timings.cgIndexMs;
     const bw = m.warnings; // S4-G1: cell-table build warnings, logged once per open when non-zero
     if (bw.clipped || bw.typeMismatch || bw.skippedAligns) {
       console.warn(`${workerGraphics && workerGraphics !== 'none' ? workerGraphics.cg : '.cg'} cell table: clipped ${bw.clipped}, type mismatches ${bw.typeMismatch}, skipped ${bw.skippedAligns}`);
     }
-    const parts = [ctx.label, `${character.layers.length} layer${character.layers.length === 1 ? '' : 's'}`, `read ${Math.round(ctx.readMs)}ms`, `parse ${Math.round(parseMs)}ms`];
+    // Loaded: the footer is empty unless there is something to say about what was read.
+    const parts: string[] = [];
     if (workerGraphics === 'none') parts.push('no .cg');
     if (m.withoutSprite) parts.push(`${m.withoutSprite} pattern${m.withoutSprite === 1 ? '' : 's'} without a sprite not listed`);
     if (manifestWarnings.length) parts.push(`manifest: ${manifestWarnings.join('; ')}`);
     if (names.skipped.length) parts.push(`names skipped: ${names.skipped.join('; ')}`);
-    status.set(`${source?.label ?? ''} · ${parts.join(' · ')}`);
+    status.set(parts.length ? `${source?.label ?? ''} · ${parts.join(' · ')}` : '');
     list.setPatterns(patterns, character.layers);
     let index: number;
     let f = 0;
@@ -503,13 +501,20 @@ function clearView(): void {
   render();
 }
 
-/** Reads `names` from the source; on any failure lists what's missing and returns null. */
-async function readAll(src: DataSource, files: string[]): Promise<ArrayBuffer[] | null> {
+/** The footer's line for files the open needs and the source doesn't have, or can't be read. */
+const missingText = (src: DataSource, files: string[]): string => `${src.label} · missing: ${files.join(', ')}`;
+
+/**
+ * Reads `files` from the source for the open numbered `token`; on any failure lists what's
+ * missing and returns null. An open that a later one has replaced says nothing.
+ */
+async function readAll(src: DataSource, files: string[], token: number): Promise<ArrayBuffer[] | null> {
   const results = await Promise.allSettled(files.map((n) => src.read(n)));
   const missing = results.flatMap((r, i) => (r.status === 'rejected' ? [files[i]] : []));
   if (missing.length) {
+    if (token !== openToken) return null;
     for (const r of results) if (r.status === 'rejected') console.error(r.reason);
-    status.set(`${src.label} · missing: ${missing.join(', ')}`, true);
+    status.set(missingText(src, missing), true);
     return null;
   }
   return results.map((r) => (r as PromiseFulfilledResult<ArrayBuffer>).value);
@@ -533,21 +538,16 @@ async function openMoon(entry: Character, moon: MoonIndex, characterChange: bool
   picker.showCharacter(entry.key);
   if (characterChange) picker.setMoons(entry.variants.map((v) => v.index), moon);
   else picker.showMoon(moon);
-  const label = `${entry.name} ${moonLabel(moon)}`;
-  status.set(`${src.label} · loading ${label}…`);
+  status.set(`${src.label} · loading ${entry.name} ${moonLabel(moon)}…`);
 
-  const t0 = performance.now();
-  let manifestBuf: ArrayBuffer;
-  try {
-    manifestBuf = await src.read(variant.manifest);
-  } catch (e) {
-    if (token !== openToken) return;
-    console.error(e);
-    status.set(`${src.label} · missing: ${variant.manifest}`, true);
+  // The manifest is read like any other file: one that can't be read is named by readAll.
+  const manifestBufs = await readAll(src, [variant.manifest], token);
+  if (token !== openToken) return;
+  if (!manifestBufs) {
     clearView();
     return;
   }
-  if (token !== openToken) return;
+  const manifestBuf = manifestBufs[0];
   let files: ReturnType<typeof resolveFiles>;
   try {
     const manifest = parseManifest(manifestBuf);
@@ -559,7 +559,7 @@ async function openMoon(entry: Character, moon: MoonIndex, characterChange: bool
     return;
   }
   if (files.missing.length) {
-    status.set(`${src.label} · ${variant.manifest}: missing ${files.missing.join(', ')}`, true);
+    status.set(missingText(src, files.missing), true);
     clearView();
     return;
   }
@@ -570,13 +570,12 @@ async function openMoon(entry: Character, moon: MoonIndex, characterChange: bool
     workerGraphics !== null &&
     (want === 'none' ? workerGraphics === 'none' : workerGraphics !== 'none' && workerGraphics.cg === want.cg && workerGraphics.pal === want.pal);
   const toRead = [...files.layers, ...(keep || want === 'none' ? [] : [want.cg, want.pal])];
-  const bufs = await readAll(src, toRead);
+  const bufs = await readAll(src, toRead, token);
   if (token !== openToken) return;
   if (!bufs) {
     clearView();
     return;
   }
-  const readMs = performance.now() - t0;
   const layers = files.layers.map((name, i) => ({ name, buffer: bufs[i] }));
   let graphics: OpenGraphics;
   if (keep) graphics = want === 'none' ? 'none' : 'keep';
@@ -587,7 +586,7 @@ async function openMoon(entry: Character, moon: MoonIndex, characterChange: bool
     patterns = [];
     patternIndex = -1;
   }
-  sendOpen(token, layers, graphics, want, entry, { token, label, readMs, carry, resume });
+  sendOpen(token, layers, graphics, want, entry, { token, carry, resume });
 }
 
 function sendOpen(
@@ -711,7 +710,7 @@ async function useSource(src: DataSource): Promise<void> {
   const { entry, note } = firstCharacter(roster, charParam);
   if (note) console.warn(note);
   if (!entry) {
-    status.set(`${src.label} · none of the characters in site-shared/characters.ts is in the game data`, true);
+    // No listed character is in the data: each one's note is in the console above, and nothing opens.
     return;
   }
   await openMoon(entry, defaultMoon(entry), true);

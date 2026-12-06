@@ -174,18 +174,18 @@ describe("the card", () => {
     }
   });
 
-  it("shows a Google Doc as a picture of its first page over its opening lines, with where it lives and the page mark", () => {
+  it("shows a Google Doc as a picture of its first page over its opening lines, with the page mark", () => {
     const html = render(<Thumbnail resource={doc} />).replace(MARK, "[mark]");
     expect(html).toBe(
       '<span class="thumb thumb-doc" aria-hidden="true"><span class="thumb-doc-heading">Its heading</span><span class="thumb-doc-text">Its first lines.</span>' +
         `<img class="thumb-page" src="https://drive.google.com/thumbnail?id=${DOC}&amp;sz=w800" alt="" width="800" height="1035" loading="lazy"/>` +
-        '<span class="thumb-tag">Google Docs[mark]</span></span>',
+        '<span class="thumb-tag">[mark]</span></span>',
     );
   });
 
-  it("shows any other doc as its opening lines, or its title when there are none, with where it lives and the page mark", () => {
+  it("shows any other doc as its opening lines, or its title when there are none, with the page mark", () => {
     expect(render(<Thumbnail resource={bareDoc} />).replace(MARK, "[mark]")).toBe(
-      '<span class="thumb thumb-doc" aria-hidden="true"><span class="thumb-doc-heading">A note</span><span class="thumb-tag">Evernote[mark]</span></span>',
+      '<span class="thumb thumb-doc" aria-hidden="true"><span class="thumb-doc-heading">A note</span><span class="thumb-tag">[mark]</span></span>',
     );
   });
 

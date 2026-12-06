@@ -267,7 +267,7 @@ describe("palette keys: Shift+Right / Shift+Left; Tab is the browser's (2026-11-
 
   it("the palette indicator's tooltip names the new keys", () => {
     const html = fs.readFileSync(new URL('../../index.html', import.meta.url), 'utf8');
-    expect(html).toContain('title="Colour palette: Shift+Right next, Shift+Left previous"');
+    expect(html).toContain('title="Color palette: Shift+Right next, Shift+left prev."');
     expect(html).not.toMatch(/Tab next|Shift\+Tab previous/);
   });
 

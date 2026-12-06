@@ -147,7 +147,7 @@ export class Overlays {
       sw.className = 'swatch';
       sw.style.background = `rgb(${c.rgb.join(', ')})`;
       const label = document.createElement('span');
-      label.textContent = `${c.label} ${c.slots}`;
+      label.textContent = c.label;
       b.append(sw, label);
       on(b, (f) => ({ ...f, categories: f.categories.map((v, j) => (j === i ? !v : v)) }));
       return b;

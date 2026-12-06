@@ -3,7 +3,7 @@
 import './site.ts';
 import './style.css';
 import { CHARACTERS, characterName } from './bot.ts';
-import { LAUNCH, archiveDays, dayOf, localPuzzle, puzzleNumber } from './daily.ts';
+import { archiveDays, dayOf, localPuzzle, puzzleNumber } from './daily.ts';
 import { MOONS, dataUrl, loadAnswer, loadGuesses, type Answer, type AnswerMove, type Moon, type MoveNames } from './data.ts';
 import { GIVE_UP_AFTER, MAX_GUESSES, canGiveUp, ending, giveUp, openDay, over, play, sameBoxes, shareText, solved, squares, type Day, type Store } from './game.ts';
 import { FIELDS, guessOf, matched, type Guess, type Mark, type MoveMark } from './guess.ts';
@@ -84,10 +84,8 @@ async function main(): Promise<void> {
   const { day, picked, ignored } = dayOf(window.location.search, now, import.meta.env.DEV);
   const number = puzzleNumber(day);
   $('puzzle').textContent = number >= 1 ? `#${number}` : '';
-  if (number < 1) {
-    notice(`Current Codle starts on ${LAUNCH}.`);
-    return;
-  }
+  // Before the launch day (a device whose clock is behind it) there is no game to show.
+  if (number < 1) return;
   if (ignored !== undefined) notice(`${ignored} isn't a past day, so this is today's game.`);
   archive(now, day, picked);
 
@@ -98,9 +96,11 @@ async function main(): Promise<void> {
     const base = dataUrl(import.meta.env);
     [answer, names] = await Promise.all([loadAnswer(base, number), loadGuesses(base)]);
   } catch (e) {
-    // In dev, say what to do about it; on the site there is nothing a player can do.
+    // What went wrong goes to the console. In dev, say what to do about it; on the site there is
+    // nothing a player can do.
+    console.error(e);
     const fix = import.meta.env.DEV ? ' Run npm run answers in current-codle (see current-codle/README.md) and restart the dev server.' : '';
-    notice(`Couldn't load this game: ${e instanceof Error ? e.message : String(e)}.${fix}`);
+    notice(`Couldn't load this game.${fix}`);
     return;
   }
 
@@ -200,7 +200,7 @@ async function main(): Promise<void> {
       }),
     );
     const n = state.guesses.length;
-    $('count').textContent = n ? `Guesses: ${n} / ${MAX_GUESSES}` : 'Guess the move from its boxes.';
+    $('count').textContent = n ? `Guesses: ${n} / ${MAX_GUESSES}` : '';
     for (const el of form.elements) (el as HTMLInputElement).disabled = over(state);
     const quit = $<HTMLButtonElement>('give-up');
     quit.disabled = !canGiveUp(state);
@@ -262,7 +262,7 @@ async function main(): Promise<void> {
     const section = $('tally');
     section.hidden = t === null || t.finished === 0;
     if (!t || t.finished === 0) return;
-    $('t-title').textContent = `Everyone on #${t.puzzle}`;
+    $('t-title').textContent = 'Stats for all players';
     $('t-players').textContent = String(t.finished);
     $('t-solved').textContent = `${Math.round((t.solved / t.finished) * 100)}%`;
     const total = t.solvedIn.reduce((sum, count, i) => sum + count * (i + 1), 0);

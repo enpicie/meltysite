@@ -3,8 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <!-- PLACEHOLDER: description copy -->
-    <meta name="description" content="Melty Blood Actress Again Current Code sprite viewer: every character's patterns frame by frame, with their boxes." />
+    <meta name="description" content="Melty Blood Actress Again Current Code sprite viewer (framedisplay)" />
     <meta name="color-scheme" content="dark" />
     <!-- The site name in the title and the font links come from site-shared/vite-plugin.ts -->
     <title>Sprite viewer · %SITE_NAME%</title>
@@ -19,9 +18,9 @@
       <h1 id="tool-title" class="tool-title sr-only">Sprite viewer</h1>
       <div id="char-host" class="char-select"></div>
       <div id="moons" role="radiogroup" aria-label="Moon"></div>
-      <span id="palette" class="mono muted" title="Colour palette: Shift+Right next, Shift+Left previous"></span>
+      <span id="palette" class="mono muted" title="Color palette: Shift+Right next, Shift+left prev."></span>
       <span class="spacer"></span>
-      <button id="export" type="button" title="Save the current frame as a PNG, actual pixel size" disabled>Export PNG</button>
+      <button id="export" type="button" title="Save the current frame as a PNG" disabled>Export PNG</button>
       <label class="field" id="export-boxes-label"><input id="export-boxes" type="checkbox" /> Include boxes</label>
     </header>
     <main id="app">

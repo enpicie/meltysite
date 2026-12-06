@@ -64,7 +64,7 @@ export function ResourceCard({ resource, titleId }: { resource: Resource; titleI
  * The card's right side, which says at a glance what kind of thing it is: a video is its
  * YouTube thumbnail under a play mark (a playlist, its cover video's); a doc is a picture of
  * its first page where Google can give one, else its opening lines set as a page, either way
- * with where it lives and a page mark along the foot; an image is its own top. Decorative to a
+ * with a page mark at the foot; an image is its own top. Decorative to a
  * screen reader: the card's words name it. A playlist with no cover is the play mark on its own.
  * (Noah, 2026-12-02: a real page preview if it is simple, "the text thumbnails with a small
  * docs icon in the lower right corner" where it is not.)
@@ -88,7 +88,6 @@ export function Thumbnail({ resource }: { resource: Resource }) {
         {resource.excerpt && <span className="thumb-doc-text">{resource.excerpt.text}</span>}
         {docId && <PagePreview src={docPreviewUrl(docId)} />}
         <span className="thumb-tag">
-          {resource.source}
           <PageMark />
         </span>
       </span>

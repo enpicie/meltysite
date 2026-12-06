@@ -32,7 +32,6 @@ export function openCharacter(req: Extract<ToWorker, { kind: 'open' }>, held: He
   const { token, layers, graphics } = req;
   try {
     if (graphics === 'keep' && !held.cg) throw new Error("graphics 'keep' but no .cg is loaded");
-    let t = performance.now();
     const parsed = layers.map((l) => {
       try {
         return { name: l.name, data: parseHa6(l.buffer) };
@@ -40,24 +39,15 @@ export function openCharacter(req: Extract<ToWorker, { kind: 'open' }>, held: He
         throw new Error(`${l.name}: ${(e as Error).message}`);
       }
     });
-    const ha6Ms = performance.now() - t;
-    t = performance.now();
     const character = composeLayers(parsed);
-    const composeMs = performance.now() - t;
-    let palMs = 0;
-    let cgIndexMs = 0;
     let warnings = NO_WARNINGS;
     let next = held;
     if (graphics === 'none') {
       next = { cg: null, palettes: [], cycle: [], noCg: true };
     } else if (graphics !== 'keep') {
-      t = performance.now();
       const pals = parsePal(graphics.pal);
       const slots = paletteCycle(pals);
-      palMs = performance.now() - t;
-      t = performance.now();
       const file = parseCg(graphics.cg);
-      cgIndexMs = performance.now() - t;
       next = { cg: file, palettes: pals, cycle: slots, noCg: false };
       warnings = file.buildWarnings;
     }
@@ -72,7 +62,6 @@ export function openCharacter(req: Extract<ToWorker, { kind: 'open' }>, held: He
       imageCount: cg?.imageCount ?? 0,
       paletteCount: next.palettes.length,
       paletteCycle: next.cycle,
-      timings: { ha6Ms, composeMs, palMs, cgIndexMs },
       warnings,
     };
     return { reply, held: next };

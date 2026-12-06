@@ -86,7 +86,7 @@ If `MBAACC_DATA` isn't set, the page says "No game data loaded" and tells you to
   by id prefix or by part of the name. Patterns with no frames are hidden; the footer counts
   them. For a character marked `drawnOnly` in the list (Hermes), only the patterns in which a
   frame draws a sprite are listed, and the status line says how many were left out. A name in *italics* was borrowed from an earlier file because the pattern that wins has
-  none (hover for the file name).
+  none (the readout names the file).
 - **Stage**: the sprite, its boxes, the origin `+` and the ground line. Every move is drawn at
   the same scale, so sizes compare across moves: the stage shows about 320 game pixels of
   height, with the origin centred across and the ground line low, 84% of the way down. The
@@ -361,4 +361,5 @@ The other files are read as raw bytes, so their content type doesn't matter.
    ```
 
 4. Open the site's `/sprite-viewer/` on a wide screen. akiha opens in Crescent, and the footer
-   starts with `Site`. No release is needed: the page already reads that address.
+   is empty (it holds a line only while loading, or when something is wrong). No release is
+   needed: the page already reads that address.

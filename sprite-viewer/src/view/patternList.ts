@@ -115,10 +115,7 @@ export class PatternList {
     const name = document.createElement('span');
     name.className = 'pname';
     name.textContent = p.name;
-    if (p.nameLayer !== undefined) {
-      name.classList.add('borrowed');
-      name.title = `name from ${this.layers[p.nameLayer]} (this layer's pattern has none)`;
-    }
+    if (p.nameLayer !== undefined) name.classList.add('borrowed');
     const frames = document.createElement('span');
     frames.className = 'pframes';
     frames.textContent = `${p.frames.length}f`;
