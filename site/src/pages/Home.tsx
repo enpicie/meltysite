@@ -5,6 +5,7 @@
 import { HOME_ART, HOME_LOGO } from "meltysite-site-shared/config";
 import { DiscordButton } from "../Discord.tsx";
 import { DownloadButton } from "../Download.tsx";
+import { ExternalLink } from "../Page.tsx";
 
 export function Home() {
   return (
@@ -20,10 +21,23 @@ export function Home() {
       <section className="about gutter" aria-labelledby="about-title">
         <div className="about-inner">
           <h2 id="about-title">About the game</h2>
-          {/* PLACEHOLDER: the wireframe's stand-in paragraph */}
+          {/* Noah's text (2026-12-05), as he wrote it. */}
           <p className="muted">
-            One short paragraph: what Melty Blood Actress Again Current Code is, and that the community keeps it
-            running. Nothing else sits below this.
+            Melty Blood Actress Again Current Code (MBAACC) is the 5th version in fighting game series based off Type
+            Moon's visual novel <ExternalLink href="https://en.wikipedia.org/wiki/Tsukihime">Tsukihime</ExternalLink>{" "}
+            developed by{" "}
+            <ExternalLink href="https://en.wikipedia.org/wiki/French_Bread_%28game_developer%29">French Bread</ExternalLink>.
+            It was originally released in arcades on July 29, 2010 and it was first released worldwide on{" "}
+            <ExternalLink href="https://store.steampowered.com/app/411370/Melty_Blood_Actress_Again_Current_Code/">Steam</ExternalLink>{" "}
+            by Arc System Works in April 20, 2016.
+          </p>
+          <p className="muted">
+            MBAACC is at its peak popularity in current day, featured as a main game at multiple FGC majors since 2025.
+            Climax of Night 2025 also set a new record for most entrants in a Melty Blood tournament.
+          </p>
+          <p className="muted">
+            MBAACC is still played in some Japanese arcades and at various locals worldwide. It has a very active
+            online community with multiple online tournament series and new community tools.
           </p>
         </div>
       </section>

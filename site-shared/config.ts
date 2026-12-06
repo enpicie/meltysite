@@ -28,11 +28,11 @@ export const HOME_LOGO: { src: string; alt: string; width: number; height: numbe
   height: 332,
 };
 /**
- * The phone bar's title (SiteNav): the "MELTY BLOOD" lettering lifted out of logo.png, its
+ * The sidebar's name (SiteNav): the "MELTY BLOOD" lettering lifted out of logo.png, its
  * white outline and red fill kept and the emblem behind it cut away (Noah, 2026-12-02: "even
  * better if we can get a png of the lifted text"). site/public/wordmark.png, 3x the 22px it is
- * shown at; `width` and `height` are its natural size. Its alt text is SITE_NAME. The wide
- * sidebar has no title.
+ * shown at; `width` and `height` are its natural size. Its alt text is SITE_NAME. It is at
+ * the top of the phone bar and at the foot of the wide sidebar.
  */
 export const WORDMARK: { src: string; width: number; height: number } = {
   src: "/wordmark.png",
@@ -57,22 +57,24 @@ export const WORDMARK: { src: string; width: number; height: number } = {
  * "we should also have a note to denote the author"); a factual reference with no author has
  * none. Cards sit two to a row where there is room;
  * `wide` gives a card its row to itself (Noah, 2026-12-02: "lets make beginner video guide
- * wide").
+ * wide"). `more` is a second line under the description that points somewhere else: its words,
+ * then the address as a link. It is in the modal only: a card is a button and cannot hold a link.
  */
 export type Resource = (
   | { kind: "video"; title: string; description: string; url: string; cover?: string; credit?: string }
   | { kind: "doc"; title: string; description: string; url: string; source: string; excerpt?: { heading: string; text: string }; credit?: string }
   | { kind: "image"; title: string; description: string; image: { src: string; width: number; height: number }; thumb: string; url: string | null; credit?: string }
-) & { wide?: boolean };
+) & { wide?: boolean; more?: { label: string; url: string } };
 
 /** A category on the resources page: its name, then its sub-groups in display order. */
 export type ResourceCategory = { name: string; groups: readonly { name: string; items: readonly Resource[] }[] };
 
 /**
- * Noah's starter set, 2026-12-02, as he grouped it. The titles are his. PLACEHOLDER: every
- * description is taken from the source itself (the video's own title, the doc's own opening
- * lines, the note's own title, the infographic's heading) until he writes his own. The Evernote
- * note serves its text only to a browser, so its lines were read from it in one (2026-12-02).
+ * Noah's starter set, 2026-12-02, as he grouped it. The titles are his. He wrote the
+ * descriptions of Beginner Video Guide, Escaping the corner and Melty Mumblings (2026-12-05) and
+ * left the rest as they were ("others are fine as is"): taken from the source itself (the
+ * video's own title, the doc's own opening lines, the infographic's heading). The Evernote note
+ * serves its text only to a browser, so its lines were read from it in one (2026-12-02).
  */
 export const RESOURCES: readonly ResourceCategory[] = [
   {
@@ -84,7 +86,7 @@ export const RESOURCES: readonly ResourceCategory[] = [
           {
             kind: "video",
             title: "Beginner Video Guide",
-            description: "Melty Blood Beginner’s Complete Guide to Gameplay.",
+            description: "Video going over the basics of the game. Especially helpful if you have played another fighting game before.",
             url: "https://youtu.be/yKPJWNZ8Idw",
             credit: "Alps",
             wide: true,
@@ -95,7 +97,7 @@ export const RESOURCES: readonly ResourceCategory[] = [
             description: "Overview and description of each moon’s specialties and core mechanics.",
             image: { src: "/resources/moons-starter-guide.webp", width: 1000, height: 2000 },
             thumb: "/resources/moons-starter-guide-thumb.webp",
-            url: null, // PLACEHOLDER: Noah will find the original
+            url: "https://x.com/enpicie/status/2049623570817450357", // where it was posted
             credit: "enpicie",
           },
           {
@@ -117,7 +119,8 @@ export const RESOURCES: readonly ResourceCategory[] = [
           {
             kind: "video",
             title: "Escaping the corner",
-            description: "Escaping the Corner in MBAACC.",
+            description: "Short video guide on how to escape the corner in MBAACC.",
+            more: { label: "Full guide here", url: "https://www.youtube.com/watch?v=I7oNR1qNOBg" },
             url: "https://youtube.com/shorts/dOcWDzeoelw",
             credit: "enpicie",
             wide: true,
@@ -159,12 +162,13 @@ export const RESOURCES: readonly ResourceCategory[] = [
         items: [
           {
             kind: "doc",
-            title: "General Advice guide",
-            description: "Melty Mumblings by Butterfree, archived, with a character study list.",
+            title: "Melty Mumblings",
+            description:
+              'Series of notes and "rants" by legacy player Butterfree. Contains a lot of helpful perspective about Melty. Recommended for anyone seeking additional insight in the process of learning Melty.',
             url: "https://share.evernote.com/note/ccd22107-9fc3-4143-9794-52c15988267c",
             source: "Evernote",
             excerpt: {
-              heading: "Finding Melty Blood Information",
+              heading: "Melty Mumblings Archive + Character Study List",
               text: "New players to the game typically struggle to find the relevant resources for Melty Blood.",
             },
             credit: "butterfree",
@@ -207,11 +211,11 @@ export const URLS = {
   steam: "https://store.steampowered.com/app/411370/Melty_Blood_Actress_Again_Current_Code/",
   /** The Download modal's Poverty Caster row (2026-12-03, Noah's address). */
   povertyCaster: "https://povertycaster.com/",
-  /** "Installer not working?" fallback in the Download modal. */
+  /** The parts to download by hand, in the Download modal's last row (DOWNLOAD.manualTitle). */
   manual: {
-    gameFiles: null, // PLACEHOLDER: undecided
-    cccaster: null, // PLACEHOLDER: undecided
-    concerto: null, // PLACEHOLDER: undecided
+    gameFiles: "https://1g4i.short.gy/mbaacc",
+    cccaster: "https://concerto-mbaacc.shib.live/mbaacc/stable",
+    concerto: "https://github.com/shiburizu/concerto-mbaacc/releases/latest/download/Concerto.exe",
   },
 } as const satisfies UrlTree;
 
@@ -222,17 +226,20 @@ type UrlTree = { readonly [key: string]: string | null | UrlTree };
  * Noah's text for the Download modal (2026-11-24), as he wrote it: `title` is the modal's
  * heading (and its accessible name); `intro` is the text under
  * the heading, one string per paragraph; `steamLine` is the line under the "Steam version"
- * row, `povertyCasterLine` the line under the "Poverty Caster" row (2026-12-03). The modal's
- * button is INSTALLER_URL (above); the Steam row, the Poverty Caster row and the "Installer
- * not working?" downloads link to URLS.steam, URLS.povertyCaster and URLS.manual.
+ * row, `povertyCasterLine` the line under the "Poverty Caster" row (2026-12-03); `manualTitle`
+ * and `manualLine` are the last row, which opens in place to show the parts to download by hand
+ * (2026-12-05). The modal's button is INSTALLER_URL (above); the Steam row, the Poverty Caster
+ * row and the parts link to URLS.steam, URLS.povertyCaster and URLS.manual.
  */
-export const DOWNLOAD: { title: string; intro: readonly string[]; steamLine: string; povertyCasterLine: string } = {
+export const DOWNLOAD: { title: string; intro: readonly string[]; steamLine: string; povertyCasterLine: string; manualTitle: string; manualLine: string } = {
   title: "Download Melty Blood",
   intro: [
     'MBAACC "community edition" is the standard for playing online with rollback netcode through CCCaster or Concerto. The community edition is also the standard for offline play and supports many additional tools such as Extended Training Mode and Replay Takeover.',
   ],
   steamLine: "Buy the game on Steam to support the developers.",
   povertyCasterLine: "In-Development new experience for playing Melty with new netcode and lobbies. Requires community edition downloaded first.",
+  manualTitle: "If the installer isn't working...",
+  manualLine: "Download parts of the community edition manually and add them to the same folder.",
 };
 
 // ---- the Discord modal (home page "Discord" button) ---------------------------

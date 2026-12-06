@@ -28,8 +28,9 @@ describe("SiteNav", () => {
   it("lists the logo, then the site sections, a rule, the tools, a rule, and the outside links", () => {
     const html = nav("home");
     expect(html.indexOf('class="logo"')).toBeLessThan(html.indexOf('class="sidelinks"'));
-    // The logo is the wordmark image, named by the site name in config (CSS shows it only in
-    // the phone bar); other names are tried in configStates.test.tsx.
+    // The logo is the wordmark image, named by the site name in config (CSS puts it at the top
+    // of the phone bar and at the foot of the wide sidebar); other names are tried in
+    // configStates.test.tsx.
     expect(html).toContain(
       `<a class="logo" href="/"><img src="${WORDMARK.src}" alt="${escapeHtml(SITE_NAME)}" width="${WORDMARK.width}" height="${WORDMARK.height}"/></a>`,
     );

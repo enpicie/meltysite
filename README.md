@@ -1,7 +1,7 @@
 # meltysite
 
 The community site for Melty Blood Actress Again Current Code. The release pipeline
-publishes it to S3 + CloudFront (see [Deploy](#deploy)); nothing is deployed yet.
+publishes it to S3 + CloudFront (see [Deploy](#deploy)); it is live at https://play.melty.here.
 
 ```
 site-shared/   what every page shares: the sidebar (SiteNav.tsx), the tokens and sidebar/shell

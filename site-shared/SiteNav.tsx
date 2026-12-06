@@ -1,7 +1,8 @@
 /**
  * The site sidebar from design/wireframe.html: the same list on every page, with the
  * current page marked. On a phone it folds into a bar with the wordmark (a link home) and a
- * Menu button; on a wide screen that row is hidden, so the list has no title (site.css, .sidetop).
+ * Menu button; on a wide screen the wordmark sits at the sidebar's foot and there is no Menu
+ * button (site.css, .sidetop).
  * The list itself lives in config.ts (NAV_GROUPS). A link with no URL shows as plain text.
  */
 import { Fragment, useState } from "react";

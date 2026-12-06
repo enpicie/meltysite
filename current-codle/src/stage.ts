@@ -34,6 +34,8 @@ export function drawStill(canvas: HTMLCanvasElement, boxes: readonly SlotBox[], 
   const viewW = bounds.x2 - bounds.x1 + 2 * MARGIN;
   const viewH = bounds.y2 - bounds.y1 + 2 * MARGIN;
   canvas.style.aspectRatio = `${viewW} / ${viewH}`;
+  // The page sizes the still by its height (style.css #stage), so it needs the view's shape.
+  canvas.style.setProperty('--ratio', String(viewW / viewH));
   const dpr = window.devicePixelRatio || 1;
   const w = Math.max(1, Math.round(canvas.clientWidth * dpr));
   const h = Math.max(1, Math.round((w * viewH) / viewW));

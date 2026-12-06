@@ -30,18 +30,16 @@ export function DownloadContent({ onClose }: { onClose: () => void }) {
       <div className="stack">
         <Row title="Steam version" sub={DOWNLOAD.steamLine} href={URLS.steam} />
         <Row title="Poverty Caster" sub={DOWNLOAD.povertyCasterLine} href={URLS.povertyCaster} />
+        {/* A row like the two above that opens in place: the fold mark sits where their arrow does. */}
         <details>
-          {/* PLACEHOLDER: disclosure wording */}
-          <summary>Installer not working? Download the parts yourself</summary>
+          <summary className="rowlink">
+            <strong className="fold">{DOWNLOAD.manualTitle}</strong>
+            <span className="sub">{DOWNLOAD.manualLine}</span>
+          </summary>
           <div className="stack small">
-            {/* PLACEHOLDER: label */}
             <span><ExternalLink href={URLS.manual.gameFiles}>Game files</ExternalLink></span>
-            {/* PLACEHOLDER: label */}
             <span><ExternalLink href={URLS.manual.cccaster}>CCCaster</ExternalLink></span>
-            {/* PLACEHOLDER: label */}
             <span><ExternalLink href={URLS.manual.concerto}>Concerto</ExternalLink></span>
-            {/* PLACEHOLDER: instruction copy */}
-            <span className="muted">Extract them into the same folder.</span>
           </div>
         </details>
       </div>

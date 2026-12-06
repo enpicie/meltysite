@@ -220,6 +220,18 @@ describe("the modal", () => {
     expect(html).toContain('<a class="big" href="https://www.youtube.com/watch?v=yKPJWNZ8Idw" target="_blank" rel="noopener noreferrer"><span class="ext">Watch on YouTube</span></a>');
   });
 
+  it("puts an entry's second line under its description, the address as a link; the card has neither", () => {
+    const more = { label: "Full guide here", url: "https://www.youtube.com/watch?v=I7oNR1qNOBg" };
+    const html = render(<ResourceContent resource={{ ...short, more }} />);
+    expect(html).toContain(
+      `<p>Quick.</p><p class="more">Full guide here: <a href="${more.url}" target="_blank" rel="noopener noreferrer"><span class="ext">${more.url}</span></a></p>`,
+    );
+    expect(render(<ResourceContent resource={short} />)).not.toContain('class="more"');
+    const card = render(<ResourceCard resource={{ ...short, more }} titleId="t" />);
+    expect(card).not.toContain("Full guide here");
+    expect(card).not.toContain("<a ");
+  });
+
   it("stands a Short's player upright and links to it as a Short", () => {
     const html = render(<ResourceContent resource={short} />);
     expect(html).toContain('<div class="player short"><iframe src="https://www.youtube-nocookie.com/embed/dOcWDzeoelw"');

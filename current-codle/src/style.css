@@ -4,7 +4,9 @@
 /* The page: one column, centred in the view beside the sidebar. */
 #app { max-width: 752px; margin: 0 auto; padding-top: 20px; padding-bottom: 32px; }
 #app h1 { font-size: 28px; }
-#day { margin: 4px 0 12px; }
+/* The title, and the puzzle's number to its right. */
+.title-row { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+#puzzle { font-family: var(--display); font-size: 20px; }
 textarea { font: inherit; color: inherit; }
 .notice { margin: 12px 0; padding: 8px 12px; border: 1px solid var(--accent); background: var(--panel); }
 
@@ -12,7 +14,10 @@ textarea { font: inherit; color: inherit; }
 .rules summary { cursor: pointer; color: var(--muted); }
 .rules ol { margin: 8px 0 0; padding-left: 1.4em; display: grid; gap: 4px; }
 
-#stage { display: block; width: 100%; margin-top: 12px; border: 1px solid var(--line); }
+/* The still is sized by its height, so the guess is on screen without scrolling: a third of the
+   window, between 140px and 300px, and never wider than the column. --ratio is the view's width
+   over its height (stage.ts), which gives the width; the canvas's aspect-ratio gives the height. */
+#stage { display: block; width: min(100%, calc(clamp(140px, 34vh, 300px) * var(--ratio, 1))); margin-top: 8px; border: 1px solid var(--line); }
 
 #app button, #app select, #app input {
   min-height: var(--control-h);

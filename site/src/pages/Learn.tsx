@@ -120,6 +120,20 @@ function PageMark() {
   );
 }
 
+/** The description, and under it the entry's second line with its link, when it has one (`more` in config.ts). */
+function Description({ resource }: { resource: Resource }) {
+  return (
+    <>
+      <p>{resource.description}</p>
+      {resource.more && (
+        <p className="more">
+          {resource.more.label}: <ExternalLink href={resource.more.url}>{resource.more.url}</ExternalLink>
+        </p>
+      )}
+    </>
+  );
+}
+
 /** Who made it, when that is known. */
 function Credit({ credit }: { credit?: string }) {
   return credit ? <p className="small muted">by {credit}</p> : null;
@@ -147,7 +161,7 @@ export function ResourceContent({ resource }: { resource: Resource }) {
             />
           </div>
         )}
-        <p>{resource.description}</p>
+        <Description resource={resource} />
         <Credit credit={resource.credit} />
         <ExternalLink href={link ? watchUrl(link) : resource.url} className="big">Watch on YouTube</ExternalLink>
       </>
@@ -156,7 +170,7 @@ export function ResourceContent({ resource }: { resource: Resource }) {
   if (resource.kind === "doc") {
     return (
       <>
-        <p>{resource.description}</p>
+        <Description resource={resource} />
         <Credit credit={resource.credit} />
         <ExternalLink href={resource.url} className="big">Open in {resource.source}</ExternalLink>
       </>
@@ -164,7 +178,7 @@ export function ResourceContent({ resource }: { resource: Resource }) {
   }
   return (
     <>
-      <p>{resource.description}</p>
+      <Description resource={resource} />
       <img className="infographic" src={resource.image.src} alt={resource.title} width={resource.image.width} height={resource.image.height} />
       <Credit credit={resource.credit} />
       {resource.url && <ExternalLink href={resource.url} className="big">See the original</ExternalLink>}

@@ -105,10 +105,17 @@ a.rowlink:hover .ext::after { color: var(--ink); }
 .row-icon { display: block; border-radius: 50%; }
 .row-text { display: grid; gap: 2px; }
 .rule { border: 0; border-top: 1px dashed var(--line); margin: 0; }
-/* The padding is on the summary, not the box, so the whole closed row is what you tap. */
+/* A row that opens in place (the Download modal's last row): the summary is the row, so the
+   whole closed row is what you tap, and the box's border is the details', not the summary's. Its
+   fold mark sits after the title, where a row link has its arrow, and turns when it is open. */
 details { border: 1px solid var(--edge); background: var(--stage); }
-summary { cursor: pointer; padding: 10px 14px; }
-details .stack { padding: 0 14px 10px; }
+summary.rowlink { cursor: pointer; border: 0; background: none; list-style: none; }
+summary.rowlink::-webkit-details-marker { display: none; }
+summary.rowlink:hover { background: var(--hover); }
+.fold::after { content: "\00a0▸"; color: var(--muted); }
+details[open] .fold::after { content: "\00a0▾"; }
+summary.rowlink:hover .fold::after { color: var(--ink); }
+details .stack { padding: 0 14px 12px; }
 
 /* ---- about: the only thing below the home stage ---- */
 .about { padding-block: 40px; border-top: 1px solid var(--line); }
@@ -167,6 +174,8 @@ details .stack { padding: 0 14px 10px; }
 .player.short { aspect-ratio: 9 / 16; width: min(100%, 320px); justify-self: center; }
 .player iframe { display: block; width: 100%; height: 100%; border: 0; }
 .infographic { display: block; width: 100%; height: auto; }
+/* An entry's second line holds a whole address, which may break anywhere on a phone. */
+.more { overflow-wrap: anywhere; }
 
 /* ---- the shared signboard components (SectionBand, SubGroup, ItemCard, ItemRow,
    FilterPills), built for the events page and kept when it left this repo on 2026-12-02 for

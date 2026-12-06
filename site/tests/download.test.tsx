@@ -28,7 +28,7 @@ describe("the Download button on Home", () => {
   it("has an empty dialog until it opens: none of the modal's text is in the page", () => {
     for (const paragraph of DOWNLOAD.intro) expect(html).not.toContain(escapeHtml(paragraph));
     expect(html).not.toContain("Download the installer");
-    expect(html).not.toContain("Installer not working?");
+    expect(html).not.toContain(escapeHtml(DOWNLOAD.manualTitle));
   });
 });
 
@@ -49,9 +49,10 @@ describe("the Download modal's content", () => {
       `<span class="sub">${escapeHtml(DOWNLOAD.steamLine)}</span>`,
       `<a class="rowlink" href="${URLS.povertyCaster}" target="_blank" rel="noopener noreferrer"><strong class="ext">Poverty Caster</strong>`,
       `<span class="sub">${escapeHtml(DOWNLOAD.povertyCasterLine)}</span>`,
-      "<details><summary>Installer not working? Download the parts yourself</summary>",
-      ...["Game files", "CCCaster", "Concerto"].map((part) => `<span class="ext">${part}</span>`),
-      "Extract them into the same folder.",
+      `<details><summary class="rowlink"><strong class="fold">${escapeHtml(DOWNLOAD.manualTitle)}</strong><span class="sub">${escapeHtml(DOWNLOAD.manualLine)}</span></summary>`,
+      ...[["Game files", URLS.manual.gameFiles], ["CCCaster", URLS.manual.cccaster], ["Concerto", URLS.manual.concerto]].map(
+        ([part, href]) => `<a href="${href}" target="_blank" rel="noopener noreferrer"><span class="ext">${part}</span></a>`,
+      ),
     ];
     const at = parts.map((p) => html.indexOf(p));
     expect(at.every((i) => i >= 0), JSON.stringify(at)).toBe(true);

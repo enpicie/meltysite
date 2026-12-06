@@ -62,6 +62,15 @@ describe("the Download modal", () => {
     expect(html).not.toContain("href=");
   });
 
+  it("links the three downloads-by-hand in the real config, exactly as the owner gave them", async () => {
+    const { URLS } = await import("meltysite-site-shared/config");
+    expect(URLS.manual).toEqual({
+      gameFiles: "https://1g4i.short.gy/mbaacc",
+      cccaster: "https://concerto-mbaacc.shib.live/mbaacc/stable",
+      concerto: "https://github.com/shiburizu/concerto-mbaacc/releases/latest/download/Concerto.exe",
+    });
+  });
+
   it("links each one to exactly its URL once set: the installer in this tab, the rest in a new tab", async () => {
     const { DownloadContent } = await withConfig(ALL_SET);
     const html = renderToStaticMarkup(<DownloadContent onClose={noop} />);

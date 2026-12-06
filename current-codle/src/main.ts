@@ -51,7 +51,7 @@ const notation = (m: Pick<AnswerMove, 'character' | 'moon' | 'input'>): string =
 async function main(): Promise<void> {
   const { day, picked, ignored } = dayOf(window.location.search, new Date(), import.meta.env.DEV);
   const number = puzzleNumber(day);
-  $('day').textContent = number >= 1 ? `#${number} · ${day}` : day;
+  $('puzzle').textContent = number >= 1 ? `#${number}` : '';
   if (number < 1) {
     notice(`Current Codle starts on ${LAUNCH}.`);
     return;

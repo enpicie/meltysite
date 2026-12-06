@@ -15,9 +15,13 @@
       <div id="site-nav" class="site-nav"></div>
       <div class="view">
         <main id="app" class="gutter">
-          <h1>Current Codle</h1>
-          <p class="muted" id="day"></p>
-          <details class="rules" open>
+          <!-- The title and, beside it, the puzzle's number (main.ts). -->
+          <div class="title-row">
+            <h1>Current Codle</h1>
+            <span class="muted" id="puzzle"></span>
+          </div>
+          <!-- Closed until asked for, so the still and the guess are on screen without scrolling. -->
+          <details class="rules">
             <summary>How to play</summary>
             <ol>
               <li>One move a day, the same for everyone.</li>
