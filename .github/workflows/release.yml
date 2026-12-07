@@ -87,6 +87,7 @@ jobs:
       current_codle_stats_url: ${{ needs.deploy-backend.outputs.current_codle_stats_url }}
       current_codle_data_url: ${{ needs.deploy-data.outputs.current_codle_data_url }}
       sprite_viewer_data_url: ${{ needs.deploy-data.outputs.sprite_viewer_data_url }}
+      situation_tool_data_url: ${{ needs.deploy-data.outputs.situation_tool_data_url }}
 
   deploy:
     needs: [config, build]

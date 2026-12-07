@@ -37,7 +37,7 @@ situation-tool/ the situation tool (/situation-tool/): one game screen of a stag
                lists come from Current Codle's move data (`npm run moves` there), its stage
                pictures from the game's stage files (`npm run stages`), its sprites from the
                sprite viewer's game data. See situation-tool/README.md. Its data folder is never
-               in git, and the deployed page has no data yet.
+               in git; the deployed page reads it from the static data bucket.
 terraform/     frontend/ (the site: an S3 bucket behind CloudFront), backend/ (the API:
                Lambda + API Gateway, and Current Codle's stats table) and data/ (the data
                kept apart from the site: a served bucket behind its own CloudFront
@@ -198,6 +198,11 @@ it from there. See "The game data on the site (once)" in `sprite-viewer/README.m
 any release either. It lives in the static data bucket, folder `current-codle/`; it is uploaded by
 hand, and a release stops before building if it is not there. The same upload first copies
 the record and the move data to the private bucket. See "On the deployed site" in `current-codle/README.md`.
+
+**The situation tool's data folder** (the move lists, the stage pictures and the partners' game
+files) is not part of any release either. It lives in the static data bucket, folder
+`situation-tool/`; it is uploaded by hand, and a release stops before building if it is not there.
+See "On the deployed site" in `situation-tool/README.md`.
 
 **AWS roles** are `enpicie` organization secrets published by `aws-tf-iam-roles`, so this repo
 adds no secrets of its own, but it has to live in the `enpicie` org:

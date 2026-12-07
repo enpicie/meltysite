@@ -125,10 +125,30 @@ treat palette index 0 as clear. The sprite viewer's decoder reads both when aske
 
 ## On the deployed site
 
-Not yet. A release today builds this page into `dist/situation-tool/` and lists it in the sidebar,
-but there is no data for it on the site: its data folder isn't uploaded anywhere, so the deployed
-page would show the stage as a plain screen and say it couldn't load the characters. For it to
-work the data folder (`index.json`, `moves/`, `stages/`, `game/`) needs a home in the static data bucket,
-and the build needs its address as `VITE_SITUATION_TOOL_DATA_URL` (else it reads
-`/situation-tool/data`). Its sprites come from the sprite viewer's game data at `VITE_DATA_URL`,
-which the release already sets.
+The page reads its data folder from the static data bucket (`terraform/data`), in its own folder,
+`situation-tool/`; the release builds it with `VITE_SITUATION_TOOL_DATA_URL` set to that folder's
+address. Its sprites come from the sprite viewer's game data at `VITE_DATA_URL`, and the partners'
+game files from its own folder's `game/`.
+
+No release uploads the data: it is uploaded by hand, and a release stops if the folder's
+`index.json` isn't at its address. To upload, with `aws login` done, from `situation-tool/data/`
+after `npm run moves` and `npm run stages`:
+
+First the stage pictures and the partners' game files, which browsers may keep for a year:
+
+```
+aws s3 sync stages s3://meltysite-static-data/situation-tool/stages/ --cache-control "public, max-age=31536000, immutable"
+aws s3 sync game s3://meltysite-static-data/situation-tool/game/ --cache-control "public, max-age=31536000, immutable"
+```
+
+Then the move lists, and the character list last. These change when the move data does, so
+browsers keep them for five minutes:
+
+```
+aws s3 sync moves s3://meltysite-static-data/situation-tool/moves/ --delete --cache-control "public, max-age=300"
+aws s3 cp index.json s3://meltysite-static-data/situation-tool/index.json --content-type application/json --cache-control "public, max-age=300"
+```
+
+A stage picture or a game file that changes keeps its name, so after replacing one, clear the
+distribution's copy of the folder (`aws cloudfront create-invalidation`, path
+`/situation-tool/*`); a browser that already has the old one keeps it for up to a year.

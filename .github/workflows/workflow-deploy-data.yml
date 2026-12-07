@@ -36,6 +36,9 @@ on:
       sprite_viewer_data_url:
         description: The sprite viewer's data folder (terraform/data output sprite_viewer_data_url)
         value: ${{ jobs.deploy-data.outputs.sprite_viewer_data_url }}
+      situation_tool_data_url:
+        description: The situation tool's data folder (terraform/data output situation_tool_data_url)
+        value: ${{ jobs.deploy-data.outputs.situation_tool_data_url }}
 
 jobs:
   deploy-data:
@@ -43,6 +46,7 @@ jobs:
     outputs:
       current_codle_data_url: ${{ steps.get-outputs.outputs.current_codle_data_url }}
       sprite_viewer_data_url: ${{ steps.get-outputs.outputs.sprite_viewer_data_url }}
+      situation_tool_data_url: ${{ steps.get-outputs.outputs.situation_tool_data_url }}
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
@@ -60,20 +64,23 @@ jobs:
             TF_VAR_aws_region=${{ inputs.aws_region }}
             TF_VAR_allowed_origins=${{ inputs.allowed_origins }}
 
-      # The two addresses go to the build. The bucket names and the distribution are what the
+      # The three addresses go to the build. The bucket names and the distribution are what the
       # uploads by hand need, so they are printed to the run's summary.
       - name: Get the data buckets' outputs
         id: get-outputs
         run: |
           CODLE_URL=$(tofu -chdir=./terraform/data output -raw current_codle_data_url)
           SPRITE_URL=$(tofu -chdir=./terraform/data output -raw sprite_viewer_data_url)
+          SITUATION_URL=$(tofu -chdir=./terraform/data output -raw situation_tool_data_url)
           STATIC_BUCKET=$(tofu -chdir=./terraform/data output -raw static_bucket_name)
           PRIVATE_BUCKET=$(tofu -chdir=./terraform/data output -raw private_bucket_name)
           DISTRIBUTION_ID=$(tofu -chdir=./terraform/data output -raw distribution_id)
           echo "current_codle_data_url=$CODLE_URL" >> $GITHUB_OUTPUT
           echo "sprite_viewer_data_url=$SPRITE_URL" >> $GITHUB_OUTPUT
+          echo "situation_tool_data_url=$SITUATION_URL" >> $GITHUB_OUTPUT
           echo "[debug] current_codle_data_url=$CODLE_URL"
           echo "[debug] sprite_viewer_data_url=$SPRITE_URL"
+          echo "[debug] situation_tool_data_url=$SITUATION_URL"
           {
             echo "## The data buckets"
             echo "### Current Codle (current-codle/.env.local)"
@@ -84,4 +91,7 @@ jobs:
             echo "### Sprite viewer"
             echo "- Read from: $SPRITE_URL"
             echo "- Upload to: s3://$STATIC_BUCKET/sprite-viewer"
+            echo "### Situation tool"
+            echo "- Read from: $SITUATION_URL"
+            echo "- Upload to: s3://$STATIC_BUCKET/situation-tool"
           } >> "$GITHUB_STEP_SUMMARY"

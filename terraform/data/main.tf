@@ -4,6 +4,7 @@
 #                        through the same module as terraform/frontend. One folder per tool:
 #                          current-codle/   Current Codle's answer files and valid guesses
 #                          sprite-viewer/   the sprite viewer's game data
+#                          situation-tool/  the situation tool's move lists, stage pictures and partners' game files
 #   <app>-private-data   never served. No distribution and no bucket policy: only an AWS login
 #                        can read it. One folder per tool:
 #                          current-codle/   the record (queue.json) and the move data
