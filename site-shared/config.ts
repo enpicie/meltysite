@@ -207,7 +207,7 @@ export const URLS = {
   eventsCalendar: "https://melty.here/aacc",
   steam: "https://store.steampowered.com/app/411370/Melty_Blood_Actress_Again_Current_Code/",
   /** The Download modal's Poverty Caster row. */
-  povertyCaster: "https://povertycaster.com/",
+  povertyCaster: "https://povertycaster.com/nu/",
   /** The parts to download by hand, in the Download modal's last row (DOWNLOAD.manualTitle). */
   manual: {
     gameFiles: "https://1g4i.short.gy/mbaacc",
