@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import type { SlotBox } from '../../src/data.ts';
 import { category } from '../../src/stage.ts';
-import { comparedBoxes, lookAlikes, lookKey, moveNamesOf, pathOf, wikiUrl, type FrameDataFile, type MoonFiles } from '../../scripts/moves.ts';
+import { comparedBoxes, isMoveData, lookAlikes, lookKey, moveNamesOf, pathOf, wikiUrl, withSprite, type FrameDataFile, type MoonFiles, type MoveSprite } from '../../scripts/moves.ts';
 
 describe('the frames a player sees a pattern play', () => {
   /** A made-up pattern: per frame, whether it goes on after it (AFF1), jumps (AFF2), or ends (neither). */
@@ -77,5 +77,29 @@ describe('the frame data', () => {
     expect(wikiUrl('https://example.com/a.png')).toBe('https://example.com/a.png');
     expect(wikiUrl(undefined)).toBeNull();
     expect(wikiUrl('a.png')).toBeNull();
+  });
+});
+
+describe('the frame a move matched', () => {
+  const move = { id: 'akiha:crescent:5A', character: 'Akiha_Tohno', moon: 'crescent' as const, input: '5A', alts: [], answerable: true, image: null, boxes: [] };
+
+  it('is the base, pattern and frame of the pick, as the move\'s last field', () => {
+    const made = withSprite(move, { base: 'akiha', pattern: 4, frame: 2, seen: true } as MoveSprite);
+    expect(made.sprite).toEqual({ base: 'akiha', pattern: 4, frame: 2 });
+    expect(Object.keys(made).at(-1)).toBe('sprite');
+    const { sprite: _, ...rest } = made;
+    expect(JSON.stringify(rest)).toBe(JSON.stringify(move));
+  });
+
+  it('is absent on a move with no match', () => {
+    expect('sprite' in withSprite(move, undefined)).toBe(false);
+  });
+
+  it('is checked when the move data is read: a frame that is not whole numbers is not move data', () => {
+    const data = (sprite: unknown) => ({ moves: [{ ...move, sprite }], lookAlikes: [], moveNames: { Akiha_Tohno: { crescent: [['5A']] } } });
+    expect(isMoveData(data({ base: 'akiha', pattern: 4, frame: 2 }))).toBe(true);
+    expect(isMoveData({ moves: [move], lookAlikes: [], moveNames: { Akiha_Tohno: { crescent: [['5A']] } } })).toBe(true);
+    expect(isMoveData(data({ base: 'akiha', pattern: 4 }))).toBe(false);
+    expect(isMoveData(data({ base: 'akiha', pattern: '4', frame: 2 }))).toBe(false);
   });
 });

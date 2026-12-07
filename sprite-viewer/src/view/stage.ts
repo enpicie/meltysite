@@ -197,23 +197,8 @@ export function paintScene(ctx: PaintContext, scene: Scene, t: Transform, show: 
   }
 
   // 4. boxes, ascending slots so higher slots draw on top
-  for (const [slot, [x1, y1, x2, y2]] of scene.boxes) {
-    if (show.categories[categoryIndex(slot)] === false) continue;
-    const [r, g, b] = slotCategory(slot).rgb;
-    ctx.setTransform(s, 0, 0, s, ox, oy);
-    ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${FILL_ALPHA})`;
-    ctx.fillRect(x1, y1, x2 - x1, y2 - y1); // corner to corner, no +1
-    // 1-device-px outline inset by half a pixel inside the rectangle's device edge
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    const left = Math.round(ox + Math.min(x1, x2) * s);
-    const right = Math.round(ox + Math.max(x1, x2) * s);
-    const top = Math.round(oy + Math.min(y1, y2) * s);
-    const bottom = Math.round(oy + Math.max(y1, y2) * s);
-    if (right - left >= 1 && bottom - top >= 1) {
-      ctx.strokeStyle = `rgba(${r}, ${g}, ${b}, ${OUTLINE_ALPHA})`;
-      ctx.lineWidth = 1;
-      ctx.strokeRect(left + 0.5, top + 0.5, right - left - 1, bottom - top - 1);
-    }
+  for (const [slot, box] of scene.boxes) {
+    if (show.categories[categoryIndex(slot)] !== false) paintBox(ctx, slot, box, t);
   }
 
   // 5. origin crosshair, arms ±8 CSS px, 1 device px wide
@@ -223,5 +208,24 @@ export function paintScene(ctx: PaintContext, scene: Scene, t: Transform, show: 
     ctx.fillStyle = CROSSHAIR;
     ctx.fillRect(ox - arm, oy, 2 * arm + 1, 1);
     ctx.fillRect(ox, oy - arm, 1, 2 * arm + 1);
+  }
+}
+
+/** One box at transform `t`, in its category's colour: filled, then outlined 1 device px inside its edge. */
+export function paintBox(ctx: PaintContext, slot: number, [x1, y1, x2, y2]: Box, { scale: s, ox, oy }: Transform): void {
+  const [r, g, b] = slotCategory(slot).rgb;
+  ctx.setTransform(s, 0, 0, s, ox, oy);
+  ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${FILL_ALPHA})`;
+  ctx.fillRect(x1, y1, x2 - x1, y2 - y1); // corner to corner, no +1
+  // 1-device-px outline inset by half a pixel inside the rectangle's device edge
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  const left = Math.round(ox + Math.min(x1, x2) * s);
+  const right = Math.round(ox + Math.max(x1, x2) * s);
+  const top = Math.round(oy + Math.min(y1, y2) * s);
+  const bottom = Math.round(oy + Math.max(y1, y2) * s);
+  if (right - left >= 1 && bottom - top >= 1) {
+    ctx.strokeStyle = `rgba(${r}, ${g}, ${b}, ${OUTLINE_ALPHA})`;
+    ctx.lineWidth = 1;
+    ctx.strokeRect(left + 0.5, top + 0.5, right - left - 1, bottom - top - 1);
   }
 }

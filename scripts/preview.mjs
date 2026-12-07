@@ -9,12 +9,13 @@
 // and the viewer shows its "couldn't load the game data" state. /current-codle/data/ is Current
 // Codle's data folder (the day's answer file and the valid guesses), named by CODLE_DATA
 // (current-codle/.env.local), read in place the same way; with it unset the game says it
-// couldn't load.
+// couldn't load. /situation-tool/data/ is the situation tool's data folder (situation-tool/data/),
+// read in place the same way; its game sprites come from /sprite-viewer/data/, as the viewer's do.
 //
 //   npm run preview      http://127.0.0.1:5189   (SITE_PREVIEW_PORT / PREVIEW_API_PORT to change)
 //
-// Needs Node 22.18 or later: it loads the viewer's and the game's vite.config.ts (TypeScript) for
-// those middlewares.
+// Needs Node 22.18 or later: it loads the viewer's, the game's and the situation tool's vite.config.ts
+// (TypeScript) for those middlewares.
 import { spawn } from "node:child_process";
 import { existsSync, statSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -76,11 +77,20 @@ const currentCodleData = {
   },
 };
 
+// The situation tool's data folder, as the hosted site would serve it at /situation-tool/data/.
+const situation = await import(pathToFileURL(join(root, "situation-tool", "vite.config.ts")).href);
+const situationToolData = {
+  name: "meltysite-preview-situation-tool-data",
+  configurePreviewServer(server) {
+    server.middlewares.use(situation.dataMiddleware(situation.DATA_DIR, `${situation.SITE_BASE}data/`));
+  },
+};
+
 const server = await preview({
   configFile: false,
   root,
   appType: "mpa",
-  plugins: [spriteViewerData, currentCodleData],
+  plugins: [spriteViewerData, currentCodleData, situationToolData],
   build: { outDir: "dist" },
   preview: {
     host: HOST,

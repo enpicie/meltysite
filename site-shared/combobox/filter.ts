@@ -33,11 +33,12 @@ function byLabel(a: ComboOption, b: ComboOption): number {
  * One group's options for the typed text. With nothing typed, all of them in alphabetical order.
  * Otherwise only options with a name (the label or one of its terms) that contains the text
  * (ignoring case and spaces): those with a name that starts with it first, then the rest, each
- * part alphabetical by label.
+ * part alphabetical by label, or with `inOrder` in the order given.
  */
-export function filterOptions(options: readonly ComboOption[], typed: string): ComboOption[] {
+export function filterOptions(options: readonly ComboOption[], typed: string, inOrder = false): ComboOption[] {
   const needle = normalize(typed);
-  if (!needle) return [...options].sort(byLabel);
+  const order = (list: ComboOption[]) => (inOrder ? list : list.sort(byLabel));
+  if (!needle) return order([...options]);
   const starts: ComboOption[] = [];
   const inside: ComboOption[] = [];
   for (const o of options) {
@@ -45,7 +46,7 @@ export function filterOptions(options: readonly ComboOption[], typed: string): C
     if (names.some((name) => name.startsWith(needle))) starts.push(o);
     else if (names.some((name) => name.includes(needle))) inside.push(o);
   }
-  return [...starts.sort(byLabel), ...inside.sort(byLabel)];
+  return [...order(starts), ...order(inside)];
 }
 
 /**
@@ -53,8 +54,8 @@ export function filterOptions(options: readonly ComboOption[], typed: string): C
  * those left empty. The prefix-first rule works inside each group, so the group headings stay
  * where they are as the text changes.
  */
-export function filterGroups(groups: readonly ComboGroup[], typed: string): ComboGroup[] {
+export function filterGroups(groups: readonly ComboGroup[], typed: string, inOrder = false): ComboGroup[] {
   return groups
-    .map((g) => ({ label: g.label, options: filterOptions(g.options, typed) }))
+    .map((g) => ({ label: g.label, options: filterOptions(g.options, typed, inOrder) }))
     .filter((g) => g.options.length > 0);
 }

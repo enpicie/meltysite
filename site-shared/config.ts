@@ -301,7 +301,10 @@ export const HOME_ART: { landscape: string | null; portrait: string | null } = {
 
 // ---- the sidebar ---------------------------------------------------------------
 /** Pages that can be marked as the current one. */
-export type PageId = "home" | "learn" | "events" | "frame-data" | "sprite-viewer" | "current-codle";
+export type PageId = "home" | "learn" | "events" | "frame-data" | "sprite-viewer" | "current-codle" | "situation-tool";
+
+/** The situation tool's name: the sidebar, its page's title and its heading show this. */
+export const SITUATION_TOOL_NAME = "Situation Tool";
 
 type NavItem = {
   label: string;
@@ -328,6 +331,7 @@ export const NAV_GROUPS: readonly (readonly NavItem[])[] = [
     { label: "Frame data", href: "/frame-data/", page: "frame-data" },
     { label: "Sprite viewer", href: "/sprite-viewer/", page: "sprite-viewer" },
     { label: "Current Codle", href: "/current-codle/", page: "current-codle" },
+    { label: SITUATION_TOOL_NAME, href: "/situation-tool/", page: "situation-tool" },
   ],
   [
     { label: "Watch Melty", href: URLS.watchMelty, external: true },

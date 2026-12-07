@@ -31,6 +31,13 @@ current-codle/ Current Codle (/current-codle/), the daily game: one still of a m
                ahead of time into a queue from the move data (`npm run match`, then
                `npm run answers` there). See current-codle/README.md. Its move data and data
                folder are never in git.
+situation-tool/ the situation tool (/situation-tool/): one game screen of a stage with two
+               players on it, each a character, a moon and a move, dragged into place to show a
+               situation. Plain TypeScript, with the shared sidebar mounted on its page. Its move
+               lists come from Current Codle's move data (`npm run moves` there), its stage
+               pictures from the game's stage files (`npm run stages`), its sprites from the
+               sprite viewer's game data. See situation-tool/README.md. Its data folder is never
+               in git, and the deployed page has no data yet.
 terraform/     frontend/ (the site: an S3 bucket behind CloudFront), backend/ (the API:
                Lambda + API Gateway, and Current Codle's stats table) and data/ (the data
                kept apart from the site: a served bucket behind its own CloudFront
@@ -39,7 +46,7 @@ scripts/       dev.mjs (the whole site from source, with live reload), assemble.
                preview.mjs (serves it) and discord-icons.ts (updates the Discord server icons).
 ```
 
-`site-shared`, `site`, `frame-data`, `sprite-viewer` and `current-codle` are npm workspaces: one
+`site-shared`, `site`, `frame-data`, `sprite-viewer`, `current-codle` and `situation-tool` are npm workspaces: one
 `npm install` at the root, one `package-lock.json` at the root.
 
 ## Commands
@@ -50,8 +57,9 @@ Needs Node 22 or newer. From the repo root.
 whole site on that one address, from source: the site pages at `/` and `/learn/`,
 the frame data page at `/frame-data/` (with its dev API on 5201; see "Local data" below),
 the sprite viewer at `/sprite-viewer/` (reading `MBAACC_DATA` from `sprite-viewer/.env.local`), and
-Current Codle at `/current-codle/` (reading the folder `CODLE_DATA` names in `current-codle/.env.local`). Saving a file in
-`site/`, `frame-data/`, `sprite-viewer/`, `current-codle/` or `site-shared/` updates the open page, with no
+Current Codle at `/current-codle/` (reading the folder `CODLE_DATA` names in `current-codle/.env.local`), and the
+situation tool at `/situation-tool/` (reading `situation-tool/data/`, and the sprite viewer's game data). Saving a file in
+`site/`, `frame-data/`, `sprite-viewer/`, `current-codle/`, `situation-tool/` or `site-shared/` updates the open page, with no
 rebuild. Ctrl+C stops it. Node 22.18 or later. One exception: the sprite viewer's data server
 works out which game files to serve from `site-shared/characters.ts` when it starts, so after
 editing that list, restart `npm run dev` (see "The character list" in `sprite-viewer/README.md`).
@@ -65,12 +73,14 @@ npm run dev        # the whole site from source on http://127.0.0.1:5200, with l
 npm run dev:live   # the same, with the API reading the real table, read-only (see "Local data")
 npm run build      # builds every package, then assembles dist/: the site at /, frame data at /frame-data/,
                    # the sprite viewer at /sprite-viewer/ (no game data in it), Current Codle at
-                   # /current-codle/ (its data folder not in it)
+                   # /current-codle/ (its data folder not in it), the situation tool at /situation-tool/ (its
+                   # data folder not in it)
 npm run preview    # serves dist/ on http://127.0.0.1:5189, with /api going to frame-data's fixture API (on 5191:
                    # /api/frame-data)
                    # and /sprite-viewer/data/ reading MBAACC_DATA (sprite-viewer/.env.local) in place, read-only:
                    # only the files the characters in site-shared/characters.ts read.
                    # /current-codle/data/ is the folder CODLE_DATA names (current-codle/.env.local).
+                   # /situation-tool/data/ is situation-tool/data/.
                    # Node 22.18 or later. Without MBAACC_DATA the viewer says it has no data, and without
                    # CODLE_DATA the game says it couldn't load; the rest works.
 npm run check      # typecheck, tests and build for every package

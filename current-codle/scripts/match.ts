@@ -22,18 +22,20 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { characterName } from '../src/bot.ts';
-import type { Moon, SlotBox } from '../src/data.ts';
+import { MOONS, type Moon, type SlotBox } from '../src/data.ts';
 import { BACKGROUND, slotRgb } from '../src/stage.ts';
 import { dataDir, folderSetting, isFolder, omittedFile, outputSetting } from './folder.ts';
 import { colouredBoxes, DOUBT_MISFIT, NEAR_OTHER, readInScheme, ruleFrom, SCHEMES, shownAs, STRAY_LIMIT, TOLERANCE, type Candidate, type Drawing, type Fit, type GameBox, type Shown, type SlotRule } from './frame-match.ts';
 import { basesOf, TEAMS } from './game-bases.ts';
-import { frameDataFiles, gameFolder, manifestName, type FrameDataEntry } from './game-files.ts';
+import { frameDataFiles, gameFolder, manifestName, type FrameDataEntry, type FrameSprite, type MoonSprites } from './game-files.ts';
+import { LOOSE_RULES, looseSprite, parseCommands, patternFrame, type CommandLine, type LoosePick, type LooseRule, type ScoredFrame } from './loose-sprites.ts';
 import { canBeAnswer, entriesOf, isMatchedKind, kindsOf, matchImage, MATCHED, nameable, PIECES, reasonOf, REASONS, rulingProblems, shownBoxes, type ImageResult, type Kind, type NoImage, type Read, type Reason } from './match-rules.ts';
-import { comparedBoxes, FRAME_DATA_MOONS, isMoveData, lookAlikes, moveNamesOf, pathOf, wikiUrl, type FrameDataFile, type FrameDataMove, type MoveData, type SourceMove } from './moves.ts';
+import { comparedBoxes, FRAME_DATA_MOONS, isMoveData, lookAlikes, moveNamesOf, pathOf, wikiUrl, withSprite, type FrameDataFile, type FrameDataMove, type MoonFiles, type MoveData, type MoveSprite, type SourceMove } from './moves.ts';
 import { OMITTED_BY_RULING } from './omitted-by-ruling.ts';
 import { decodePng } from './png.ts';
 import { extendQueue, groupsOf } from './queue.ts';
 import { imageFile, imagePath, IMAGES, originalUrl, REPORT } from './wiki-images.ts';
+import { encodePng } from '../../situation-tool/scripts/png.ts';
 
 const say = (s = '') => process.stdout.write(`${s}\n`);
 
@@ -275,10 +277,68 @@ matchAll(rules, true, (_sheet, moves) => results.push(...moves));
 const seconds = Math.round((Date.now() - started) / 1000);
 
 // ---------------------------------------------------------------------------
-// The move data
+// A frame for the situation tool, for each move that matched none (scripts/loose-sprites.ts)
 // ---------------------------------------------------------------------------
 
 const isMatched = (m: MoveResult) => isMatchedKind(m.kind);
+
+/** One base's frames, sprites and command file in one moon, for the loose rules and the check pages. */
+interface MoonGame {
+  files: MoonFiles;
+  sprites: MoonSprites;
+  commands: CommandLine[];
+}
+const gameCache = new Map<string, MoonGame | null>();
+function gameOf(base: string, moon: Moon): MoonGame | null {
+  const k = `${base}:${moon}`;
+  if (!gameCache.has(k)) {
+    const sprites = folder.loadSprites(base, moon);
+    gameCache.set(k, sprites && { files: folder.loadMoon(base, moon), sprites, commands: parseCommands(folder.commandFile(base, moon)) });
+  }
+  return gameCache.get(k)!;
+}
+const spriteOf = (f: GameFit): MoveSprite => ({ base: f.candidate.base, pattern: f.candidate.pattern, frame: f.candidate.frame });
+const scored = (f: GameFit | null): ScoredFrame | null => f && { ...spriteOf(f), seen: f.candidate.seen, boxes: f.candidate.raw, misfit: f.misfit };
+const inputKey = (m: MoveResult) => `${m.sheet.character}\n${m.entry.input}`;
+/** Exact matches by character and input: the move and its frame. */
+const exactByInput = new Map<string, { m: MoveResult; at: MoveSprite }[]>();
+for (const m of results) if (isMatched(m)) exactByInput.set(inputKey(m), [...(exactByInput.get(inputKey(m)) ?? []), { m, at: spriteOf(m.result!.pick!) }]);
+
+/** The loose rules' frame for each move that matched none and was given one. */
+const loose = new Map<MoveResult, LoosePick>();
+let looseFolder = '';
+for (const m of results) {
+  if (isMatched(m) || !m.sheet.bases.length) continue;
+  const f = m.sheet.where.split('/')[0];
+  if (f !== looseFolder) {
+    gameCache.clear();
+    looseFolder = f;
+  }
+  const { moon } = m.sheet;
+  const res = m.result;
+  const exact = exactByInput.get(inputKey(m)) ?? [];
+  const pick = looseSprite({
+    base: m.sheet.bases[0],
+    input: m.entry.input,
+    image: res && { kind: m.kind, pick: scored(res.pick), matching: res.matching.map((x) => scored(x)!), best: scored(res.best), parts: res.parts.map((x) => scored(x)!) },
+    exactPatterns: exact.map((e) => e.at.pattern),
+    commands: gameOf(m.sheet.bases[0], moon)?.commands ?? [],
+    frameOf: (base, pattern) => {
+      const g = gameOf(base, moon);
+      const frames = g?.files.frames.get(pattern);
+      return g && frames ? patternFrame(pathOf(g.files, pattern), (i) => frames[i].boxes, (i) => g.sprites.draws(pattern, i)) : null;
+    },
+    draws: (at) => !!gameOf(at.base, moon)?.sprites.draws(at.pattern, at.frame),
+    otherMoons: exact.filter((e) => e.m.sheet.moon !== moon).sort((a, b) => MOONS.indexOf(a.m.sheet.moon) - MOONS.indexOf(b.m.sheet.moon)).map((e) => e.at),
+  });
+  if (pick) loose.set(m, pick);
+}
+gameCache.clear();
+
+// ---------------------------------------------------------------------------
+// The move data
+// ---------------------------------------------------------------------------
+
 const ruleOf = (m: MoveResult) => rules[m.result!.scheme];
 const undrawnSlots = (f: GameFit, rule: SlotRule): number[] => [...new Set(f.candidate.raw.map(([s]) => s).filter((s) => !rule.colours.has(s)))].sort((a, b) => a - b);
 const boxesKey = (b: readonly SlotBox[]) => JSON.stringify([...b].map((x) => x.join()).sort());
@@ -300,7 +360,8 @@ const moveData: MoveData = {
   moves: stills.map(({ m, id, boxes, kinds }): SourceMove => {
     const { input, alts = [], image } = m.entry;
     const answerable = canBeAnswer(m.kind, kinds, nameableMove(m)) && !ruled.has(id);
-    return { id, character: m.sheet.character, moon: m.sheet.moon, input, alts, answerable, image: wikiUrl(image), boxes };
+    const pick = isMatched(m) ? spriteOf(m.result!.pick!) : loose.get(m)?.sprite;
+    return withSprite({ id, character: m.sheet.character, moon: m.sheet.moon, input, alts, answerable, image: wikiUrl(image), boxes }, pick);
   }),
   lookAlikes: lookAlikes(stills.filter((s) => isMatched(s.m))),
   moveNames,
@@ -472,6 +533,22 @@ say();
 say('per character (all moons): answers, answer groups');
 for (const c of perCharacter) say(`  ${characterName(c.c).padEnd(12)} ${String(c.answers).padStart(4)} ${String(c.groups).padStart(4)}`);
 say();
+/** The moves a loose rule gave a frame. */
+const byRule = (rule: LooseRule) => results.filter((m) => loose.get(m)?.rule === rule);
+/** The moves left with no frame. */
+const without = results.filter((m) => !isMatched(m) && !loose.has(m));
+/** Why a move has no frame: what became of its image (its omitted reason), and no rule gave one. */
+const reasonsWithout = () => {
+  const t = new Map<string, number>();
+  for (const m of without) t.set(omissionOf(m).reason, (t.get(omissionOf(m).reason) ?? 0) + 1);
+  return [...t].sort((a, b) => b[1] - a[1]);
+};
+const withSpriteCount =moveData.moves.filter((m) => m.sprite).length;
+say(`a game frame for the situation tool: ${withSpriteCount} of ${results.length} moves (matched ${matchedCount}, loose rules ${loose.size}), none ${results.length - withSpriteCount}`);
+for (const r of LOOSE_RULES) say(`  ${r.padEnd(13)} ${String(byRule(r).length).padStart(4)}`);
+say('  without a frame, by what became of the image:');
+for (const [reason, n] of reasonsWithout()) say(`  ${String(n).padStart(4)}  ${reason}`);
+say();
 say(`wrote ${out}: ${moveData.moves.length} moves, ${Buffer.byteLength(moveDataJson)} B`);
 say(`wrote ${omittedOut}: ${omitted.length} moves`);
 
@@ -638,6 +715,7 @@ fs.writeFileSync(
     `<h1>Current Codle: frame data images matched to the game's frames</h1>
 <p>${totals.moves} moves: ${totals.one + totals.tied} matched (${totals.one} to one frame, ${totals.tied} with ties of identical boxes), ${totals.none} not matched. ${answers.length} can be answers, in ${groups.length} answer groups: one pass lasts ${passDays} days. ${perCharacter.filter((c) => c.answers > 0).length} of ${characters.length} characters have at least one answer.</p>
 <h2><a href="omitted.html">Omitted</a>: ${omitted.length} moves that are never an answer</h2>
+<p><a href="sprites.html">Frames for the situation tool</a>: ${withSpriteCount} moves have a game frame, ${loose.size} of them by the loose rules.</p>
 <ul>${byReason.filter(([, n]) => n).map(([r, n]) => `<li>${esc(r)}: ${n}</li>`).join('')}</ul>
 <table><colgroup><col style="width:30%"><col><col><col><col><col><col></colgroup>
 <tr><th>character and moon</th><th class="num">moves</th><th class="num">matched, one frame</th><th class="num">matched, tied</th><th class="num">not matched</th><th class="num">answers</th><th class="num">answer groups</th></tr>
@@ -649,4 +727,96 @@ ${sheets.map((s) => {
 </table>`,
   ),
 );
-say(`report: ${path.join(REPORT, 'index.html')}`);
+
+// ---------------------------------------------------------------------------
+// The check pages for the loose rules: each frame they gave, beside the move's image
+// ---------------------------------------------------------------------------
+
+/** Where the sprites the check pages show are written: one PNG per frame shown. */
+const SPRITES = path.join(REPORT, 'sprites');
+const SPRITE_SCALE = 2;
+const RULE_TEXT: Record<LooseRule, string> = {
+  normal: 'a plain normal, at the pattern every character holds it in',
+  'command file': "the pattern the game's command file starts for this input",
+  'held back': "the matcher's own pick, which it held back",
+  nearest: 'the nearest frame to the image',
+  'other moon': 'the pattern of an exact match of this input in another moon',
+  pieces: 'the piece of the image that is the character',
+};
+
+/** A frame drawn as the situation tool draws it: its sprite at the game's scale, its boxes over it in the sprite viewer's colours. */
+function spriteSvg(s: FrameSprite, file: string): string {
+  const xs = [s.x, s.x + s.width, ...s.boxes.flatMap(([, b]) => [b[0], b[2]])];
+  const ys = [s.y, s.y + s.height, ...s.boxes.flatMap(([, b]) => [b[1], b[3]])];
+  const [x0, y0] = [Math.min(...xs) - 4, Math.min(...ys) - 4];
+  const [w, h] = [Math.max(...xs) + 4 - x0, Math.max(...ys) + 4 - y0];
+  const rects = [...s.boxes].sort((a, b) => a[0] - b[0]).map(([slot, [x1, y1, x2, y2]]) => {
+    const rgb = slotRgb(slot);
+    return `<rect x="${Math.min(x1, x2)}" y="${Math.min(y1, y2)}" width="${Math.abs(x2 - x1)}" height="${Math.abs(y2 - y1)}" fill="rgba(${rgb},0.3)" stroke="rgba(${rgb},0.6)" vector-effect="non-scaling-stroke"/>`;
+  });
+  return `<svg width="${w * SPRITE_SCALE}" height="${h * SPRITE_SCALE}" viewBox="${x0} ${y0} ${w} ${h}"><rect x="${x0}" y="${y0}" width="100%" height="100%" fill="${BACKGROUND}"/><image href="sprites/${esc(file)}" x="${s.x}" y="${s.y}" width="${s.width}" height="${s.height}" style="image-rendering:pixelated"/>${rects.join('')}</svg>`;
+}
+
+fs.rmSync(SPRITES, { recursive: true, force: true });
+fs.mkdirSync(SPRITES, { recursive: true });
+let pagesFolder = '';
+for (const sheet of sheets) {
+  const f = sheet.where.split('/')[0];
+  if (f !== pagesFolder) {
+    gameCache.clear();
+    pagesFolder = f;
+  }
+  const ms = results.filter((m) => m.sheet === sheet && !isMatched(m));
+  const rowsHere = ms.flatMap((m) => {
+    const pick = loose.get(m);
+    if (!pick) return [];
+    const { base, pattern, frame } = pick.sprite;
+    const s = gameOf(base, sheet.moon)!.sprites.sprite(pattern, frame)!;
+    const file = `${base}-${sheet.moon}-${pattern}-${frame}.png`;
+    if (!fs.existsSync(path.join(SPRITES, file))) fs.writeFileSync(path.join(SPRITES, file), encodePng(s.rgba, s.width, s.height));
+    const info = [`<b>${esc(base)} pattern ${pattern}, frame ${frame}</b>`, `${esc(pick.rule)}: ${esc(RULE_TEXT[pick.rule])}`, pick.misfit === null ? '' : `misfit ${pct(pick.misfit)}`, `the image: ${esc(KIND_TEXT[m.kind])}`].filter(Boolean).join('<br>');
+    return [`<tr><th>${esc(m.entry.input)}</th><td>${picture(m)}</td><td>${spriteSvg(s, file)}</td><td>${info}</td></tr>`];
+  });
+  const left = ms.filter((m) => !loose.has(m));
+  fs.writeFileSync(
+    path.join(REPORT, `${sheet.key}-sprites.html`),
+    page(
+      `${titleOf(sheet)} sprites`,
+      `<p><a href="sprites.html">All characters</a> · <a href="${esc(sheet.key)}.html">The match</a></p>
+<h1>${esc(titleOf(sheet))}: frames for moves no frame matched</h1>
+<p>${rowsHere.length} moves given a frame by the loose rules; ${left.length} left on the wiki picture. Each row: the frame data image; the frame given, drawn as the situation tool draws it (its sprite at the game's scale, its boxes over it); the rule.</p>
+<table><colgroup><col class="move"><col class="pic"><col class="pic"><col class="info"></colgroup>
+<tr><th>move</th><th>frame data image</th><th>frame given</th><th>rule</th></tr>
+${rowsHere.join('\n')}
+</table>
+<h2>Left on the wiki picture (${left.length})</h2>
+<table><colgroup><col class="move"><col class="pic"><col></colgroup>
+${left.map((m) => `<tr><th>${esc(m.entry.input)}</th><td>${picture(m)}</td><td>${esc(omissionOf(m).reason)}; no rule gave a frame that draws</td></tr>`).join('\n')}
+</table>`,
+    ),
+  );
+}
+gameCache.clear();
+const ruleCounts = LOOSE_RULES.map((r) => [r, byRule(r).length] as const);
+fs.writeFileSync(
+  path.join(REPORT, 'sprites.html'),
+  page(
+    'Situation tool frames',
+    `<p><a href="index.html">The match</a></p>
+<h1>A game frame for every move the rules can give one</h1>
+<p>${withSpriteCount} of ${results.length} moves have a frame: ${matchedCount} matched, ${loose.size} by the loose rules. ${without.length} are left on the wiki picture.</p>
+<h2>By rule</h2>
+<ul>${ruleCounts.map(([r, n]) => `<li>${esc(r)}: ${n} (${esc(RULE_TEXT[r])})</li>`).join('')}</ul>
+<h2>Left on the wiki picture, by what became of the image</h2>
+<ul>${reasonsWithout().map(([r, n]) => `<li>${esc(r)}: ${n}</li>`).join('')}</ul>
+<table><colgroup><col style="width:30%"><col><col><col>${LOOSE_RULES.map(() => '<col>').join('')}<col></colgroup>
+<tr><th>character and moon</th><th class="num">moves</th><th class="num">matched</th><th class="num">with a frame</th>${LOOSE_RULES.map((r) => `<th class="num">${esc(r)}</th>`).join('')}<th class="num">wiki picture</th></tr>
+${sheets.map((s) => {
+  const ms = results.filter((m) => m.sheet === s);
+  const n = (pred: (m: MoveResult) => boolean) => ms.filter(pred).length;
+  return `<tr><td><a href="${esc(s.key)}-sprites.html">${esc(titleOf(s))}</a></td><td class="num">${ms.length}</td><td class="num">${n(isMatched)}</td><td class="num">${n((m) => isMatched(m) || loose.has(m))}</td>${LOOSE_RULES.map((r) => `<td class="num">${n((m) => loose.get(m)?.rule === r)}</td>`).join('')}<td class="num">${n((m) => !isMatched(m) && !loose.has(m))}</td></tr>`;
+}).join('\n')}
+</table>`,
+  ),
+);
+say(`report: ${path.join(REPORT, 'index.html')}; the loose rules' frames: ${path.join(REPORT, 'sprites.html')}`);

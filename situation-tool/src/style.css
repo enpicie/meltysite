@@ -1,0 +1,71 @@
+/* The page's own styles. The tokens, the body, the sidebar and the shell come from
+   site-shared/site.css (src/site.ts imports it first). */
+
+#app { padding-top: 20px; padding-bottom: 32px; }
+/* Where the sidebar sits beside the page, the board is centred in the window's height too. */
+@media (min-width: 721px) {
+  #app { min-height: 100vh; display: grid; align-content: center; }
+}
+
+/* The board: the screen with the settings joined to its right, one unit centred in the page; the
+   settings go under the screen on a narrow one. The screen's column is as wide as the canvas. */
+.board {
+  display: grid; grid-template-columns: auto 280px; width: fit-content; max-width: 100%; margin: 0 auto;
+  background: var(--panel); border: 1px solid var(--line-soft);
+}
+@media (max-width: 960px) {
+  .board { grid-template-columns: minmax(0, 1fr); }
+}
+/* Where the settings are taller than the screen, the screen sits midway up its side. */
+.stage-side { display: grid; align-content: center; min-width: 0; background: var(--stage); }
+.screen-wrap { position: relative; min-width: 0; }
+.screen { display: block; touch-action: none; background: var(--stage); }
+/* Under the screen. It takes the screen's width and never widens it. */
+.stage-note { width: 0; min-width: 100%; margin: 0; padding: 6px 10px; color: var(--muted); font-size: 13px; }
+
+/* A player's keyboard handle: over its picture, invisible until it has the focus. The canvas takes
+   the pointer. */
+#handles { position: absolute; inset: 0 auto auto 0; pointer-events: none; }
+.handle { position: absolute; padding: 0; background: none; border: 0; pointer-events: none; }
+.handle:focus-visible { outline: 2px dashed var(--focus); outline-offset: 2px; }
+
+/* One column that keeps to the board's width however long a stage's name is. */
+.settings { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-content: start; min-width: 0; padding: 12px; border-left: 1px solid var(--line-soft); }
+@media (max-width: 960px) {
+  .settings { border-left: 0; border-top: 1px solid var(--line-soft); }
+}
+.setting { display: grid; gap: 4px; }
+.setting-label { font-size: 13px; color: var(--muted); }
+.settings select {
+  width: 100%; min-width: 0; min-height: var(--tool-control-h); padding: 0 8px; background: var(--panel); border: 1px solid var(--edge); border-radius: 0;
+}
+/* A player's moon and character, side by side. */
+.setting-row { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; }
+.setting.check { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.setting.check input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
+
+/* A player: its name, its fields; a rule above the first. The legend floats so it lays out as a plain block. */
+.player { display: grid; gap: 8px; min-width: 0; margin: 0; padding: 10px 0 0; border: 0; border-top: 1px solid var(--line-soft); }
+.player legend { float: left; width: 100%; padding: 0; font-family: var(--display); font-weight: 700; }
+.player + .player { padding-top: 0; border-top: 0; }
+
+.hint { margin: 0; color: var(--muted); font-size: 13px; }
+
+/* Under the move: a line is always kept for it, so a note coming or going moves nothing. */
+.player-note { min-height: 1.4em; margin: 0; font-size: 12px; line-height: 1.4; color: var(--muted); }
+
+/* The moon: a button holding the chosen moon's icon, and under it the list of the three. */
+.moon-pick { position: relative; display: inline-flex; }
+.moon-button {
+  display: inline-flex; align-items: center; justify-content: center; width: 40px; height: var(--tool-control-h); padding: 0;
+  background: var(--stage); border: 1px solid var(--edge); border-radius: 0; cursor: pointer;
+}
+.moon-button img, .moon-list img { display: block; width: 24px; height: 24px; }
+.moon-list { position: absolute; top: 100%; left: 0; z-index: 3; margin: 4px 0 0; padding: 4px; list-style: none; display: grid; gap: 2px; background: var(--panel); border: 1px solid var(--edge); }
+.moon-list[hidden] { display: none; }
+.moon-list li { padding: 4px; cursor: pointer; }
+.moon-list li:hover, .moon-list li.active { background: var(--hover); }
+.moon-list li[aria-selected="true"] { box-shadow: inset 0 -2px 0 var(--accent); }
+
+.status { margin-top: 12px; color: var(--muted); }
+.status:empty { display: none; }

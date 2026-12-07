@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark" />
+    <title>%PAGE_NAME% · %SITE_NAME%</title>
+  </head>
+  <body>
+    <a class="skip-link" href="#app">Skip to the page</a>
+    <div class="shell">
+      <div id="site-nav" class="site-nav"></div>
+      <div class="view">
+        <main id="app" class="gutter">
+          <h1 class="sr-only">%PAGE_NAME%</h1>
+          <div id="board" class="board">
+            <div id="stage-side" class="stage-side">
+              <div id="screen-wrap" class="screen-wrap">
+                <canvas id="screen" class="screen" width="640" height="480" aria-hidden="true"></canvas>
+                <div id="handles"></div>
+              </div>
+              <p id="stage-note" class="stage-note" hidden></p>
+            </div>
+            <div class="settings">
+              <label class="setting">
+                <span class="setting-label">Stage</span>
+                <select id="stage"></select>
+              </label>
+              <label class="setting check">
+                <input type="checkbox" id="boxes" />
+                <span>Hitboxes</span>
+              </label>
+              <fieldset id="p1" class="player">
+                <legend>Player 1</legend>
+              </fieldset>
+              <fieldset id="p2" class="player">
+                <legend>Player 2</legend>
+              </fieldset>
+              <p class="hint">Click and drag sprites to move them around.</p>
+            </div>
+          </div>
+          <p id="status" class="status" role="status"></p>
+          <p id="move-hint" class="sr-only">Arrow keys move it; with Shift, ten pixels at a time.</p>
+        </main>
+      </div>
+    </div>
+    <template id="player-fields">
+      <div class="setting-row">
+        <div class="setting">
+          <span class="setting-label">Moon</span>
+          <span class="moon-pick">
+            <button type="button" class="moon-button" aria-label="Moon" aria-haspopup="listbox" aria-expanded="false">?</button>
+            <ul class="moon-list" role="listbox" aria-label="Moon" hidden></ul>
+            <input type="hidden" value="" />
+          </span>
+        </div>
+        <div class="setting">
+          <span class="setting-label">Character</span>
+          <div class="character-host"></div>
+        </div>
+      </div>
+      <div class="setting">
+        <span class="setting-label">Move</span>
+        <div class="move-host"></div>
+      </div>
+      <p class="player-note" aria-live="polite"></p>
+    </template>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

@@ -1,0 +1,6 @@
+node_modules/
+dist/
+.env*.local
+# The data folder `npm run moves` and `npm run stages` write: the move lists and the stage
+# pictures, derived from the move data and the game's files, so never committed.
+/data/

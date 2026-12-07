@@ -1,10 +1,12 @@
-// The moon part of a guess: a button showing the chosen moon's icon, and under it a list of the
-// three icons to pick from. The form reads the choice from the hidden `moon` field, which sends
-// a change event when it is set, as a select would.
-import crescent from 'meltysite-site-shared/moons/crescent.svg';
-import full from 'meltysite-site-shared/moons/full.svg';
-import half from 'meltysite-site-shared/moons/half.svg';
-import { MOONS, type Moon } from './data.ts';
+// The moon field: a button showing the chosen moon's icon, and under it a list of the three
+// icons to pick from. The page reads the choice from the field's hidden input, which sends a
+// change event when it is set, as a select would.
+import crescent from './crescent.svg';
+import full from './full.svg';
+import half from './half.svg';
+
+export type Moon = 'crescent' | 'full' | 'half';
+const MOONS: readonly Moon[] = ['crescent', 'full', 'half'];
 
 const ICON: Record<Moon, string> = { crescent, full, half };
 const NAME: Record<Moon, string> = { crescent: 'Crescent', full: 'Full', half: 'Half' };
@@ -28,17 +30,18 @@ function icon(moon: Moon): HTMLImageElement {
 }
 
 /**
- * Wires the picker in `root`: its button (`.moon-button`), its list (`.moon-list`) and the hidden
- * field (`input[name="moon"]`). Unset, the button shows `?`.
+ * Wires the picker in `root`: its button (`.moon-button`), its list (`.moon-list`, whose id names
+ * its options) and the hidden field (`input[type="hidden"]`). Unset, the button shows `?`. Returns
+ * a function that shows a moon as chosen without a change event, for a page that sets it itself.
  */
-export function moonPick(root: HTMLElement): void {
+export function moonPick(root: HTMLElement): (moon: Moon) => void {
   const button = root.querySelector<HTMLButtonElement>('.moon-button')!;
   const list = root.querySelector<HTMLElement>('.moon-list')!;
-  const field = root.querySelector<HTMLInputElement>('input[name="moon"]')!;
+  const field = root.querySelector<HTMLInputElement>('input[type="hidden"]')!;
   const options = MOONS.map((moon) => {
     const li = document.createElement('li');
     li.setAttribute('role', 'option');
-    li.id = `moon-${moon}`;
+    li.id = `${list.id}-${moon}`;
     li.title = NAME[moon];
     li.dataset.moon = moon;
     li.append(icon(moon));
@@ -50,7 +53,8 @@ export function moonPick(root: HTMLElement): void {
   const mark = (at: number) => {
     active = at;
     options.forEach((li, i) => li.classList.toggle('active', i === at));
-    if (at >= 0) button.setAttribute('aria-activedescendant', options[at].id);
+    const li = options[at];
+    if (li) button.setAttribute('aria-activedescendant', li.id);
     else button.removeAttribute('aria-activedescendant');
   };
   const open = (yes: boolean) => {
@@ -58,11 +62,14 @@ export function moonPick(root: HTMLElement): void {
     button.setAttribute('aria-expanded', String(yes));
     mark(yes ? MOONS.indexOf(field.value as Moon) : -1);
   };
-  const choose = (moon: Moon) => {
+  const show = (moon: Moon) => {
     field.value = moon;
     button.replaceChildren(icon(moon));
     button.setAttribute('aria-label', `Moon: ${NAME[moon]}`);
     options.forEach((li) => li.setAttribute('aria-selected', String(li.dataset.moon === moon)));
+  };
+  const choose = (moon: Moon) => {
+    show(moon);
     open(false);
     field.dispatchEvent(new Event('change', { bubbles: true }));
   };
@@ -79,9 +86,11 @@ export function moonPick(root: HTMLElement): void {
       e.preventDefault();
       if (list.hidden) open(true);
       mark(to);
-    } else if ((e.key === 'Enter' || e.key === ' ') && !list.hidden && active >= 0) {
+    } else if ((e.key === 'Enter' || e.key === ' ') && !list.hidden) {
+      const moon = MOONS[active];
+      if (!moon) return;
       e.preventDefault();
-      choose(MOONS[active]);
+      choose(moon);
     }
   });
   // Pressing in the list must not take the focus from the button, or the list would shut first.
@@ -97,4 +106,5 @@ export function moonPick(root: HTMLElement): void {
   button.addEventListener('blur', (e) => {
     if (!root.contains(e.relatedTarget as Node | null)) open(false);
   });
+  return show;
 }

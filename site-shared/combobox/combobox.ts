@@ -5,8 +5,8 @@
 // same way, so the folder has no import from the rest of the viewer.
 //
 // Behaviour in one place:
-//  - Focus, a click or the arrow opens the whole list, alphabetical, with the current option
-//    marked and scrolled into view.
+//  - Focus, a click or the arrow opens the whole list, alphabetical (or in the order given, with
+//    `inOrder`), with the current option marked and scrolled into view.
 //  - Typing narrows it (filter.ts) and highlights the first match. Down / Up move the highlight,
 //    Enter picks it, Escape closes the list and puts the current name back.
 //  - The field only ever holds a real option: leaving it (blur, so Tab too) puts the current name
@@ -23,6 +23,8 @@ export interface ComboboxConfig {
   blurAfterPick?: boolean;
   /** The line shown when nothing matches. */
   noMatchText?: string;
+  /** List the options in the order given, not alphabetically. */
+  inOrder?: boolean;
 }
 
 let nextId = 0;
@@ -37,6 +39,7 @@ export class Combobox {
   private readonly onPick: (value: string) => void;
   private readonly blurAfterPick: boolean;
   private readonly noMatchText: string;
+  private readonly inOrder: boolean;
 
   private groups: ComboGroup[] = [];
   private current: string | null = null;
@@ -53,6 +56,7 @@ export class Combobox {
     this.onPick = config.onPick;
     this.blurAfterPick = config.blurAfterPick ?? false;
     this.noMatchText = config.noMatchText ?? 'No match';
+    this.inOrder = config.inOrder ?? false;
 
     const label = document.createElement('label');
     label.className = 'combo-sr';
@@ -149,7 +153,7 @@ export class Combobox {
     });
   }
 
-  /** Replaces the options. Group order is kept; each group is shown alphabetical. */
+  /** Replaces the options. Group order is kept; each group is shown alphabetical, or in the order given with `inOrder`. */
   setGroups(groups: ComboGroup[]): void {
     this.groups = groups;
     this.input.value = this.labelOf(this.current);
@@ -263,7 +267,7 @@ export class Combobox {
   }
 
   private render(): void {
-    const groups = filterGroups(this.groups, this.typed ?? '');
+    const groups = filterGroups(this.groups, this.typed ?? '', this.inOrder);
     this.shown = groups.flatMap((g) => g.options);
     const parts: HTMLElement[] = [];
     let n = 0;

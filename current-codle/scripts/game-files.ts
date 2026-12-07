@@ -1,30 +1,23 @@
 // Reads the game's extracted files and the frame data scraper's files, for `npm run match`
 // (scripts/match.ts). Only ever reads them.
 //
-// The game's files are decoded by the sprite viewer's own decoders, used where they are. They
-// import './sjis' with no extension, which the bundler resolves and Node's loader doesn't. This
-// adds '.ts' to such a specifier, for imports from the sprite viewer's src/ only, so its files run
-// unchanged. It has to be registered before they load, hence the dynamic imports below.
+// The game's files are decoded by the sprite viewer's own decoders, used where they are, loaded
+// after the viewer's node-imports.ts, hence the dynamic imports below.
+import '../../sprite-viewer/scripts/node-imports.ts';
 import * as fs from 'node:fs';
-import { registerHooks } from 'node:module';
 import * as path from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { MOONS, type Moon } from '../src/data.ts';
 import { isFolder } from './folder.ts';
 import type { FrameDataFile, MoonFiles } from './moves.ts';
 import { walkExtras } from './walk.ts';
 
-const VIEWER_SRC = pathToFileURL(path.join(import.meta.dirname, '..', '..', 'sprite-viewer', 'src') + path.sep).href;
-registerHooks({
-  resolve(specifier, context, next) {
-    if (context.parentURL?.startsWith(VIEWER_SRC) && specifier.startsWith('.') && !/\.[a-z]+$/i.test(specifier)) return next(`${specifier}.ts`, context);
-    return next(specifier, context);
-  },
-});
 const { parseHa6 } = await import('../../sprite-viewer/src/formats/ha6.ts');
 const { composeLayers } = await import('../../sprite-viewer/src/formats/compose.ts');
 const { parseManifest } = await import('../../sprite-viewer/src/formats/manifest.ts');
 const { resolveFiles } = await import('../../sprite-viewer/src/data/roster.ts');
+const { parseCg } = await import('../../sprite-viewer/src/formats/cg.ts');
+const { paletteCycle, parsePal } = await import('../../sprite-viewer/src/formats/pal.ts');
+const { spriteRect } = await import('../../sprite-viewer/src/view/stage.ts');
 
 /** The game's manifest for a character in a moon: `<base>_<variant>.txt`, the variant the moon's place in MOONS. */
 export const manifestName = (base: string, moon: Moon): string => `${base}_${MOONS.indexOf(moon)}.txt`;
@@ -51,7 +44,60 @@ export function gameFolder(dir: string) {
       extras: new Map(character.patterns.map((p) => [p.id, extras[p.layer].get(p.id)!])),
     };
   };
-  return { has, loadMoon };
+  /**
+   * One game file base's sprites in one moon, as the situation tool draws them (situation-tool/src/game.ts):
+   * a frame draws when it takes its picture from the .cg (not the .pat) and names an image the .cg
+   * decodes; it is drawn in the first palette that looks different. Null when the game data has no
+   * file for the base in that moon.
+   */
+  const loadSprites = (base: string, moon: Moon): MoonSprites | null => {
+    const manifest = manifestName(base, moon);
+    if (!has(manifest)) return null;
+    const files = resolveFiles(parseManifest(read(manifest)), base, names);
+    if (files.missing.length) throw new Error(`${path.join(dir, manifest)} names files that aren't there: ${files.missing.join(', ')}`);
+    const frames = new Map(composeLayers(files.layers.map((name) => ({ name, data: parseHa6(read(name)) }))).patterns.map((p) => [p.id, p.frames]));
+    const cg = files.cg ? parseCg(read(files.cg)) : null;
+    const palettes = files.pal ? parsePal(read(files.pal)) : [];
+    const palette = palettes[paletteCycle(palettes)[0] ?? 0] ?? new Uint32Array(256);
+    const frameOf = (pattern: number, frame: number) => frames.get(pattern)?.[frame];
+    const draws = (pattern: number, frame: number): boolean => {
+      const f = frameOf(pattern, frame);
+      return !!cg && !!f && f.usePat === 0 && f.spriteId >= 0 && cg.emptyReason(f.spriteId) === null;
+    };
+    return {
+      draws,
+      sprite: (pattern, frame) => {
+        if (!draws(pattern, frame)) return null;
+        const f = frameOf(pattern, frame)!;
+        const decoded = cg!.decode(f.spriteId, palette);
+        if ('empty' in decoded) return null;
+        const rect = spriteRect(f.offsetX, f.offsetY, decoded);
+        return { rgba: decoded.rgba, width: decoded.width, height: decoded.height, x: rect.x1, y: rect.y1, boxes: [...f.boxes] };
+      },
+    };
+  };
+  /** A base's command file in one moon (`<base>_<variant>_c.txt`, Shift-JIS) as text; '' when the game data has none. */
+  const commandFile = (base: string, moon: Moon): string => {
+    const name = `${base}_${MOONS.indexOf(moon)}_c.txt`;
+    return has(name) ? new TextDecoder('shift_jis').decode(read(name)) : '';
+  };
+  return { has, loadMoon, loadSprites, commandFile };
+}
+
+/** A frame's sprite: its pixels, where their top left sits from the origin facing right (game pixels), and the frame's boxes by slot. */
+export interface FrameSprite {
+  rgba: Uint8ClampedArray;
+  width: number;
+  height: number;
+  x: number;
+  y: number;
+  boxes: [number, readonly [number, number, number, number]][];
+}
+
+/** One base's sprites in one moon: whether a frame draws, and its sprite (null when it doesn't). */
+export interface MoonSprites {
+  draws(pattern: number, frame: number): boolean;
+  sprite(pattern: number, frame: number): FrameSprite | null;
 }
 
 /** One of the scraper's frame data files, and where it is (`<folder>/<file>`). */

@@ -18,7 +18,28 @@ export interface SourceMove {
   answerable: boolean;
   image: string | null;
   boxes: SlotBox[];
+  /**
+   * The game frame the situation tool draws for the move: the frame its image matched, else one the
+   * loose rules gave (scripts/loose-sprites.ts); absent when neither gave one. Current Codle reads
+   * `boxes` and `answerable`, never this.
+   */
+  sprite?: MoveSprite;
 }
+
+/** A frame of the game's data: the file base, the pattern and the frame within it. */
+export interface MoveSprite {
+  base: string;
+  pattern: number;
+  frame: number;
+}
+
+/** A move with its game frame, if it has one, as its last field. */
+export function withSprite(move: Omit<SourceMove, 'sprite'>, pick: MoveSprite | undefined): SourceMove {
+  return pick ? { ...move, sprite: { base: pick.base, pattern: pick.pattern, frame: pick.frame } } : { ...move };
+}
+
+const isSprite = (x: unknown): x is MoveSprite =>
+  isObject(x) && typeof x.base === 'string' && Number.isInteger(x.pattern) && Number.isInteger(x.frame);
 
 /** The move data: the file `npm run match` writes (CODLE_MOVE_DATA), which `npm run answers` reads. */
 export interface MoveData {
@@ -46,7 +67,8 @@ export function isMoveData(x: unknown): x is MoveData {
         isStrings(m.alts) &&
         typeof m.answerable === 'boolean' &&
         (m.image === null || typeof m.image === 'string') &&
-        Array.isArray(m.boxes),
+        Array.isArray(m.boxes) &&
+        (m.sprite === undefined || isSprite(m.sprite)),
     )
   );
 }

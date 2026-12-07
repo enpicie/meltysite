@@ -82,7 +82,11 @@ record of what is omitted.
      where a box one pixel in would be another box. The still is the frame's own boxes either way.
 3. It writes the move data, `CODLE_MOVE_DATA`: every move, its still the matched frame's boxes the
    image shows, and its own frame data entry's names and image (an input listed twice in one file
-   gets `#2`, `#3` on its id, and keeps its own picture). A move **can be an answer** when it
+   gets `#2`, `#3` on its id, and keeps its own picture), and the game frame the situation tool
+   draws for it (`sprite`: the file base, the pattern and the frame; `situation-tool/`): for a move
+   that matched, the frame it matched, else one the loose rules give (below). The game reads no
+   part of it: a move that matched no frame has no boxes and is never an answer, whatever its
+   `sprite`. A move **can be an answer** when it
    matched, its still shows at least one hurt box (green, slots 1 to 8) and at least one attack
    box (red, slots 25 to 32), a guess can name it, and it is not omitted by ruling (below). Two moves **look
    alike** when the attack boxes on their stills are the same colour, size and place; they are
@@ -93,8 +97,31 @@ record of what is omitted.
    "why is not established". Every move stays a valid guess.
 5. And `match-report/`: `index.html`, a page per character and moon (each row says which drawing
    it was judged in, and for a move that didn't match, its closest fit in whichever drawing came
-   closer), and `omitted.html`. Serve that folder's root with any static file server to read
-   them.
+   closer), and `omitted.html`; and `sprites.html`, the loose rules' frames: per rule and per
+   character and moon the counts, and a page per character and moon (`<character>-<moon>-sprites.html`)
+   with each frame given drawn as the situation tool draws it (its sprite at the game's scale, its
+   boxes over it, from `match-report/sprites/`) beside the move's image, the rule and its misfit,
+   and at the foot the moves left on the wiki picture and why. Serve that folder's root with any
+   static file server to read them (`python -m http.server` in it).
+
+**The loose rules** (`scripts/loose-sprites.ts`): the situation tool needs a sprite of the move at
+the game's scale, not the exact frame the wiki drew, so a move whose image matched no frame is
+given one by the first of these that gives a frame whose sprite draws, each measured against the
+exact matches (the numbers are in that file):
+
+1. **normal**: a plain normal (5A to 2C, j.A to j.C) at the pattern every character holds it in,
+   unless an exact match of the character's same input sits elsewhere;
+2. **command file**: the pattern the game's command file (`<base>_<moon index>_c.txt`) starts for
+   the input, on the ground or in the air, the metered line of several;
+   for both, the frame is the image's own where an image rule picked one in that pattern, else
+   the first frame the pattern plays with an attack box (else the first) whose sprite draws;
+3. **held back**: the matcher's pick for a match in doubt, or of frames with different boxes;
+4. **nearest**: the nearest frame, when its misfit is under 13%;
+5. **other moon**: the pattern of an exact match of the same input in another moon;
+6. **pieces**: for an image of several frames at once, the piece that is the character (a hurt
+   box, a close fit, the most hurt box area).
+
+Never the standing pattern 0. A move none of them gives a frame keeps the wiki picture.
 
 **Omitted by ruling.** `scripts/omitted-by-ruling.ts` lists moves that are never an
 answer, each with the other character's omitted move it is tied to and the kind of tie: moves
@@ -282,8 +309,8 @@ From this folder, or with `--workspace current-codle` from the repo root.
 | `npm run answers` | builds the data folder from the move data (above). Node 22.18 or later. |
 | `npm run answers:check` | checks the data folder, or a served copy of it, against the record (above) |
 | `npm run answers:upload` | a dry run of the upload; `-- --go` sends it (above). Run by hand only. |
-| `npm test` | the unit tests, on hand-written move data (`test/helpers/fixture.ts`) and made-up pictures and entries: grading, saving, the guess cap, the stats, the puzzle number, the queue and the view, building and checking the folder, the upload's commands, the files' checks and the data middleware; which frames of a pattern a player sees, the look-alike groups, the frame data's names and image addresses; and for `npm run match`, reading a PNG (and its size caps), reading box borders from pixels (and not a sprite in a border's colour; what it does with two boxes drawn touching), scoring a frame against them (a missing, extra or wrong-colour box fails), the slot rule, the frame shown for a tie, pieces scored both ways, what an image comes to (one frame, in doubt, read only in part at the 100-pixel line, different boxes, several frames, more frames, why not established; drawn one pixel in: a match, in doubt by a frame drawn on the lines or by one with other boxes, different boxes fit, never at 1 image pixel per game pixel; the closest fit in either drawing), the boxes a still shows, whether a guess can name a move, what can be an answer (a hurt box and an attack box), each reason, the moves omitted by ruling (their reason and the checks that stop the run), and each move's id and own entry; and the download's address filter, file names and size cap. Part of `npm run check`. |
-| `npm run test:data` | what must hold for the real move data and the queue built from it (needs `CODLE_MOVE_DATA`): the counts, move names for every character a guess can name, a hurt box and an attack box on every answer, no move omitted by ruling among the answers, an answer for each of the 31 characters, the last button of every answer's input but the five named, and two passes of answer files that show only answers' stills. Not part of `npm run check`: CI doesn't have the file. |
+| `npm test` | the unit tests, on hand-written move data (`test/helpers/fixture.ts`) and made-up pictures and entries: grading, saving, the guess cap, the stats, the puzzle number, the queue and the view, building and checking the folder, the upload's commands, the files' checks and the data middleware; which frames of a pattern a player sees, the look-alike groups, the frame data's names and image addresses; and for `npm run match`, reading a PNG (and its size caps), reading box borders from pixels (and not a sprite in a border's colour; what it does with two boxes drawn touching), scoring a frame against them (a missing, extra or wrong-colour box fails), the slot rule, the frame shown for a tie, pieces scored both ways, what an image comes to (one frame, in doubt, read only in part at the 100-pixel line, different boxes, several frames, more frames, why not established; drawn one pixel in: a match, in doubt by a frame drawn on the lines or by one with other boxes, different boxes fit, never at 1 image pixel per game pixel; the closest fit in either drawing), the boxes a still shows, whether a guess can name a move, what can be an answer (a hurt box and an attack box), each reason, the moves omitted by ruling (their reason and the checks that stop the run), and each move's id and own entry; the loose rules (the command files, the normals, which frame of a pattern, what the image matching held, their order); and the download's address filter, file names and size cap. Part of `npm run check`. |
+| `npm run test:data` | what must hold for the real move data and the queue built from it (needs `CODLE_MOVE_DATA`): the counts, move names for every character a guess can name, a hurt box and an attack box on every answer, no move omitted by ruling among the answers, an answer for each of the 31 characters, the last button of every answer's input but the five named, and two passes of answer files that show only answers' stills; and every `sprite`, against the game's files: one of the character's bases, and a frame whose sprite draws (needs `MBAACC_DATA` too). Not part of `npm run check`: CI doesn't have the file. |
 | `npm run typecheck` | type-checks `src/`, `test/`, `scripts/` and `vite.config.ts` |
 | `npm run build` | builds for `/current-codle/` |
 
@@ -444,9 +471,11 @@ Remove-Item Env:VITE_CURRENT_CODLE_STATS_URL
   `scripts/match-rules.ts` decides what an image comes to, the boxes its still shows, whether a
   guess can name it, what can be an answer, the reason a move is omitted, the checks on the
   moves omitted by ruling, and each move's id and own entry; `scripts/omitted-by-ruling.ts` is
-  the list of moves omitted by ruling; `scripts/moves.ts` holds the move data's shape and its
+  the list of moves omitted by ruling; `scripts/loose-sprites.ts` holds the loose rules; `scripts/moves.ts` holds the move data's shape and its
   check, the frames of a pattern a player sees, the look-alike groups, and the frame data's names
-  and image addresses; `scripts/game-files.ts` reads the game's files and the frame data's;
+  and image addresses; `scripts/game-files.ts` reads the game's files (through
+  `sprite-viewer/scripts/node-imports.ts`, which lets Node load the viewer's decoders) and the
+  frame data's;
   `scripts/walk.ts` reads the tags of the game's pattern files that the sprite viewer's decoder
   steps over (whether a pattern goes on after a frame); `scripts/png.ts` reads the PNG;
   `scripts/game-bases.ts` says which game files are which character.

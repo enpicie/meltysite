@@ -4,7 +4,7 @@
  */
 import * as fs from "node:fs";
 import { SiteNav } from "meltysite-site-shared/SiteNav";
-import { SITE_NAME, URLS, WORDMARK, type PageId } from "meltysite-site-shared/config";
+import { SITE_NAME, SITUATION_TOOL_NAME, URLS, WORDMARK, type PageId } from "meltysite-site-shared/config";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it } from "vitest";
 import { ALL_SET, escapeHtml, resetConfig, withConfig } from "./withConfig.ts";
@@ -37,7 +37,7 @@ describe("SiteNav", () => {
     expect(sequence(html)).toEqual([
       "Home", "Learn Melty", "Events",
       "---",
-      "Frame data", "Sprite viewer", "Current Codle",
+      "Frame data", "Sprite viewer", "Current Codle", SITUATION_TOOL_NAME,
       "---",
       "Watch Melty", "Match Database", "Wiki",
     ]);
@@ -51,6 +51,7 @@ describe("SiteNav", () => {
     expect(entry(html, "Frame data")).toContain('href="/frame-data/"');
     expect(entry(html, "Sprite viewer")).toContain('href="/sprite-viewer/"');
     expect(entry(html, "Current Codle")).toContain('href="/current-codle/"');
+    expect(entry(html, SITUATION_TOOL_NAME)).toContain('href="/situation-tool/"');
   });
 
   it("links the sprite viewer like any other site page: in the tab, no arrow", () => {
@@ -79,6 +80,7 @@ describe("SiteNav", () => {
     ["frame-data", "Frame data"],
     ["sprite-viewer", "Sprite viewer"],
     ["current-codle", "Current Codle"],
+    ["situation-tool", SITUATION_TOOL_NAME],
   ] as const)("marks %s as the current page, and nothing else", (page, label) => {
     const html = nav(page);
     expect(html.match(/aria-current="page"/g)).toHaveLength(1);

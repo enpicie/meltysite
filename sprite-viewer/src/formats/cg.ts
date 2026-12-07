@@ -100,8 +100,17 @@ interface ImageRecord {
   alignCount: number;
 }
 
+/**
+ * How a .cg is read. `stage`: the .cg block of a stage file, whose cells are H[4] px square (8, 16
+ * or 32 measured; a value that doesn't divide 256 reads as 16) and whose type-2 images draw palette
+ * index 0 transparent. A character's .cg has 16 px cells and draws type-2 index 0 in its colour.
+ */
+export interface CgOptions {
+  stage?: boolean;
+}
+
 /** Reads the header and builds the cell table once. */
-export function parseCg(buffer: ArrayBuffer): CgFile {
+export function parseCg(buffer: ArrayBuffer, options: CgOptions = {}): CgFile {
   const len = buffer.byteLength;
   if (len < MIN_SIZE) throw new Error(`.cg too short: ${len} bytes (minimum 0x4F30)`);
   const view = new DataView(buffer);
@@ -154,8 +163,14 @@ export function parseCg(buffer: ArrayBuffer): CgFile {
 
   const alignsOk = (rec: ImageRecord) => rec.alignStart + rec.alignCount <= alignCount;
 
+  // Cells are CS px square, CPR to a page row; pages are 256 px square.
+  const h4 = view.getUint32(OFF_H + 16, true);
+  const CS = options.stage && h4 > 0 && 256 % h4 === 0 ? h4 : 16;
+  const CPR = 256 / CS;
+  const index0Clear = options.stage === true;
+
   // Cell table, struct-of-arrays. blockStart −1 = empty cell.
-  const cells = pageCount * 256;
+  const cells = pageCount * CPR * CPR;
   const cellStart = new Int32Array(cells).fill(-1);
   const cellW = new Int32Array(cells);
   const cellH = new Int32Array(cells);
@@ -187,17 +202,17 @@ export function parseCg(buffer: ArrayBuffer): CgFile {
         buildWarnings.skippedAligns++;
         continue;
       }
-      const rows = Math.floor(a.h / 16);
-      const cols = Math.floor(a.w / 16);
+      const rows = Math.floor(a.h / CS);
+      const cols = Math.floor(a.w / CS);
       for (let r = 0; r < rows; r++) {
         for (let c = 0; c < cols; c++) {
-          const cy: number = Math.floor(a.sy / 16) + r;
-          const cx: number = Math.floor(a.sx / 16) + c;
-          if (cx < 0 || cx >= 16 || cy < 0 || cy >= 16) {
+          const cy: number = Math.floor(a.sy / CS) + r;
+          const cx: number = Math.floor(a.sx / CS) + c;
+          if (cx < 0 || cx >= CPR || cy < 0 || cy >= CPR) {
             buildWarnings.skippedAligns++;
             continue;
           }
-          const k = a.page * 256 + cy * 16 + cx; // later owner wins
+          const k = a.page * CPR * CPR + cy * CPR + cx; // later owner wins
           cellStart[k] = blockStart;
           cellW[k] = a.w;
           cellH[k] = a.h;
@@ -276,17 +291,17 @@ export function parseCg(buffer: ArrayBuffer): CgFile {
         warnings.skippedAligns++;
         continue;
       }
-      const rows = Math.floor(a.h / 16);
-      const cols = Math.floor(a.w / 16);
+      const rows = Math.floor(a.h / CS);
+      const cols = Math.floor(a.w / CS);
       for (let r = 0; r < rows; r++) {
         for (let c = 0; c < cols; c++) {
-          const cy: number = Math.floor(a.sy / 16) + r;
-          const cx: number = Math.floor(a.sx / 16) + c;
-          if (cx < 0 || cx >= 16 || cy < 0 || cy >= 16) {
+          const cy: number = Math.floor(a.sy / CS) + r;
+          const cx: number = Math.floor(a.sx / CS) + c;
+          if (cx < 0 || cx >= CPR || cy < 0 || cy >= CPR) {
             warnings.skippedAligns++;
             continue;
           }
-          const k = a.page * 256 + cy * 16 + cx;
+          const k = a.page * CPR * CPR + cy * CPR + cx;
           const start = cellStart[k];
           if (start < 0) continue; // empty cell
           if (cellType[k] !== type) warnings.typeMismatch++;
@@ -296,17 +311,17 @@ export function parseCg(buffer: ArrayBuffer): CgFile {
           const cc = cellC[k];
           // Convert with the drawing image's type: guard the block extent for
           // that type, which can differ from the owner's when the types mismatch.
-          const lastK = (cr * 16 + 15) * bw + cc * 16 + 15;
+          const lastK = (cr * CS + CS - 1) * bw + cc * CS + CS - 1;
           const lastByte = type === 4 ? start + bw * bh + lastK : start + lastK * bpp + bpp - 1;
           if (lastByte >= len) {
             warnings.skippedAligns++;
             continue;
           }
-          for (let yy = 0; yy < 16; yy++) {
-            const dy = a.y + r * 16 + yy - rec.y1;
-            const rowK = (cr * 16 + yy) * bw + cc * 16;
-            for (let xx = 0; xx < 16; xx++) {
-              const dx = a.x + c * 16 + xx - rec.x1;
+          for (let yy = 0; yy < CS; yy++) {
+            const dy = a.y + r * CS + yy - rec.y1;
+            const rowK = (cr * CS + yy) * bw + cc * CS;
+            for (let xx = 0; xx < CS; xx++) {
+              const dx = a.x + c * CS + xx - rec.x1;
               if (dx < 0 || dy < 0 || dx >= W || dy >= H) {
                 warnings.clipped++;
                 continue;
@@ -324,9 +339,11 @@ export function parseCg(buffer: ArrayBuffer): CgFile {
                   v = ((bytes[o + 3] << 24) | (bytes[o] << 16) | (bytes[o + 1] << 8) | bytes[o + 2]) >>> 0;
                   break;
                 }
-                case 2:
-                  v = lut![bytes[start + s]];
+                case 2: {
+                  const idx = bytes[start + s];
+                  v = index0Clear && idx === 0 ? 0 : lut![idx];
                   break;
+                }
                 case 3:
                   v = ((bytes[start + s] << 24) | color3) >>> 0;
                   break;

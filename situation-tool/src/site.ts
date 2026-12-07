@@ -1,0 +1,11 @@
+// On the site: the site's tokens and shell CSS (the fonts' <link>s come from the HTML plugin), and
+// the shared sidebar, the same SiteNav every other page renders. SiteNav is a React component; the
+// page is plain TypeScript, so React is used for this one mount and nothing else. Imported first by
+// main.ts, so site.css comes before the page's own style.css.
+import 'meltysite-site-shared/site.css';
+import { SiteNav } from 'meltysite-site-shared/SiteNav';
+import { createElement } from 'react';
+import { createRoot } from 'react-dom/client';
+
+const host = document.getElementById('site-nav');
+if (host) createRoot(host).render(createElement(SiteNav, { current: 'situation-tool' }));

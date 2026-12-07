@@ -3,7 +3,7 @@
  * decided-and-real or null, the installer stays one versionless link to a page, every sidebar
  * link has a page, and the site name reaches every page title from one place.
  */
-import { DISCORD, HOME_ART, INSTALLER_URL, NAV_GROUPS, SITE_DESCRIPTION, SITE_NAME, SITE_URL, URLS } from "meltysite-site-shared/config";
+import { DISCORD, HOME_ART, INSTALLER_URL, NAV_GROUPS, SITE_DESCRIPTION, SITE_NAME, SITE_URL, SITUATION_TOOL_NAME, URLS } from "meltysite-site-shared/config";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -64,16 +64,17 @@ describe("pages", () => {
       .map((item) => item.href!);
     for (const href of hrefs) {
       expect(href).toMatch(/^\/([a-z-]+\/)?$/);
-      // The frame-data, sprite-viewer and current-codle packages' pages, put there by scripts/assemble.mjs.
-      if (href === "/frame-data/" || href === "/sprite-viewer/" || href === "/current-codle/") continue;
+      // The frame-data, sprite-viewer, current-codle and situation-tool packages' pages, put there by scripts/assemble.mjs.
+      if (href === "/frame-data/" || href === "/sprite-viewer/" || href === "/current-codle/" || href === "/situation-tool/") continue;
       expect(PAGES).toContain(`${href.slice(1)}index.html`);
     }
   });
 
   it("takes every page title's site name from config", () => {
-    const html = [...PAGES.map((page) => join(SITE, page)), join(REPO, "frame-data/web/index.html"), join(REPO, "sprite-viewer/index.html"), join(REPO, "current-codle/index.html")];
+    const html = [...PAGES.map((page) => join(SITE, page)), join(REPO, "frame-data/web/index.html"), join(REPO, "sprite-viewer/index.html"), join(REPO, "current-codle/index.html"), join(REPO, "situation-tool/index.html")];
     for (const file of html) {
-      const title = readFileSync(file, "utf8").match(/<title>(.*)<\/title>/)?.[1];
+      // The situation tool's page takes its own name from config too (situation-tool/vite.config.ts).
+      const title = readFileSync(file, "utf8").match(/<title>(.*)<\/title>/)?.[1]?.replaceAll("%PAGE_NAME%", SITUATION_TOOL_NAME);
       expect(title, file).toContain("%SITE_NAME%");
       expect(replaceSiteName(title!), file).toContain(SITE_NAME);
       expect(replaceSiteName(title!), file).not.toContain("%");
@@ -82,7 +83,7 @@ describe("pages", () => {
 
   it("takes every page's description from config: no page writes its own", () => {
     expect(DESCRIPTION_TAG.attrs).toEqual({ name: "description", content: SITE_DESCRIPTION });
-    const html = [...PAGES.map((page) => join(SITE, page)), join(REPO, "frame-data/web/index.html"), join(REPO, "sprite-viewer/index.html"), join(REPO, "current-codle/index.html")];
+    const html = [...PAGES.map((page) => join(SITE, page)), join(REPO, "frame-data/web/index.html"), join(REPO, "sprite-viewer/index.html"), join(REPO, "current-codle/index.html"), join(REPO, "situation-tool/index.html")];
     for (const file of html) expect(readFileSync(file, "utf8"), file).not.toContain('name="description"');
   });
 

@@ -1,6 +1,6 @@
 // Puts the built pages together into one dist/ at the repo root, laid out as the site
 // is served: the site package at /, the frame data page at /frame-data/, the sprite viewer at
-// /sprite-viewer/, Current Codle at /current-codle/.
+// /sprite-viewer/, Current Codle at /current-codle/, the situation tool at /situation-tool/.
 // Run by `npm run build` after each package has built.
 import { cp, mkdir, rm, stat } from "node:fs/promises";
 import { dirname, join } from "node:path";
@@ -20,6 +20,10 @@ const PARTS = [
   // never here: the preview serves it from CODLE_DATA, and the deployed page reads it from the
   // data bucket (terraform/data; current-codle/README.md).
   ["current-codle/dist", "current-codle"],
+  // Built for base /situation-tool/. Its data folder (the move lists and the stage pictures) is
+  // never here: the preview serves it from situation-tool/data/; where the deployed site keeps it
+  // is undecided (situation-tool/README.md).
+  ["situation-tool/dist", "situation-tool"],
 ];
 
 await rm(out, { recursive: true, force: true });

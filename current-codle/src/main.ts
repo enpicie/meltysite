@@ -3,6 +3,7 @@
 import './site.ts';
 import './style.css';
 import { Combobox } from 'meltysite-site-shared/combobox';
+import { moonPick } from 'meltysite-site-shared/moons/moon-pick.ts';
 import { CHARACTERS, characterName } from './bot.ts';
 import { calendar } from './calendar.ts';
 import { characterPick } from './character-pick.ts';
@@ -11,7 +12,6 @@ import { MOONS, dataUrl, loadAnswer, loadGuesses, type Answer, type AnswerMove, 
 import { GIVE_UP_AFTER, MAX_GUESSES, canGiveUp, ending, giveUp, openDay, over, play, sameBoxes, shareText, solved, squares, type Day, type Store } from './game.ts';
 import { FIELDS, guessOf, matched, type Guess, type Mark, type MoveMark } from './guess.ts';
 import { modal } from './modal.ts';
-import { moonPick } from './moon-pick.ts';
 import { ZOOMS, drawStill, openingZoom, viewSize } from './stage.ts';
 import { readResults, recordResult, statsOf } from './stats.ts';
 import type { Tally } from './tally.ts';

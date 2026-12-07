@@ -31,7 +31,7 @@ let host: HTMLDivElement;
 let picks: string[];
 let combo: Combobox;
 
-function setup(options: { blurAfterPick?: boolean } = {}) {
+function setup(options: { blurAfterPick?: boolean; inOrder?: boolean } = {}) {
   document.body.replaceChildren();
   host = document.createElement("div");
   document.body.append(host);
@@ -448,5 +448,17 @@ describe("typing after a pick replaces the name (T2)", () => {
     expect(input().value).toBe("Sion");
     expect(document.activeElement).not.toBe(input());
     expect(isOpen()).toBe(false);
+  });
+});
+
+describe("in the order given (inOrder)", () => {
+  it("lists the options as given, and narrows them keeping that order, names that start with the text first", () => {
+    setup({ inOrder: true });
+    input().focus();
+    expect(labels()).toEqual(["Sion", "Akiha", "Hisui", "Mech-Hisui", "Arc", "Boss Arc", "Hermes"]);
+    type("i");
+    expect(labels()).toEqual(["Sion", "Akiha", "Hisui", "Mech-Hisui"]);
+    type("h");
+    expect(labels()).toEqual(["Hisui", "Akiha", "Mech-Hisui", "Hermes"]);
   });
 });
