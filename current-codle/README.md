@@ -8,7 +8,9 @@ whatever the directions (5B against 2B), and the yellow cell shows that part whe
 cross would be ("236A", "B", or both: "236A, A"). The last button is the one typed; only a guess
 typed by a name with no last button the rule can read (`2BB` ends in two capitals together) is
 read from the input the name stands for, and
-not at all when it stands for several that disagree. A day takes up to 10 guesses: from the 5th
+not at all when it stands for several that disagree. When several moves are the answer (below), a
+guess that is none of them is marked against the one it is closest to, so `j.A` is green when
+Kohaku's `j.A` is one of them, though the move shown at the end is the Maids' `Kj.A`. A day takes up to 10 guesses: from the 5th
 the player can give up and see the answer, and after the 10th it is shown. Plain TypeScript with
 the site's shared sidebar mounted on its page, like the sprite viewer.
 

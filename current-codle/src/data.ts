@@ -38,7 +38,7 @@ export interface AnswerMove {
 export interface Answer {
   /** The puzzle number: 1 on the launch day (daily.ts), one more each day. */
   number: number;
-  /** The group's moves. The first is the one shown once the day is over, and the one moon and character are marked against. */
+  /** The group's moves. The first is the one shown once the day is over. */
   moves: AnswerMove[];
   /** Every box on the first move's still (the one frame shown). */
   boxes: SlotBox[];

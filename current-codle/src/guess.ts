@@ -71,7 +71,7 @@ function lastButtonFit(typed: string, inputs: readonly string[], answerInput: st
 }
 
 /**
- * The move part, whoever and whichever moon was guessed, against `answer` (the move shown):
+ * The move part, whoever and whichever moon was guessed, against `answer` (one move of the group):
  * - green when the typed move is one of the answer's names (its input or an alt), or fits it step
  *   for step (steps.ts: `236A~236C` fits `236A/B~236X`);
  * - yellow when its first step fits the answer's first step (`236A~214A` against
@@ -98,18 +98,26 @@ export interface Row {
   move: MoveMark;
 }
 
+/** What a mark adds to how close a row is: a yellow is half a green. */
+const WORTH: Record<Mark, number> = { green: 2, yellow: 1, red: 0 };
+const closeness = (row: Row): number => row.marks.reduce((sum, mark) => sum + WORTH[mark], 0);
+
 /**
  * A guess graded. A guess naming any move of the answer's group (in that move's own moon and
- * character) is all green. Otherwise moon and character are green or red against the answer's
- * first move, the one shown, and the move is marked against it by moveMark, once: its mark is the
- * row's last.
+ * character) is all green. Otherwise it is marked against the move of the group it is closest to:
+ * moon and character green or red against that move, and the move marked against it by moveMark
+ * (its mark is the row's last). So every part a row shows as right is right for one move that
+ * would be accepted: `j.A` is green when the group holds a `j.A`, though the move shown is
+ * `Kj.A`. Of moves as close as each other, the earliest in the group stands (the one shown first).
  */
 export function grade(g: Guess, answer: Answer, names: MoveNames): Row {
   const inputs = namedInputs(g, names);
   if (answer.moves.some((m) => m.character === g.character && m.moon === g.moon && inputs.includes(m.input)))
     return { marks: FIELDS.map(() => 'green'), move: { mark: 'green', firstStep: '', lastButton: '' } };
-  const shown = answer.moves[0];
   const is = (right: boolean): Mark => (right ? 'green' : 'red');
-  const move = moveMark(g, shown, names);
-  return { marks: [is(g.moon === shown.moon), is(g.character === shown.character), move.mark], move };
+  const rows = answer.moves.map((m): Row => {
+    const move = moveMark(g, m, names);
+    return { marks: [is(g.moon === m.moon), is(g.character === m.character), move.mark], move };
+  });
+  return rows.reduce((best, row) => (closeness(row) > closeness(best) ? row : best));
 }

@@ -99,14 +99,16 @@ describe('grading', () => {
     // The same input in another moon, a different still.
     expect(answer.moves).toHaveLength(1);
     expect(gradeMarks(akiha('full', '236A'), answer, names)).toEqual(['red', 'green', 'green']);
-    // Half has a 214B in the frame data, but only Half 214A is in the group.
-    expect(gradeMarks(akiha('half', '214B'), answerFor('akiha:crescent:214A'), names)).toEqual(['red', 'green', 'red']);
+    // Half has a 214B in the frame data, but only Half 214A is in the group: 214B is right for Crescent.
+    expect(gradeMarks(akiha('half', '214B'), answerFor('akiha:crescent:214A'), names)).toEqual(['red', 'green', 'green']);
   });
 
-  it("marks moon and character against the group's first move, the one shown", () => {
+  it('marks the moon right when a move of the group is in it, whichever move is shown', () => {
     // The same group, shown as Half 214A or as Crescent 214A.
     expect(gradeMarks(akiha('half', '236C'), answerFor('akiha:half:214A'), names)).toEqual(['green', 'green', 'red']);
-    expect(gradeMarks(akiha('half', '236C'), answerFor('akiha:crescent:214A'), names)).toEqual(['red', 'green', 'red']);
+    expect(gradeMarks(akiha('half', '236C'), answerFor('akiha:crescent:214A'), names)).toEqual(['green', 'green', 'red']);
+    // No move of the group is Full.
+    expect(gradeMarks(akiha('full', '236B'), answerFor('akiha:crescent:214A'), names)).toEqual(['red', 'green', 'yellow']);
   });
 });
 
@@ -275,13 +277,34 @@ describe('yellow: the last button right (5B against 2B)', () => {
     expect(moveMark(akiha('crescent', 'Both'), two('5A'), several(['22A', '22]X[ (Lv 1)']))).toEqual(RED);
   });
 
-  it('is marked against the move shown, not the other moves of its group', () => {
-    // Crescent 214A's group also holds Crescent 214B. Shown as 214A, 5B is red (B isn't A) and 5A
-    // yellow, whatever the 214B of its group would have said.
+  it('is marked against the move of its group it is closest to', () => {
+    // Crescent 214A's group also holds Crescent 214B: 5B is yellow by the B of 214B, though the
+    // move shown is 214A, and 5A yellow by 214A.
     const answer = answerFor('akiha:crescent:214A');
     expect(answer.moves.map((m) => m.input)).toContain('214B');
-    expect(gradeMarks(akiha('crescent', '5B'), answer, names)).toEqual(['green', 'green', 'red']);
-    expect(gradeMarks(akiha('crescent', '5A'), answer, names)).toEqual(['green', 'green', 'yellow']);
+    expect(grade(akiha('crescent', '5B'), answer, names)).toEqual({ marks: ['green', 'green', 'yellow'], move: yellow('', 'B') });
+    expect(grade(akiha('crescent', '5A'), answer, names)).toEqual({ marks: ['green', 'green', 'yellow'], move: yellow('', 'A') });
+    expect(gradeMarks(akiha('crescent', '5C'), answer, names)).toEqual(['green', 'green', 'red']);
+  });
+
+  it("marks right what is right for a move of the group other than the one shown: another character's name for it, another moon", () => {
+    const move = (character: string, moon: Guess['moon'], input: string) => ({ character, moon, input, alts: [], image: null });
+    const answer = { ...answerFor('akiha:crescent:5A'), moves: [move('Maids', 'crescent', 'Kj.A'), move('Kohaku', 'crescent', 'j.A'), move('Kohaku', 'half', 'j.A')] };
+    const air = [['j.A'], ['j.B'], ['5A']];
+    const cast: MoveNames = { Maids: { crescent: [['Kj.A'], ['Hj.A']] }, Kohaku: { crescent: air, half: air, full: air }, Neco: { crescent: air, half: air } };
+    const guess = (character: string, moon: Guess['moon'], typed: string) => grade(guessOf(moon, character, typed, cast)!, answer, cast);
+    // The move shown is the Maids' Kj.A, and j.A is Kohaku's name for it: right, for anyone.
+    expect(guess('Neco', 'crescent', 'ja')).toEqual({ marks: ['green', 'red', 'green'], move: GREEN_MOVE });
+    expect(guess('Neco', 'half', 'ja').marks).toEqual(['green', 'red', 'green']);
+    // Kohaku is right though the Maids are shown; her Full j.A is no move of the group.
+    expect(guess('Kohaku', 'full', 'ja').marks).toEqual(['red', 'green', 'green']);
+    expect(guess('Kohaku', 'crescent', 'jb').marks).toEqual(['green', 'green', 'red']);
+    // As close to the Maids' move as to Kohaku's: the earlier of the group stands.
+    expect(guess('Maids', 'crescent', 'Hj.A')).toEqual({ marks: ['green', 'green', 'yellow'], move: yellow('', 'A') });
+    expect(guess('Neco', 'crescent', '5a')).toEqual({ marks: ['green', 'red', 'yellow'], move: yellow('', 'A') });
+    // Only a move of the group is all green.
+    for (const [character, moon, typed] of [['Maids', 'crescent', 'kj.a'], ['Kohaku', 'crescent', 'ja'], ['Kohaku', 'half', 'ja']] as const)
+      expect(guess(character, moon, typed)).toEqual({ marks: GREEN, move: GREEN_MOVE });
   });
 
   it('opens a game saved before this change, and marks it by the rule now', () => {
