@@ -8,8 +8,8 @@
 // Each rule was measured against the exact matches; the measurements are in the comments below.
 // "Agrees" means the pattern is the exact match's for the same input.
 import { isAttack, isHurt } from '../src/stage.ts';
-import type { GameBox } from './frame-match.ts';
-import type { MoveSprite } from './moves.ts';
+import type { GameBox, Place } from './frame-match.ts';
+import type { MovePicture, MoveSprite } from './moves.ts';
 
 /** Which rule gave a move its frame, in the order they are tried. */
 export const LOOSE_RULES = ['normal', 'command file', 'held back', 'nearest', 'other moon', 'pieces'] as const;
@@ -106,29 +106,36 @@ export function normalPattern(input: string, exact: readonly number[]): number |
 // ---------------------------------------------------------------------------
 
 /**
- * The frame shown for a pattern a rule names: of the frames a player sees it play (`path`), the
- * first with an attack box and a sprite that draws; with none, the first with a sprite that draws;
- * null when no frame on the path draws.
+ * The frame shown for a pattern a rule names: of the frames a player sees it play (`path`) whose
+ * sprite draws, the first with an attack box. A pattern with none is a move whose attack is on
+ * what it throws: the middle one of them, the move under way and not its first step. Null when
+ * no frame on the path draws.
  */
 export function patternFrame(path: readonly number[], boxesOf: (frame: number) => Iterable<[number, GameBox]>, draws: (frame: number) => boolean): number | null {
   const drawn = path.filter(draws);
-  return drawn.find((f) => [...boxesOf(f)].some(([s]) => isAttack(s))) ?? drawn[0] ?? null;
+  return drawn.find((f) => [...boxesOf(f)].some(([s]) => isAttack(s))) ?? drawn[Math.floor(drawn.length / 2)] ?? null;
 }
 
 // ---------------------------------------------------------------------------
 // What the image matching held
 // ---------------------------------------------------------------------------
 
-/** A frame the matcher scored against the image: which, whether a player sees it, its boxes, its misfit. */
+/** A frame the matcher scored against the image: which, whether a player sees it, its boxes, its misfit, and where it sat on the image. */
 export interface ScoredFrame extends MoveSprite {
   seen: boolean;
   boxes: readonly (readonly [number, GameBox])[];
   misfit: number;
+  place: Place;
 }
 
 /** What the matcher found for an image that matched no frame (scripts/match-rules.ts ImageResult). */
 export interface HeldImage {
   kind: string;
+  /** The image's size, in its pixels. */
+  width: number;
+  height: number;
+  /** The scale of the image's pixel art, read from the image alone (scripts/image-scale.ts); null when it doesn't say, and for an image that isn't a sprite cut out on a see-through background. */
+  grid: number | null;
   pick: ScoredFrame | null;
   matching: readonly ScoredFrame[];
   best: ScoredFrame | null;
@@ -180,8 +187,76 @@ export function nearest(img: HeldImage, draws: (f: MoveSprite) => boolean): Scor
  * patterns); pieces that fit worse agree 6 of 42 and 106 of 328, so they are not taken.
  */
 export function piece(img: HeldImage, draws: (f: MoveSprite) => boolean): ScoredFrame | null {
-  if (img.kind !== 'several frames' && img.kind !== 'more frames than pieced') return null;
+  if (!severalFrames(img)) return null;
   return [...img.parts].filter((p) => p.misfit <= PIECE_LINE && p.boxes.some(([s]) => isHurt(s)) && usable(p, draws)).sort((a, b) => hurtArea(b) - hurtArea(a))[0] ?? null;
+}
+
+const severalFrames = (img: HeldImage): boolean => img.kind === 'several frames' || img.kind === 'more frames than pieced';
+
+/** Two pieces within this many image pixels of each other, across or down, sit at one place. */
+const SAME_PLACE = 8;
+
+/** The kinds of image a frame was matched to, or matched in doubt: one frame, placed. */
+const PLACED = ['one', 'held', 'patterns', 'in doubt'];
+
+/** A piece's lowest box foot, in image pixels. */
+const foot = (p: ScoredFrame): number => Math.max(p.place.dy, ...p.boxes.map(([, [, , , y2]]) => p.place.dy + p.place.scale * y2));
+
+/**
+ * The measure of a move's image, by which the situation tool draws it: its scale, where the
+ * character stands in it, and the part of it to draw. The scale is what matters most, so it is
+ * the best the match has, in this order:
+ *
+ * 1. A frame the image matched (or matched in doubt), or the nearest frame under NEAREST_LINE:
+ *    the frame's own scale and place.
+ * 2. An image of several frames: the scale and place of a piece with a hurt box. Such an image is
+ *    the character with what it throws, or several moments of the move side by side (or in rows).
+ *    Drawn whole, the second would put the character on a stage several times, so the measure
+ *    carries a crop to one moment: from halfway back to the piece with a hurt box before it to
+ *    halfway on to the next, and, for pieces stacked in its column, halfway up and down to the
+ *    next. The moment is the first, left to right then top to bottom, that shows an attack box;
+ *    the first of all when none does. A piece up or down from it that isn't in its column (a move
+ *    that rises as it goes) doesn't crop: halfway between two origins would cut the figure.
+ * 3. Any other image whose own pixels say its scale (`grid`): that scale, the character taken to
+ *    stand at the image's bottom centre.
+ * 4. Otherwise none: the image's scale isn't known, and the tool doesn't draw it.
+ *
+ * `y` is the floor the image stands on. A frame's origin is where the character is, which is off
+ * the floor in a move that leaves it, so a box of the moment that reaches below the origin puts
+ * the floor at its foot: nothing is drawn under the floor, and a character caught in the air
+ * stays in the air.
+ */
+export function picturePlace(img: HeldImage): MovePicture | null {
+  if (severalFrames(img)) {
+    const bodies = img.parts.filter((p) => p.boxes.some(([s]) => isHurt(s)));
+    const moments = [...bodies].sort((a, b) => a.place.dx - b.place.dx || a.place.dy - b.place.dy).map((body) => {
+      const { dx, dy } = body.place;
+      const others = bodies.map((o) => o.place);
+      const column = others.filter((o) => Math.abs(o.dx - dx) <= SAME_PLACE);
+      // The moment's cell: open where no other piece with a hurt box bounds it (an origin can lie off the image's edge).
+      const cell = {
+        x1: Math.max(-Infinity, ...others.filter((o) => o.dx < dx - SAME_PLACE).map((o) => (dx + o.dx) / 2)),
+        y1: Math.max(-Infinity, ...column.filter((o) => o.dy < dy - SAME_PLACE).map((o) => (dy + o.dy) / 2)),
+        x2: Math.min(Infinity, ...others.filter((o) => o.dx > dx + SAME_PLACE).map((o) => (dx + o.dx) / 2)),
+        y2: Math.min(Infinity, ...column.filter((o) => o.dy > dy + SAME_PLACE).map((o) => (dy + o.dy) / 2)),
+      };
+      const crop = { x1: Math.max(0, cell.x1), y1: Math.max(0, cell.y1), x2: Math.min(img.width, cell.x2), y2: Math.min(img.height, cell.y2) };
+      // The pieces that start inside the cell: the moment's own, the piece itself among them.
+      const pieces = img.parts.filter((p) => p.place.dx >= cell.x1 && p.place.dx < cell.x2 && p.place.dy >= cell.y1 && p.place.dy < cell.y2);
+      return { body, crop, pieces };
+    });
+    const moment = moments.find((m) => m.pieces.some((p) => p.boxes.some(([s]) => isAttack(s)))) ?? moments[0];
+    if (moment) {
+      const { body, crop, pieces } = moment;
+      const whole = crop.x1 === 0 && crop.y1 === 0 && crop.x2 === img.width && crop.y2 === img.height;
+      // A crop that holds nothing (a piece wholly off the image) is no crop.
+      const part = whole || crop.x1 >= crop.x2 || crop.y1 >= crop.y2 ? {} : { crop };
+      return { scale: body.place.scale, x: body.place.dx, y: Math.max(...pieces.map(foot)), ...part };
+    }
+  }
+  const frame = PLACED.includes(img.kind) ? img.pick : img.best && img.best.misfit < NEAREST_LINE ? img.best : null;
+  if (frame) return { scale: frame.place.scale, x: frame.place.dx, y: foot(frame) };
+  return img.grid === null ? null : { scale: img.grid, x: img.width / 2, y: img.height };
 }
 
 // ---------------------------------------------------------------------------
@@ -203,6 +278,8 @@ export interface LooseMove {
   frameOf(base: string, pattern: number): number | null;
   /** Whether a frame exists in this moon and its sprite draws. */
   draws(at: MoveSprite): boolean;
+  /** Whether a frame shows an attack box. */
+  attacks(at: MoveSprite): boolean;
   /** Exact matches of the same input in the character's other moons: their frames. */
   otherMoons: readonly MoveSprite[];
 }
@@ -211,8 +288,10 @@ export interface LooseMove {
  * A frame for a move that matched none, by the first rule that gives one:
  * 1. normal: a plain normal at its fixed pattern (NORMALS);
  * 2. command file: the pattern the game's command file starts for the input;
- *    for both, the image's own frame when an image rule below picks one in that pattern, else
- *    patternFrame. Where an image rule picks another pattern, the pattern named here stands;
+ *    for both, the frame is patternFrame's; or the image's own, when an image rule below picks
+ *    one in that pattern and it shows an attack box or patternFrame's doesn't either (the frame
+ *    drawn shows the move's attack box whenever its pattern has one). Where an image rule picks
+ *    another pattern, the pattern named here stands;
  * 3. held back: the matcher's own pick where it held back (heldBack);
  * 4. nearest: the nearest frame under NEAREST_LINE (nearest);
  * 5. other moon: the same pattern as an exact match of the input in another moon, its frame when
@@ -229,8 +308,8 @@ export function looseSprite(m: LooseMove): LoosePick | null {
   for (const [rule, pattern] of named) {
     if (pattern === null) continue;
     const same = fromImage.find(([, f]) => f && f.base === m.base && f.pattern === pattern)?.[1];
-    if (same) return { sprite: at(same), rule, misfit: same.misfit };
     const frame = m.frameOf(m.base, pattern);
+    if (same && (m.attacks(same) || frame === null || !m.attacks({ base: m.base, pattern, frame }))) return { sprite: at(same), rule, misfit: same.misfit };
     if (frame !== null) return { sprite: { base: m.base, pattern, frame }, rule, misfit: null };
   }
   for (const [rule, f] of fromImage.slice(0, 2)) if (f) return { sprite: at(f), rule, misfit: f.misfit };

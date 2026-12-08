@@ -23,15 +23,16 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { characterName } from '../src/bot.ts';
 import { MOONS, type Moon, type SlotBox } from '../src/data.ts';
-import { BACKGROUND, slotRgb } from '../src/stage.ts';
+import { BACKGROUND, isAttack, slotRgb } from '../src/stage.ts';
 import { dataDir, folderSetting, isFolder, omittedFile, outputSetting } from './folder.ts';
 import { colouredBoxes, DOUBT_MISFIT, NEAR_OTHER, readInScheme, ruleFrom, SCHEMES, shownAs, STRAY_LIMIT, TOLERANCE, type Candidate, type Drawing, type Fit, type GameBox, type Shown, type SlotRule } from './frame-match.ts';
 import { basesOf, TEAMS } from './game-bases.ts';
 import { frameDataFiles, gameFolder, manifestName, type FrameDataEntry, type FrameSprite, type MoonSprites } from './game-files.ts';
-import { LOOSE_RULES, looseSprite, parseCommands, patternFrame, type CommandLine, type LoosePick, type LooseRule, type ScoredFrame } from './loose-sprites.ts';
+import { LOOSE_RULES, looseSprite, parseCommands, patternFrame, picturePlace, type CommandLine, type HeldImage, type LoosePick, type LooseRule, type ScoredFrame } from './loose-sprites.ts';
 import { canBeAnswer, entriesOf, isMatchedKind, kindsOf, matchImage, MATCHED, nameable, PIECES, reasonOf, REASONS, rulingProblems, shownBoxes, type ImageResult, type Kind, type NoImage, type Read, type Reason } from './match-rules.ts';
 import { comparedBoxes, FRAME_DATA_MOONS, isMoveData, lookAlikes, moveNamesOf, pathOf, wikiUrl, withSprite, type FrameDataFile, type FrameDataMove, type MoonFiles, type MoveData, type MoveSprite, type SourceMove } from './moves.ts';
 import { OMITTED_BY_RULING } from './omitted-by-ruling.ts';
+import { cutOut, gridScale } from './image-scale.ts';
 import { decodePng } from './png.ts';
 import { extendQueue, groupsOf } from './queue.ts';
 import { imageFile, imagePath, IMAGES, originalUrl, REPORT } from './wiki-images.ts';
@@ -164,11 +165,14 @@ function imageOf(image: string | undefined): ImageRef {
 }
 
 const readCache = new Map<string, Read | null>();
+/** Each cut-out image's scale as its own pixels say it (scripts/image-scale.ts), by file; null when they don't, and for an image that isn't a cut-out. */
+const gridOf = new Map<string, number | null>();
 /** An image's borders in its colour scheme (readInScheme), read once per character folder; null when it doesn't decode. */
 function readImage(file: string): Read | null {
   if (!readCache.has(file)) {
     try {
       const img = decodePng(fs.readFileSync(imagePath(IMAGES, file)));
+      if (!gridOf.has(file)) gridOf.set(file, cutOut(img) ? gridScale(img) : null);
       readCache.set(file, { width: img.width, height: img.height, ...readInScheme(img) });
     } catch {
       readCache.set(file, null);
@@ -298,7 +302,12 @@ function gameOf(base: string, moon: Moon): MoonGame | null {
   return gameCache.get(k)!;
 }
 const spriteOf = (f: GameFit): MoveSprite => ({ base: f.candidate.base, pattern: f.candidate.pattern, frame: f.candidate.frame });
-const scored = (f: GameFit | null): ScoredFrame | null => f && { ...spriteOf(f), seen: f.candidate.seen, boxes: f.candidate.raw, misfit: f.misfit };
+const scored = (f: GameFit | null): ScoredFrame | null => f && { ...spriteOf(f), seen: f.candidate.seen, boxes: f.candidate.raw, misfit: f.misfit, place: f.place };
+/** What the matcher held for a move's image; null when the image couldn't be read. */
+const heldOf = (m: MoveResult): HeldImage | null => {
+  const res = m.result;
+  return res && { kind: m.kind, width: res.width, height: res.height, grid: gridOf.get(m.image.file ?? '') ?? null, pick: scored(res.pick), matching: res.matching.map((x) => scored(x)!), best: scored(res.best), parts: res.parts.map((x) => scored(x)!) };
+};
 const inputKey = (m: MoveResult) => `${m.sheet.character}\n${m.entry.input}`;
 /** Exact matches by character and input: the move and its frame. */
 const exactByInput = new Map<string, { m: MoveResult; at: MoveSprite }[]>();
@@ -315,12 +324,11 @@ for (const m of results) {
     looseFolder = f;
   }
   const { moon } = m.sheet;
-  const res = m.result;
   const exact = exactByInput.get(inputKey(m)) ?? [];
   const pick = looseSprite({
     base: m.sheet.bases[0],
     input: m.entry.input,
-    image: res && { kind: m.kind, pick: scored(res.pick), matching: res.matching.map((x) => scored(x)!), best: scored(res.best), parts: res.parts.map((x) => scored(x)!) },
+    image: heldOf(m),
     exactPatterns: exact.map((e) => e.at.pattern),
     commands: gameOf(m.sheet.bases[0], moon)?.commands ?? [],
     frameOf: (base, pattern) => {
@@ -329,6 +337,7 @@ for (const m of results) {
       return g && frames ? patternFrame(pathOf(g.files, pattern), (i) => frames[i].boxes, (i) => g.sprites.draws(pattern, i)) : null;
     },
     draws: (at) => !!gameOf(at.base, moon)?.sprites.draws(at.pattern, at.frame),
+    attacks: (at) => [...(gameOf(at.base, moon)?.files.frames.get(at.pattern)?.[at.frame]?.boxes.keys() ?? [])].some(isAttack),
     otherMoons: exact.filter((e) => e.m.sheet.moon !== moon).sort((a, b) => MOONS.indexOf(a.m.sheet.moon) - MOONS.indexOf(b.m.sheet.moon)).map((e) => e.at),
   });
   if (pick) loose.set(m, pick);
@@ -361,7 +370,8 @@ const moveData: MoveData = {
     const { input, alts = [], image } = m.entry;
     const answerable = canBeAnswer(m.kind, kinds, nameableMove(m)) && !ruled.has(id);
     const pick = isMatched(m) ? spriteOf(m.result!.pick!) : loose.get(m)?.sprite;
-    return withSprite({ id, character: m.sheet.character, moon: m.sheet.moon, input, alts, answerable, image: wikiUrl(image), boxes }, pick);
+    const held = heldOf(m);
+    return withSprite({ id, character: m.sheet.character, moon: m.sheet.moon, input, alts, answerable, image: wikiUrl(image), boxes }, pick, (held && picturePlace(held)) ?? undefined);
   }),
   lookAlikes: lookAlikes(stills.filter((s) => isMatched(s.m))),
   moveNames,

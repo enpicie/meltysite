@@ -24,6 +24,32 @@ export interface SourceMove {
    * `boxes` and `answerable`, never this.
    */
   sprite?: MoveSprite;
+  /**
+   * The measure of the move's image (scripts/loose-sprites.ts picturePlace): its scale, where the
+   * character stands in it and the part of it to draw. The situation tool draws the image by it.
+   * Absent when the image's scale isn't known, and for a move with no image.
+   */
+  picture?: MovePicture;
+}
+
+/**
+ * An image's measure: it draws `scale` image pixels to a game pixel, and the character's origin is
+ * at its pixel (`x`, `y`). `crop`, for an image of several moments side by side: the part of it,
+ * in its pixels, that holds the first moment alone.
+ */
+export interface MovePicture {
+  scale: number;
+  x: number;
+  y: number;
+  crop?: PictureCrop;
+}
+
+/** A part of an image, in its pixels: from (`x1`, `y1`) up to (`x2`, `y2`). */
+export interface PictureCrop {
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
 }
 
 /** A frame of the game's data: the file base, the pattern and the frame within it. */
@@ -33,13 +59,19 @@ export interface MoveSprite {
   frame: number;
 }
 
-/** A move with its game frame, if it has one, as its last field. */
-export function withSprite(move: Omit<SourceMove, 'sprite'>, pick: MoveSprite | undefined): SourceMove {
-  return pick ? { ...move, sprite: { base: pick.base, pattern: pick.pattern, frame: pick.frame } } : { ...move };
+/** A move with its game frame and its image's measure, each if it has one, as its last fields. */
+export function withSprite(move: Omit<SourceMove, 'sprite' | 'picture'>, pick: MoveSprite | undefined, picture?: MovePicture): SourceMove {
+  return { ...move, ...(pick ? { sprite: { base: pick.base, pattern: pick.pattern, frame: pick.frame } } : {}), ...(picture ? { picture: { scale: picture.scale, x: picture.x, y: picture.y, ...(picture.crop ? { crop: { ...picture.crop } } : {}) } } : {}) };
 }
 
 const isSprite = (x: unknown): x is MoveSprite =>
   isObject(x) && typeof x.base === 'string' && Number.isInteger(x.pattern) && Number.isInteger(x.frame);
+
+const isCrop = (x: unknown): x is PictureCrop =>
+  isObject(x) && [x.x1, x.y1, x.x2, x.y2].every((v) => Number.isFinite(v)) && (x.x1 as number) < (x.x2 as number) && (x.y1 as number) < (x.y2 as number);
+
+const isPicture = (x: unknown): x is MovePicture =>
+  isObject(x) && typeof x.scale === 'number' && x.scale > 0 && Number.isFinite(x.x) && Number.isFinite(x.y) && (x.crop === undefined || isCrop(x.crop));
 
 /** The move data: the file `npm run match` writes (CODLE_MOVE_DATA), which `npm run answers` reads. */
 export interface MoveData {
@@ -68,7 +100,8 @@ export function isMoveData(x: unknown): x is MoveData {
         typeof m.answerable === 'boolean' &&
         (m.image === null || typeof m.image === 'string') &&
         Array.isArray(m.boxes) &&
-        (m.sprite === undefined || isSprite(m.sprite)),
+        (m.sprite === undefined || isSprite(m.sprite)) &&
+        (m.picture === undefined || isPicture(m.picture)),
     )
   );
 }

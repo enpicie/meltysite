@@ -114,7 +114,8 @@ exact matches (the numbers are in that file):
 2. **command file**: the pattern the game's command file (`<base>_<moon index>_c.txt`) starts for
    the input, on the ground or in the air, the metered line of several;
    for both, the frame is the image's own where an image rule picked one in that pattern, else
-   the first frame the pattern plays with an attack box (else the first) whose sprite draws;
+   the first frame the pattern plays with an attack box whose sprite draws, and with none (a move
+   whose attack is on what it throws) the middle one of the frames that draw;
 3. **held back**: the matcher's pick for a match in doubt, or of frames with different boxes;
 4. **nearest**: the nearest frame, when its misfit is under 13%;
 5. **other moon**: the pattern of an exact match of the same input in another moon;
@@ -122,6 +123,26 @@ exact matches (the numbers are in that file):
    box, a close fit, the most hurt box area).
 
 Never the standing pattern 0. A move none of them gives a frame keeps the wiki picture.
+
+**A picture's measure** (`picture`, `picturePlace` in the same file): the situation tool draws a
+move's image, and for that the match writes the image's scale (image pixels to a game pixel),
+the image pixel the character's origin is at, and the part of the image to draw. The scale is
+the best the match has:
+
+1. the scale and place of the frame the image matched, matched in doubt, or came nearest under
+   13%;
+2. for an image of several frames, those of a piece with a hurt box. Such an image can be several
+   moments of the move side by side, or in rows; the measure then carries a `crop` to one moment
+   (halfway to the pieces with a hurt box on either side, and to the next ones in its column),
+   the first that shows an attack box;
+3. else, for a sprite cut out on a see-through background, the scale the image's own pixels say
+   (`scripts/image-scale.ts`: enlarged pixel art keeps a grid, read tile by tile), with the
+   character taken to stand at the image's bottom centre. A screenshot is never drawn: on a
+   stage it would bring its own background;
+4. else none: the tool doesn't draw an image whose scale isn't known.
+
+The floor is put at the lowest box foot of the moment when a box reaches below the character's
+origin, so a character caught in the air stays in the air and nothing is drawn under the floor.
 
 **Omitted by ruling.** `scripts/omitted-by-ruling.ts` lists moves that are never an
 answer, each with the other character's omitted move it is tied to and the kind of tie: moves

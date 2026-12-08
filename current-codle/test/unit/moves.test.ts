@@ -102,4 +102,20 @@ describe('the frame a move matched', () => {
     expect(isMoveData(data({ base: 'akiha', pattern: 4 }))).toBe(false);
     expect(isMoveData(data({ base: 'akiha', pattern: '4', frame: 2 }))).toBe(false);
   });
+
+  it("carries an image's measure after the frame, when it has one, and checks it when read", () => {
+    const made = withSprite(move, { base: 'akiha', pattern: 4, frame: 2 }, { scale: 2, x: 120, y: 190 });
+    expect(made.picture).toEqual({ scale: 2, x: 120, y: 190 });
+    expect(Object.keys(made).slice(-2)).toEqual(['sprite', 'picture']);
+    expect('picture' in withSprite(move, undefined)).toBe(false);
+    const data = (picture: unknown) => ({ moves: [{ ...move, picture }], lookAlikes: [], moveNames: { Akiha_Tohno: { crescent: [['5A']] } } });
+    expect(isMoveData(data({ scale: 2, x: 120, y: 190 }))).toBe(true);
+    expect(isMoveData(data({ scale: 0, x: 120, y: 190 }))).toBe(false);
+    expect(isMoveData(data({ scale: 2, x: '120', y: 190 }))).toBe(false);
+    // A crop is carried too, and must be a part of something: its second corner past its first.
+    const crop = { x1: 0, y1: 0, x2: 220, y2: 400 };
+    expect(withSprite(move, undefined, { scale: 2, x: 120, y: 190, crop }).picture).toEqual({ scale: 2, x: 120, y: 190, crop });
+    expect(isMoveData(data({ scale: 2, x: 120, y: 190, crop }))).toBe(true);
+    expect(isMoveData(data({ scale: 2, x: 120, y: 190, crop: { ...crop, x2: 0 } }))).toBe(false);
+  });
 });
