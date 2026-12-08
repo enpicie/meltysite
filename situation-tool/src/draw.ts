@@ -9,8 +9,8 @@ import { SPRITE_SCALE } from './stages.ts';
 /** What a player shows: a game sprite, the frame data's picture, or nothing (a small mark at its origin). */
 export type Picture =
   | ({ kind: 'sprite' } & Sprite)
-  /** `width` × `height` in sprite pixels, bottom centre at the origin; `image` null until it has loaded, or when it fails. */
-  | { kind: 'wiki'; image: HTMLImageElement | null; width: number; height: number }
+  /** The part of it drawn, in its own pixels (moves.ts drawnPart), and where that covers from the origin facing right, in sprite pixels (measuredRect); `image` null until it has loaded, or when it fails. */
+  | { kind: 'wiki'; image: HTMLImageElement | null; part: Rect; rect: Rect }
   | { kind: 'none' };
 
 /** A player as drawn: its origin (stage x, height off the floor), the way it faces, and its picture. */
@@ -37,7 +37,6 @@ export interface Scene {
   floor: number;
   /** In draw order: the last is on top. */
   figures: Figure[];
-  boxes: boolean;
 }
 
 const PLAIN = '#14121a';
@@ -49,7 +48,7 @@ const GRAB = 10;
 /** Where a player's picture covers, relative to its origin, facing right, in sprite pixels; null for no picture. */
 export function pictureRect(p: Picture): Rect | null {
   if (p.kind === 'sprite') return p.rect;
-  if (p.kind === 'wiki' && p.image) return { x1: -p.width / 2, y1: -p.height, x2: p.width / 2, y2: 0 };
+  if (p.kind === 'wiki' && p.image) return p.rect;
   return null;
 }
 
@@ -100,7 +99,7 @@ export function paintScreen(ctx: CanvasRenderingContext2D, scene: Scene, s: numb
     } else if (p.kind === 'wiki' && p.image) {
       ctx.imageSmoothingEnabled = true;
       ctx.setTransform(k * f.facing, 0, 0, k, ox, oy);
-      ctx.drawImage(p.image, -p.width / 2, -p.height, p.width, p.height);
+      ctx.drawImage(p.image, p.part.x1, p.part.y1, p.part.x2 - p.part.x1, p.part.y2 - p.part.y1, p.rect.x1, p.rect.y1, p.rect.x2 - p.rect.x1, p.rect.y2 - p.rect.y1);
     } else {
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.fillStyle = MARK;
@@ -117,7 +116,6 @@ export function paintScreen(ctx: CanvasRenderingContext2D, scene: Scene, s: numb
     crop(stage.light);
     ctx.globalCompositeOperation = 'source-over';
   }
-  if (!scene.boxes) return;
   for (const f of scene.figures) {
     if (f.picture.kind !== 'sprite') continue;
     const t = { scale: k, ox: (f.x - view.x) * s, oy: (floor + f.y - view.y) * s };

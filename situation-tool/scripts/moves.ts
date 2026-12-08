@@ -18,6 +18,7 @@ import { fileURLToPath } from 'node:url';
 import { readMoveData } from '../../current-codle/scripts/folder.ts';
 import { basesOf } from '../../current-codle/scripts/game-bases.ts';
 import { parseCommands } from '../../current-codle/scripts/loose-sprites.ts';
+import { isHurt } from '../../current-codle/src/stage.ts';
 import type { SourceMove } from '../../current-codle/scripts/moves.ts';
 import { originalUrl } from '../../current-codle/scripts/wiki-images.ts';
 import { aliasesFor } from '../../frame-data/web/src/characters.ts';
@@ -31,10 +32,15 @@ import { DATA, gameData, isFolder } from './settings.ts';
 /** A picture in the wiki's image folders: a PNG or a GIF, its name with no slash or anything else that would leave its folder. */
 const WIKI_PICTURE = /^https:\/\/mizuumi\.wiki\/images\/[0-9a-f]\/[0-9a-f]{2}\/(?:[\w.()~-]|%[0-9a-f]{2})+\.(?:png|gif)$/i;
 
-/** The move as the page lists it: the full-size picture, if it is one of the wiki's, and its game frame. */
-export function listedMove(m: Pick<SourceMove, 'input' | 'image' | 'sprite'>): ListedMove {
-  const image = m.image === null ? null : originalUrl(m.image);
-  return { input: m.input, image: image !== null && WIKI_PICTURE.test(image) ? image : null, ...(m.sprite ? { sprite: { ...m.sprite } } : {}) };
+/**
+ * The move as the page lists it: the full-size picture, if it is one of the wiki's, its measure
+ * (which has the page draw the picture), and its game frame, which the page draws when the picture
+ * has no measure. A picture with neither is listed but not drawn.
+ */
+export function listedMove(m: Pick<SourceMove, 'input' | 'image' | 'sprite' | 'picture'>): ListedMove {
+  const original = m.image === null ? null : originalUrl(m.image);
+  const image = original !== null && WIKI_PICTURE.test(original) ? original : null;
+  return { input: m.input, image, ...(m.sprite ? { sprite: { ...m.sprite } } : {}), ...(image && m.picture ? { picture: { ...m.picture } } : {}) };
 }
 
 /**
@@ -88,16 +94,24 @@ async function main(): Promise<void> {
   if (keys.size !== characters.length) throw new Error('two characters have the same key; nothing was written');
 
   const lists: { file: string; list: ListedMove[] }[] = [];
-  const count = { pose: 0, sprite: 0, image: 0, none: 0 };
+  const count = { pose: 0, measured: 0, sprite: 0, image: 0, none: 0 };
   for (const c of characters) {
     const base = basesOf(c.character)[0];
     for (const moon of c.moons) {
       const sprites = base ? folder.loadSprites(base, moon) : null;
       const frames = sprites ? folder.loadMoon(base, moon).frames : null;
-      const poses = sprites && frames ? listedPoses(base, { commands: parseCommands(folder.commandFile(base, moon)), frameCount: (pattern) => frames.get(pattern)?.length ?? 0, draws: sprites.draws }) : [];
-      const moves = data.moves.filter((m) => m.character === c.character && m.moon === moon).map(listedMove);
+      const poses =
+        sprites && frames
+          ? listedPoses(base, {
+              commands: parseCommands(folder.commandFile(base, moon)),
+              frameCount: (pattern) => frames.get(pattern)?.length ?? 0,
+              draws: sprites.draws,
+              hurtBoxes: (pattern, frame) => [...(frames.get(pattern)?.[frame]?.boxes ?? [])].filter(([slot]) => isHurt(slot)).map(([, box]) => box),
+            })
+          : [];
+      const moves = data.moves.filter((m) => m.character === c.character && m.moon === moon).map((m) => listedMove(m));
       count.pose += poses.length;
-      for (const m of moves) count[m.sprite ? 'sprite' : m.image ? 'image' : 'none']++;
+      for (const m of moves) count[m.picture ? 'measured' : m.sprite ? 'sprite' : m.image ? 'image' : 'none']++;
       lists.push({ file: path.join(DATA, ...movesName(c.key, moon).split('/')), list: [...poses, ...moves] });
     }
   }
@@ -121,10 +135,10 @@ async function main(): Promise<void> {
     }
     fs.writeFileSync(path.join(game, INDEX_NAME), `${JSON.stringify(partners)}\n`);
   }
-  const total = count.sprite + count.image + count.none;
+  const total = count.measured + count.sprite + count.image + count.none;
   process.stdout.write(
     `${DATA}: ${characters.length} characters, ${lists.length} move lists, ${count.pose} poses, ` +
-      `${total} moves: ${count.sprite} with a game frame, ${count.image} with only the wiki's picture, ${count.none} with neither\n` +
+      `${total} moves: ${count.measured} drawn as the wiki's picture at its measured scale, ${count.sprite} as a game frame (no picture, or one whose scale isn't known), ${count.image + count.none} not drawn (no picture at a known scale and no game frame)\n` +
       `${game}: ${partners.length} game files, ${bytes} B, for ${bases.join(', ') || 'no base'}, which the sprite viewer doesn't serve\n`,
   );
 }

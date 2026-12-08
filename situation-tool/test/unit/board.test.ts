@@ -3,6 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { camera, carryPositions, ceiling, clampX, deviceScale, dragTo, FLOOR_SNAP, maxGap, plainBounds, startPositions, stepY, walls, type Bounds, type Place } from '../../src/board.ts';
 import { hitTest, type Figure } from '../../src/draw.ts';
+import { drawnPart, measuredRect } from '../../src/moves.ts';
 import { SCREEN as S } from '../../src/stages.ts';
 /** A 1200 × 900 stage picture with stage (0, 0) at pixel (460, 590): like bg52. */
 const B: Bounds = { left: -460, right: 740, top: -590, bottom: 310 };
@@ -228,7 +229,7 @@ describe('the hit test', () => {
     facing,
     picture: { kind: 'sprite', image: { width: 10, height: 10 } as HTMLCanvasElement, rgba, rect: { x1: -30, y1: -40, x2: -20, y2: -30 }, boxes: new Map() },
   });
-  const wiki = (facing: 1 | -1): Figure => ({ x: 100, y: 0, facing, picture: { kind: 'wiki', image: {} as HTMLImageElement, width: 80, height: 120 } });
+  const wiki = (facing: 1 | -1): Figure => ({ x: 100, y: 0, facing, picture: { kind: 'wiki', image: {} as HTMLImageElement, part: drawnPart(160, 240, { scale: 2, x: 80, y: 240 }), rect: measuredRect(160, 240, { scale: 2, x: 80, y: 240 }) } });
 
   it("hits a game sprite's opaque pixel, misses a transparent one", () => {
     expect(hitTest(sprite(1), 200, 100 - 56, 200 - 70)).toBe(true);
@@ -246,6 +247,16 @@ describe('the hit test', () => {
     expect(hitTest(wiki(-1), 200, 100 + 79, 200 - 239)).toBe(true);
     expect(hitTest(wiki(1), 200, 100 - 81, 200 - 60)).toBe(false);
     expect(hitTest(wiki(1), 200, 100, 200 - 241)).toBe(false);
+  });
+
+  it("hits a measured picture where its measure puts it: the character's origin at the picture's own point", () => {
+    // A 300 × 200 picture at 2 picture px to a sprite px, the character's origin at its pixel (60, 180): it covers 60 stage px left of the origin, 240 right, 180 up, 20 down.
+    const placed: Figure = { x: 100, y: 0, facing: 1, picture: { kind: 'wiki', image: {} as HTMLImageElement, part: drawnPart(300, 200, { scale: 2, x: 60, y: 180 }), rect: measuredRect(300, 200, { scale: 2, x: 60, y: 180 }) } };
+    expect(hitTest(placed, 200, 100 + 239, 200 - 179)).toBe(true);
+    expect(hitTest(placed, 200, 100 - 59, 200 + 19)).toBe(true);
+    expect(hitTest(placed, 200, 100 - 61, 200 - 100)).toBe(false);
+    expect(hitTest(placed, 200, 100 + 100, 200 + 21)).toBe(false);
+    expect(hitTest({ ...placed, facing: -1 }, 200, 100 - 239, 200 - 179)).toBe(true);
   });
 
   it('always hits near the origin, so a player with no picture can be dragged', () => {

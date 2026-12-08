@@ -12,9 +12,11 @@ import {
   INDEX_NAME,
   STAGES_FOLDER,
   dataUrl,
+  drawnPart,
   isCharacterList,
   isMoveList,
   loadJson,
+  measuredRect,
   movesName,
   pictureKind,
   type ListedCharacter,
@@ -30,15 +32,12 @@ const app = $<HTMLElement>('app');
 const board = $<HTMLDivElement>('board');
 const stageSide = $<HTMLDivElement>('stage-side');
 const stageSelect = $<HTMLSelectElement>('stage');
-const boxesBox = $<HTMLInputElement>('boxes');
 const stageNote = $<HTMLParagraphElement>('stage-note');
 const status = $<HTMLParagraphElement>('status');
 
 const DATA = dataUrl(import.meta.env);
 const source = gameSource();
 const MOON_NAME: Record<Moon, string> = { crescent: 'Crescent', full: 'Full', half: 'Half' };
-/** The originals of the frame data's pictures are drawn 2 picture pixels to a sprite pixel. */
-const WIKI_SCALE = 2;
 
 // ---------------------------------------------------------------------------
 // The stage
@@ -234,13 +233,14 @@ async function pickMove(p: Player, i: number): Promise<void> {
     p.picture = { kind: 'sprite', ...sprite! };
     say(p, '');
   } else if (kind === 'wiki') {
-    const picture: Picture = { kind: 'wiki', image: null, width: 0, height: 0 };
+    const picture: Picture = { kind: 'wiki', image: null, part: { x1: 0, y1: 0, x2: 0, y2: 0 }, rect: { x1: 0, y1: 0, x2: 0, y2: 0 } };
     p.picture = picture;
-    say(p, 'Move image sourced from the wiki.');
+    say(p, '');
+    const measure = move.picture!;
     loadImage(move.image!).then(
       (img) => {
         if (p.picture !== picture) return;
-        Object.assign(picture, { image: img, width: img.naturalWidth / WIKI_SCALE, height: img.naturalHeight / WIKI_SCALE });
+        Object.assign(picture, { image: img, part: drawnPart(img.naturalWidth, img.naturalHeight, measure), rect: measuredRect(img.naturalWidth, img.naturalHeight, measure) });
         render();
       },
       () => {
@@ -251,7 +251,7 @@ async function pickMove(p: Player, i: number): Promise<void> {
     );
   } else {
     p.picture = { kind: 'none' };
-    say(p, 'No picture for this move.');
+    say(p, move.image ? "This move's picture isn't at a known scale, so it isn't drawn." : 'No picture for this move.');
   }
   render();
 }
@@ -302,7 +302,7 @@ function fit(): void {
 
 function render(): void {
   const v = view();
-  paintScreen(ctx, { stage: stage.pictures, view: v, floor: stage.floor, figures: drawOrder().map(figure), boxes: boxesBox.checked }, (scale * SCREEN.screenW) / v.w);
+  paintScreen(ctx, { stage: stage.pictures, view: v, floor: stage.floor, figures: drawOrder().map(figure) }, (scale * SCREEN.screenW) / v.w);
   // Each player's keyboard handle sits over its picture, in CSS pixels.
   const css = canvas.clientWidth / v.w;
   const k = css * SPRITE_SCALE;
@@ -395,7 +395,6 @@ function moveByKey(p: Player, e: KeyboardEvent): void {
 stageSelect.replaceChildren(...STAGES.map((s) => new Option(s.name, String(s.bg))));
 stageSelect.value = String(DEFAULT_STAGE);
 stageSelect.addEventListener('change', () => void openStage(Number(stageSelect.value)));
-boxesBox.addEventListener('change', () => render());
 new ResizeObserver(fit).observe(app);
 window.addEventListener('resize', fit);
 

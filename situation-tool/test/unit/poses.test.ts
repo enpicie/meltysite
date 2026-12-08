@@ -8,6 +8,9 @@ const files = (blank: readonly string[] = [], counts: Record<number, number> = {
   commands: parseCommands(['85 0606 00011101 00000100 43 0 0 0 1', '86 0606 00000010 00000100 68 0 0 0 1', '87 0404 00011101 00000100 45 0 0 0 1', '88 0404 00001010 00000100 69 0 0 0 1', '192 3 00001101 00000100 59 0 0 0 0'].join('\n')),
   frameCount: (pattern) => counts[pattern] ?? 0,
   draws: (pattern, frame) => !blank.includes(`${pattern}/${frame}`),
+  // Every jump keeps the stance's hurt box for five frames, steps up with a foot still on the floor for three, leaves it, tucks up at frame 11, and opens out again at 14.
+  hurtBoxes: (pattern, frame) =>
+    pattern < 35 || pattern > 37 || frame < 5 ? [[-14, -94, 16, 0]] : frame < 8 ? [[-16, -106, 23, 0]] : frame < 11 || frame >= 14 ? [[-14, -106, 31, -21]] : [[-33, -110, 33, -59]],
 });
 const pose = (label: string) => POSES.find((p) => p.label === label)!;
 
@@ -21,10 +24,22 @@ describe('the poses', () => {
     expect(poseFrame(pose('Crouch'), files())).toEqual({ pattern: 13, frame: 0 });
   });
 
-  it('jump a quarter of the way through patterns 36 (up), 37 (back) and 35 (forward)', () => {
-    expect(poseFrame(pose('Jump (j8)'), files())).toEqual({ pattern: 36, frame: 7 });
-    expect(poseFrame(pose('Jump Back (j7)'), files())).toEqual({ pattern: 37, frame: 6 });
-    expect(poseFrame(pose('Jump Forward (j9)'), files())).toEqual({ pattern: 35, frame: 7 });
+  it('jump up (36) and forward (35) on the first frame whose hurt boxes have all left the floor', () => {
+    expect(poseFrame(pose('Jump (j8)'), files())).toEqual({ pattern: 36, frame: 8 });
+    expect(poseFrame(pose('Jump Forward (j9)'), files())).toEqual({ pattern: 35, frame: 8 });
+  });
+
+  it('jump back (37) where the hurt boxes off the floor stand the least tall: the first such frame', () => {
+    expect(poseFrame(pose('Jump Back (j7)'), files())).toEqual({ pattern: 37, frame: 11 });
+  });
+
+  it("jump, when no hurt box ever leaves the floor: up, on the first frame whose hurt boxes aren't the first frame's; back, where they stand the least tall; with no hurt box at all, a quarter of the way through", () => {
+    const grounded: PoseFiles = { ...files(), hurtBoxes: (_, frame) => (frame < 3 ? [[-18, -47, 17, 0]] : frame < 6 ? [[-9, -45, 18, 0]] : [[-9, -41, 18, 0]]) };
+    expect(poseFrame(pose('Jump (j8)'), grounded)).toEqual({ pattern: 36, frame: 3 });
+    expect(poseFrame(pose('Jump Back (j7)'), grounded)).toEqual({ pattern: 37, frame: 6 });
+    const none: PoseFiles = { ...files(), hurtBoxes: () => [] };
+    expect(poseFrame(pose('Jump (j8)'), none)).toEqual({ pattern: 36, frame: 7 });
+    expect(poseFrame(pose('Jump Back (j7)'), none)).toEqual({ pattern: 37, frame: 6 });
   });
 
   it("air dash on the second frame of the pattern the command file starts for 66 or 44 in the air, not the ground dash's", () => {
@@ -33,7 +48,7 @@ describe('the poses', () => {
   });
 
   it('take the nearest frame after the chosen one that draws, else the nearest before', () => {
-    expect(poseFrame(pose('Jump (j8)'), files(['36/7', '36/8']))).toEqual({ pattern: 36, frame: 9 });
+    expect(poseFrame(pose('Jump (j8)'), files(['36/8', '36/9']))).toEqual({ pattern: 36, frame: 10 });
     expect(poseFrame(pose('Crouch'), files([], { 13: 3 }))).toEqual({ pattern: 13, frame: 0 });
     expect(poseFrame(pose('Air Dash'), files(['68/1'], { 68: 2 }))).toEqual({ pattern: 68, frame: 0 });
   });

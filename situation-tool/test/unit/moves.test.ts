@@ -2,7 +2,7 @@
 // checks of them (src/moves.ts). Made-up moves; the real files are checked by `npm run test:data`.
 import { describe, expect, it } from 'vitest';
 import { characterList, listedMove, partnerBases } from '../../scripts/moves.ts';
-import { characterKey, isCharacterList, isMoveList, pictureKind } from '../../src/moves.ts';
+import { characterKey, drawnPart, isCharacterList, isMoveList, measuredRect, pictureKind } from '../../src/moves.ts';
 
 const THUMB = 'https://mizuumi.wiki/images/thumb/a/a9/C-Akiha5A.png/175px-C-Akiha5A.png';
 const ORIGINAL = 'https://mizuumi.wiki/images/a/a9/C-Akiha5A.png';
@@ -13,14 +13,45 @@ describe('what a move draws', () => {
     expect(pictureKind({ input: '5A', image: ORIGINAL, sprite: SPRITE }, true)).toBe('sprite');
   });
 
-  it("is the frame data's picture when it has no matched frame, or the frame draws nothing", () => {
-    expect(pictureKind({ input: '5A', image: ORIGINAL }, true)).toBe('wiki');
-    expect(pictureKind({ input: '5A', image: ORIGINAL, sprite: SPRITE }, false)).toBe('wiki');
+  it("is nothing for a picture with no measure and no frame that draws: a picture of unknown scale is never drawn", () => {
+    expect(pictureKind({ input: '5A', image: ORIGINAL }, true)).toBe('none');
+    expect(pictureKind({ input: '5A', image: ORIGINAL, sprite: SPRITE }, false)).toBe('none');
+  });
+
+  it("is the frame data's picture, over a game frame that draws, when the picture was measured", () => {
+    const measure = { scale: 2, x: 60, y: 180 };
+    expect(pictureKind({ input: '236A', image: ORIGINAL, sprite: SPRITE, picture: measure }, true)).toBe('wiki');
+    expect(pictureKind({ input: '236A', image: ORIGINAL, picture: measure }, false)).toBe('wiki');
+    expect(pictureKind({ input: '236A', image: null, sprite: SPRITE, picture: measure }, true)).toBe('sprite'); // a measure with no picture
   });
 
   it('is nothing when there is neither', () => {
     expect(pictureKind({ input: '421A', image: null }, false)).toBe('none');
     expect(pictureKind({ input: '421A', image: null, sprite: SPRITE }, false)).toBe('none');
+  });
+});
+
+describe("where a picture covers, from the character's origin, in sprite pixels", () => {
+  it('goes by its measure: its scale, and the picture pixel the origin is at', () => {
+    expect(measuredRect(300, 200, { scale: 2, x: 60, y: 180 })).toEqual({ x1: -30, y1: -90, x2: 120, y2: 10 });
+    expect(measuredRect(300, 200, { scale: 1, x: 60, y: 180 })).toEqual({ x1: -60, y1: -180, x2: 240, y2: 20 });
+  });
+
+  it('draws all of a picture whose measure has no crop', () => {
+    expect(drawnPart(160, 240, { scale: 2, x: 80, y: 240 })).toEqual({ x1: 0, y1: 0, x2: 160, y2: 240 });
+    expect(measuredRect(160, 240, { scale: 2, x: 80, y: 240 })).toEqual({ x1: -40, y1: -120, x2: 40, y2: 0 });
+    expect(measuredRect(160, 240, { scale: 4, x: 80, y: 240 })).toEqual({ x1: -20, y1: -60, x2: 20, y2: 0 });
+  });
+
+  it("draws only a measure's crop, and covers only where that part is", () => {
+    const measure = { scale: 2, x: 100, y: 380, crop: { x1: 0, y1: 0, x2: 220, y2: 400 } };
+    expect(drawnPart(800, 400, measure)).toEqual({ x1: 0, y1: 0, x2: 220, y2: 400 });
+    expect(measuredRect(800, 400, measure)).toEqual({ x1: -50, y1: -190, x2: 60, y2: 10 });
+  });
+
+  it('keeps a crop inside the picture, and draws all of it for a crop that holds nothing', () => {
+    expect(drawnPart(200, 100, { scale: 2, x: 0, y: 0, crop: { x1: -10, y1: 20, x2: 500, y2: 90 } })).toEqual({ x1: 0, y1: 20, x2: 200, y2: 90 });
+    expect(drawnPart(200, 100, { scale: 2, x: 0, y: 0, crop: { x1: 300, y1: 0, x2: 400, y2: 50 } })).toEqual({ x1: 0, y1: 0, x2: 200, y2: 100 });
   });
 });
 
@@ -36,6 +67,17 @@ describe('the move lists `npm run moves` writes', () => {
   it("leave out a frame there isn't, and a picture that isn't the wiki's", () => {
     expect(listedMove({ input: '5A', image: THUMB })).toEqual({ input: '5A', image: ORIGINAL });
     expect(listedMove({ input: '421A', image: null })).toEqual({ input: '421A', image: null });
+    // A picture's measure is listed with its picture, never without one.
+    expect(listedMove({ input: '236A', image: THUMB, picture: { scale: 2, x: 60, y: 180 } })).toEqual({ input: '236A', image: ORIGINAL, picture: { scale: 2, x: 60, y: 180 } });
+    expect(listedMove({ input: '236A', image: null, picture: { scale: 2, x: 60, y: 180 } })).toEqual({ input: '236A', image: null });
+    // A move with a game frame too lists both: the picture is drawn, the frame is there for a picture that fails.
+    const both = { input: '236A', image: THUMB, sprite: SPRITE, picture: { scale: 2, x: 60, y: 180, crop: { x1: 0, y1: 0, x2: 220, y2: 400 } } };
+    expect(listedMove(both)).toEqual({ input: '236A', image: ORIGINAL, sprite: SPRITE, picture: both.picture });
+    expect(isMoveList([{ input: '236A', image: ORIGINAL, picture: both.picture }])).toBe(true);
+    expect(isMoveList([{ input: '236A', image: ORIGINAL, picture: { scale: 2, x: 60, y: 180, crop: { x1: 0, y1: 0, x2: 'wide', y2: 400 } } }])).toBe(false);
+    expect(isMoveList([{ input: '236A', image: ORIGINAL, picture: { scale: 2, x: 60, y: 180 } }])).toBe(true);
+    expect(isMoveList([{ input: '236A', image: ORIGINAL, picture: { scale: 0, x: 60, y: 180 } }])).toBe(false);
+    expect(isMoveList([{ input: '236A', image: ORIGINAL, picture: { scale: 2, x: 'left', y: 180 } }])).toBe(false);
     expect(listedMove({ input: '5A', image: 'https://example.com/images/a/a9/x.png' })).toEqual({ input: '5A', image: null });
     expect(listedMove({ input: 'j.236C', image: 'https://mizuumi.wiki/images/thumb/5/57/a.gif/175px-a.gif' })).toEqual({ input: 'j.236C', image: 'https://mizuumi.wiki/images/5/57/a.gif' });
     expect(listedMove({ input: '5A', image: 'https://mizuumi.wiki/images/a/a9/..%2F..%2Fx.svg' })).toEqual({ input: '5A', image: null });

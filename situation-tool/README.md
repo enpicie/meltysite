@@ -11,12 +11,13 @@ To the right of the screen (under it on a narrow screen):
 - **Stage**: every stage the game lets you pick, by the English name on the game's stage select,
   spelled as the game draws it (`STAGES` in `src/stages.ts` is the one table of them; a few
   stages share a name there).
-- **Hitboxes**: shows the boxes of both players' game frames, in the sprite viewer's colours.
 - **Player 1** and **Player 2**: each a moon, a character and a move. The move field lists its
   poses first (Stand, Crouch, Jump (j8), Jump Back (j7), Jump Forward (j9), Air Dash, Air Dash
   Back; after Crouch, Catwalk ([3]) for Len and Crawl ([3]) for Crescent Kohaku), then the
   character's moves in that moon in the frame data's order, by input; typing narrows the list.
   A jump or an air dash is drawn where the player stands: drag it up to put it in the air.
+  A jump is the first frame whose hurt boxes have left the floor; the back jump, the frame off
+  the floor whose hurt boxes stand the least tall (several characters tuck up small in it).
 
 Player 1 faces right and Player 2 left. Player 2 is drawn in the character's second palette.
 A player can also be moved with the keyboard: Tab to it (it comes just before the settings), then the arrow
@@ -25,20 +26,22 @@ saved: a reload starts again on stage 52 ("stranger") with both players on Cresc
 
 ## What a move draws
 
-- **The game's own frame**, when the move data names one (`sprite`, from `npm run match` in
-  `current-codle/`): the frame the frame data's picture of the move matched, else one the match's
-  loose rules give (the game's command file, the normals' fixed patterns, the image matching's
-  near misses, the same input in another moon; see "The loose rules" in `current-codle/README.md`).
-  That frame's sprite, decoded by the sprite viewer's decoders from the same game data the sprite
-  viewer reads, at game scale, its origin where the player stands. Its boxes are the frame's own.
-  A team's partner (`kohaku_m`, `m_hisui_m`, `m_hisui_p`), whose files the sprite viewer doesn't
-  serve, is read from this page's own data folder (`data/game/`).
-- **The frame data's picture** (the wiki's full-size image, at 2 picture pixels to a sprite pixel,
-  its bottom centre where the player stands) when no rule gave the move a frame. Its boxes are
-  drawn into the picture, so the hitbox toggle can't hide them; a line under the move says the
-  image is sourced from the wiki.
-- **Nothing** (a small cross where the player stands) when the move has neither; the settings say
-  "No picture for this move."
+- **The frame data's picture** (the wiki's full-size image), for a move whose picture the match
+  measured (`picture`, from `npm run match` in `current-codle/`): its scale, the picture pixel
+  the character's origin is at, and for a picture of several moments of the move side by side,
+  the part that holds one moment (`crop`), so the character is on the stage once. The picture is
+  drawn at that scale, the character's origin where the player stands. Its boxes are drawn into
+  it. The scale is the game frame's that the picture matched, else what the picture's own pixels
+  say (see "A picture's measure" in `current-codle/README.md`).
+- **The game's own frame**, for a pose, and for a move whose picture's scale isn't known or that
+  has no picture, when the move data names a frame (`sprite`): that frame's sprite, decoded by
+  the sprite viewer's decoders from the same game data the sprite viewer reads, at game scale,
+  its origin where the player stands, with the frame's boxes drawn over it in the sprite
+  viewer's colours. A team's partner (`kohaku_m`, `m_hisui_m`, `m_hisui_p`), whose files the
+  sprite viewer doesn't serve, is read from this page's own data folder (`data/game/`).
+- **Nothing** (a small cross where the player stands) when the move has neither: no picture, or
+  one whose scale isn't known and no frame to draw instead. A picture of unknown scale is never
+  drawn: it would stand the wrong size beside the other player. A line under the move says which.
 
 ## Run it
 
@@ -96,9 +99,8 @@ Every other number is a default set by eye (`src/stages.ts`, `src/board.ts`):
 - they start 180 apart, centred on the stage;
 - a drag that ends within 6 pixels of the floor puts the player back on it;
 - every stage but 52 takes stage 52's floor;
-- the frame data's pictures are taken to be 2 picture pixels to a sprite pixel, which holds for
-  the ones a game frame matched; a picture drawn at another size, or a screenshot, shows at the
-  wrong size;
+- a move's picture is drawn only when its scale is known (from the game frame it matched, or
+  from its own pixels);
 - the canvas is sized for one screen at a whole number of screen pixels to a stage pixel where
   one fits, and smaller on a narrow screen.
 

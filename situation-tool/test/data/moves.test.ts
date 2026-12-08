@@ -30,6 +30,7 @@ describe.skipIf(!fs.existsSync(index))('the move lists', () => {
         const moves = list.slice(list.length - source.length);
         expect(moves.map((m) => m.input)).toEqual(source.map((m) => m.input));
         expect(moves.map((m) => m.sprite ?? null)).toEqual(source.map((m) => m.sprite ?? null));
+        expect(moves.map((m) => m.picture ?? null)).toEqual(source.map((m) => (m.image && m.picture) || null));
         // Ahead of the moves: every pose all characters have, in order, each with a game frame; and a crawl where the game has one.
         const poses = list.slice(0, list.length - source.length);
         const crawls: Record<string, string> = { 'Len crescent': 'Catwalk ([3])', 'Len full': 'Catwalk ([3])', 'Len half': 'Catwalk ([3])', 'Kohaku crescent': 'Crawl ([3])' };
