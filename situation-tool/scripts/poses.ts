@@ -1,5 +1,5 @@
 // The poses listed ahead of each character's moves: standing, crouching, a crawl for the two
-// characters that have one, the three jumps and the two air dashes. They aren't frame data moves, so the move data has none of them; each is a pattern of
+// characters that have one, the two dashes, the three jumps and the two air dashes. They aren't frame data moves, so the move data has none of them; each is a pattern of
 // the game's own files. Pure: `npm run moves` (scripts/moves.ts) reads the files and calls these.
 import type { CommandLine } from '../../current-codle/scripts/loose-sprites.ts';
 import type { ListedMove } from '../src/moves.ts';
@@ -59,6 +59,22 @@ function tucked(pattern: number, files: PoseFiles): number {
   return from.length ? from.reduce((least, f) => (height(f.boxes) < height(least.boxes) ? f : least)).frame : Math.floor(files.frameCount(pattern) / 4);
 }
 
+/**
+ * A dash's frame: where its hurt boxes shrink, the first frame where they stand the least tall.
+ * A dash whose hurt boxes never stand less tall than on the first frame that has one (most back
+ * steps keep theirs whole): the middle one of its frames that have a hurt box, the movement at its
+ * fullest and not a frame where the character is gone (a dash that vanishes has no hurt box while
+ * it does). One with no hurt box at all: its middle frame.
+ */
+function shrunk(pattern: number, files: PoseFiles): number {
+  const { all } = hurtFrames(pattern, files);
+  if (!all.length) return Math.floor(files.frameCount(pattern) / 2);
+  const least = all.reduce((low, f) => (height(f.boxes) < height(low.boxes) ? f : low));
+  return height(least.boxes) < height(all[0].boxes) ? least.frame : all[Math.floor(all.length / 2)].frame;
+}
+
+/** The pattern the command file starts for `command` on the ground: its plain line, not another version's. */
+const onGround = (command: string) => (commands: readonly CommandLine[]): number | null => commands.find((line) => line.command === command && line.ground && !line.variant)?.pattern ?? null;
 /** The pattern the command file starts for `command` in the air. */
 const inAir = (command: string) => (commands: readonly CommandLine[]): number | null => commands.find((line) => line.command === command && line.air)?.pattern ?? null;
 /** The second frame of an air dash or a crawl: the movement itself, past its first step. */
@@ -69,8 +85,8 @@ const crawl = (commands: readonly CommandLine[]): number | null => commands.find
 /**
  * The poses, in the order they are listed. Standing, crouching and the jumps are at the same
  * pattern in every character's files, under the same names (立ち, しゃがみ, 垂直ジャンプ, 後ろジャンプ,
- * 前ジャンプ). The air dashes are not: each is the pattern the character's command file starts for 66
- * (forward) or 44 (back) in the air. A crawl is the pattern the command file starts for 3: Len's
+ * 前ジャンプ). The dashes are not: each is the pattern the character's command file starts for 66
+ * (forward) or 44 (back), on the ground or in the air. A crawl is the pattern the command file starts for 3: Len's
  * has the line in every moon, Kohaku's in Crescent only, so the other moons list none.
  */
 export const POSES: readonly Pose[] = [
@@ -78,6 +94,8 @@ export const POSES: readonly Pose[] = [
   { label: 'Crouch', pattern: at(13), frame: first },
   { label: 'Catwalk ([3])', base: 'len', pattern: crawl, frame: second },
   { label: 'Crawl ([3])', base: 'kohaku', pattern: crawl, frame: second },
+  { label: 'Dash', pattern: onGround('0606'), frame: shrunk },
+  { label: 'Back Dash', pattern: onGround('0404'), frame: shrunk },
   { label: 'Jump (j8)', pattern: at(36), frame: airborne },
   { label: 'Jump Back (j7)', pattern: at(37), frame: tucked },
   { label: 'Jump Forward (j9)', pattern: at(35), frame: airborne },

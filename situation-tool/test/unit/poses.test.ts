@@ -16,7 +16,7 @@ const pose = (label: string) => POSES.find((p) => p.label === label)!;
 
 describe('the poses', () => {
   it('are listed in this order, under these names', () => {
-    expect(POSES.map((p) => p.label)).toEqual(['Stand', 'Crouch', 'Catwalk ([3])', 'Crawl ([3])', 'Jump (j8)', 'Jump Back (j7)', 'Jump Forward (j9)', 'Air Dash', 'Air Dash Back']);
+    expect(POSES.map((p) => p.label)).toEqual(['Stand', 'Crouch', 'Catwalk ([3])', 'Crawl ([3])', 'Dash', 'Back Dash', 'Jump (j8)', 'Jump Back (j7)', 'Jump Forward (j9)', 'Air Dash', 'Air Dash Back']);
   });
 
   it('stand and crouch on the first frame of patterns 0 and 13', () => {
@@ -40,6 +40,36 @@ describe('the poses', () => {
     const none: PoseFiles = { ...files(), hurtBoxes: () => [] };
     expect(poseFrame(pose('Jump (j8)'), none)).toEqual({ pattern: 36, frame: 7 });
     expect(poseFrame(pose('Jump Back (j7)'), none)).toEqual({ pattern: 37, frame: 6 });
+  });
+
+  /** The base, with frames for its ground 66 (pattern 43) and 44 (pattern 45), whose hurt boxes stand `heights` tall frame by frame (0: no hurt box). */
+  const dashing = (heights: readonly number[]): PoseFiles => ({
+    ...files([], { 0: 12, 13: 1, 35: 28, 36: 28, 37: 24, 43: heights.length, 45: heights.length, 68: 16, 69: 21 }),
+    hurtBoxes: (_, frame) => (heights[frame] ? [[-14, -heights[frame], 16, 0]] : []),
+  });
+
+  it('dash and back dash on the first frame where the hurt boxes stand the least tall, in the pattern the command file starts for 66 or 44 on the ground', () => {
+    const leaning = dashing([94, 94, 70, 50, 50, 70, 94]);
+    expect(poseFrame(pose('Dash'), leaning)).toEqual({ pattern: 43, frame: 3 });
+    expect(poseFrame(pose('Back Dash'), leaning)).toEqual({ pattern: 45, frame: 3 });
+    expect(listedPoses('akiha', leaning).map((m) => m.input)).toEqual(['Stand', 'Crouch', 'Dash', 'Back Dash', 'Jump (j8)', 'Jump Back (j7)', 'Jump Forward (j9)', 'Air Dash', 'Air Dash Back']);
+  });
+
+  it('dash, when the hurt boxes never shrink: on the middle one of the frames that have a hurt box; with none at all, on the middle frame', () => {
+    expect(poseFrame(pose('Back Dash'), dashing([90, 90, 90, 90, 90, 90, 90, 90]))).toEqual({ pattern: 45, frame: 4 });
+    // Gone for six frames, back for four: a frame where the character is there.
+    expect(poseFrame(pose('Dash'), dashing([0, 0, 0, 0, 0, 0, 121, 121, 121, 121]))).toEqual({ pattern: 43, frame: 8 });
+    // Taller at the end than at the start: no shrink.
+    expect(poseFrame(pose('Dash'), dashing([80, 80, 80, 96]))).toEqual({ pattern: 43, frame: 2 });
+    expect(poseFrame(pose('Dash'), dashing([0, 0, 0, 0, 0, 0]))).toEqual({ pattern: 43, frame: 3 });
+  });
+
+  it("dash by the command's plain line, not another version's (a dash cancelled out of a move, a second back step)", () => {
+    const lines = ['490 0606 00100101 00000100 595 0 0 0 0', '90 0606 00011101 00000100 60 0 0 0 1', '91 0404 00001101 00000100 55 0 0 0 0', '92 0404 00101101 00000100 54 0 0 0 0'];
+    const team: PoseFiles = { ...files([], { 54: 4, 55: 4, 60: 4, 595: 4 }), commands: parseCommands(lines.join('\n')) };
+    expect(poseFrame(pose('Dash'), team)?.pattern).toBe(60);
+    expect(poseFrame(pose('Back Dash'), team)?.pattern).toBe(55);
+    expect(poseFrame(pose('Dash'), { ...team, commands: parseCommands(lines[0]) })).toBeNull();
   });
 
   it("air dash on the second frame of the pattern the command file starts for 66 or 44 in the air, not the ground dash's", () => {

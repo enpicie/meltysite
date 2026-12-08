@@ -4,7 +4,7 @@
 // data/moves/ and data/game/, and nothing else.
 //
 // Each move list holds one character in one moon: first its poses (scripts/poses.ts: standing,
-// crouching, a crawl, the jumps, the air dashes), then its moves in the frame data's order. A move is its
+// crouching, a crawl, the dashes, the jumps, the air dashes), then its moves in the frame data's order. A move is its
 // input, the wiki's full-size picture (null when there is none), and the game frame drawn for it
 // where the move data has one. No boxes: the page draws a frame's boxes from the game's own data.
 //

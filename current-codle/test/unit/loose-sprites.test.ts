@@ -24,8 +24,10 @@ describe("the game's command files", () => {
 
   it('reads each line that is not a comment: command, pattern, ground or air, meter', () => {
     expect(lines).toHaveLength(8);
-    expect(lines[0]).toEqual({ command: '236A', pattern: 114, air: false, ground: true, meter: 0 });
-    expect(lines[3]).toEqual({ command: '236A', pattern: 117, air: true, ground: false, meter: 0 });
+    expect(lines[0]).toEqual({ command: '236A', pattern: 114, air: false, ground: true, variant: false, meter: 0 });
+    expect(lines[3]).toEqual({ command: '236A', pattern: 117, air: true, ground: false, variant: false, meter: 0 });
+    // The third flag marks another version of a command: a dash cancelled out of a move.
+    expect(parseCommands('490 0606 00100101 00000100 595 0 0 0 0\n90 0606 00011101 00000100 60 0 0 0 1').map((l) => [l.pattern, l.ground, l.variant])).toEqual([[595, true, true], [60, true, false]]);
     expect(lines[1].meter).toBe(10000);
   });
 

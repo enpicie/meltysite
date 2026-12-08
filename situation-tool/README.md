@@ -12,12 +12,14 @@ To the right of the screen (under it on a narrow screen):
   spelled as the game draws it (`STAGES` in `src/stages.ts` is the one table of them; a few
   stages share a name there).
 - **Player 1** and **Player 2**: each a moon, a character and a move. The move field lists its
-  poses first (Stand, Crouch, Jump (j8), Jump Back (j7), Jump Forward (j9), Air Dash, Air Dash
-  Back; after Crouch, Catwalk ([3]) for Len and Crawl ([3]) for Crescent Kohaku), then the
+  poses first (Stand, Crouch, Dash, Back Dash, Jump (j8), Jump Back (j7), Jump Forward (j9), Air
+  Dash, Air Dash Back; after Crouch, Catwalk ([3]) for Len and Crawl ([3]) for Crescent Kohaku), then the
   character's moves in that moon in the frame data's order, by input; typing narrows the list.
   A jump or an air dash is drawn where the player stands: drag it up to put it in the air.
   A jump is the first frame whose hurt boxes have left the floor; the back jump, the frame off
   the floor whose hurt boxes stand the least tall (several characters tuck up small in it).
+  A dash or a back dash is the first frame where its hurt boxes stand the least tall; one whose
+  hurt boxes never shrink (most back dashes), the middle one of its frames that have a hurt box.
 
 Player 1 faces right and Player 2 left. Player 2 is drawn in the character's second palette.
 A player can also be moved with the keyboard: Tab to it (it comes just before the settings), then the arrow

@@ -41,6 +41,8 @@ export interface CommandLine {
   pattern: number;
   air: boolean;
   ground: boolean;
+  /** Another version of its command (a dash cancelled out of a move, a second back step), never the plain one: its third flag is set. */
+  variant: boolean;
   meter: number;
 }
 
@@ -53,7 +55,7 @@ export function parseCommands(text: string): CommandLine[] {
     const [, command, flags, , pattern, meter] = f;
     if (!/^\d+$/.test(pattern) || !/^\d+$/.test(meter)) continue;
     const tail = flags.slice(-3);
-    out.push({ command, pattern: Number(pattern), air: tail === '010', ground: tail === '101', meter: Number(meter) });
+    out.push({ command, pattern: Number(pattern), air: tail === '010', ground: tail === '101', variant: flags.at(-6) === '1', meter: Number(meter) });
   }
   return out;
 }
