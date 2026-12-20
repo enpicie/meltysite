@@ -2,11 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { MAX_GUESSES, giveUp, openDay, play, type Day, type Store } from '../../src/game.ts';
 import type { Guess } from '../../src/guess.ts';
 import { STATS_KEY, readResults, recordResult, statsOf } from '../../src/stats.ts';
-import { answerFor, names } from '../helpers/fixture.ts';
+import { WRONG, answerFor, names } from '../helpers/fixture.ts';
 
 const akiha = (moon: Guess['moon'], typed: string): Guess => ({ moon, character: 'Akiha_Tohno', move: typed });
 const RIGHT = akiha('crescent', '5A');
-const WRONG = akiha('full', 'j.2C');
 
 function memory(): NonNullable<Store> & { map: Map<string, string> } {
   const map = new Map<string, string>();
@@ -16,7 +15,7 @@ function memory(): NonNullable<Store> & { map: Map<string, string> } {
 /** Puzzle `number` played with `wrong` wrong guesses, then ended the given way. */
 function played(number: number, wrong: number, end: 'solve' | 'give up' | 'leave'): Day {
   let d = openDay(names, '2026-12-10', answerFor('akiha:crescent:5A', number), null);
-  for (let i = 0; i < wrong; i++) d = play(d, WRONG, names, null);
+  for (let i = 0; i < wrong; i++) d = play(d, WRONG[i], names, null);
   if (end === 'solve') d = play(d, RIGHT, names, null);
   if (end === 'give up') d = giveUp(d, null);
   return d;

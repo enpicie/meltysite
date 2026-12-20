@@ -63,9 +63,12 @@ function save(d: Day, store: Store): void {
   }
 }
 
-/** Adds a guess, unless the day is over. */
+/** Whether `g` has been guessed already: the same moon, character and move as typed. */
+export const guessed = (d: Day, g: Guess): boolean => d.guesses.some((had) => had.moon === g.moon && had.character === g.character && had.move === g.move);
+
+/** Adds a guess, unless the day is over or the guess is a repeat. */
 export function play(d: Day, g: Guess, names: MoveNames, store: Store): Day {
-  if (over(d)) return d;
+  if (over(d) || guessed(d, g)) return d;
   const next = withGuess(d, g, names);
   save(next, store);
   return next;

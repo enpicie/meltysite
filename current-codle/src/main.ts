@@ -9,7 +9,7 @@ import { calendar } from './calendar.ts';
 import { characterPick } from './character-pick.ts';
 import { LAUNCH, dayOf, localDay, localPuzzle, nowOf, puzzleNumber } from './daily.ts';
 import { MOONS, dataUrl, loadAnswer, loadGuesses, type Answer, type AnswerMove, type Moon, type MoveNames } from './data.ts';
-import { GIVE_UP_AFTER, MAX_GUESSES, canGiveUp, ending, giveUp, openDay, over, play, sameBoxes, shareText, solved, squares, type Day, type Store } from './game.ts';
+import { GIVE_UP_AFTER, MAX_GUESSES, canGiveUp, ending, giveUp, guessed, openDay, over, play, sameBoxes, shareText, solved, squares, type Day, type Store } from './game.ts';
 import { FIELDS, guessOf, matched, type Guess, type Mark, type MoveMark } from './guess.ts';
 import { modal } from './modal.ts';
 import { ZOOMS, drawStill, openingZoom, viewSize } from './stage.ts';
@@ -177,6 +177,11 @@ async function main(): Promise<void> {
     e.preventDefault();
     const g = formGuess();
     if (!g) return;
+    // A repeat takes no guess: the form says so until it is changed.
+    if (guessed(state, g)) {
+      moveStatus.textContent = `You already guessed ${notation({ ...g, input: g.move })}.`;
+      return;
+    }
     const was = over(state);
     state = play(state, g, names, store);
     render();

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { GIVE_UP_AFTER, MAX_GUESSES, canGiveUp, ending, giveUp, openDay, outOfGuesses, over, play, sameBoxes, shareText, solved, squares, storageKey, type Store } from '../../src/game.ts';
+import { GIVE_UP_AFTER, MAX_GUESSES, canGiveUp, ending, giveUp, guessed, openDay, outOfGuesses, over, play, sameBoxes, shareText, solved, squares, storageKey, type Store } from '../../src/game.ts';
 import type { Guess } from '../../src/guess.ts';
-import { answerFor, names } from '../helpers/fixture.ts';
+import { WRONG, answerFor, names } from '../helpers/fixture.ts';
 
 const akiha = (moon: Guess['moon'], typed: string): Guess => ({ moon, character: 'Akiha_Tohno', move: typed });
 
@@ -41,12 +41,11 @@ describe('a day played end to end', () => {
     const store = memory();
     const answer = answerFor('akiha:crescent:5A', 3);
     let d = openDay(names, '2026-12-05', answer, store);
-    const wrong = akiha('full', 'j.2C');
-    for (let i = 1; i < GIVE_UP_AFTER; i++) d = play(d, wrong, names, store);
+    for (let i = 1; i < GIVE_UP_AFTER; i++) d = play(d, WRONG[i], names, store);
     expect(canGiveUp(d)).toBe(false);
     expect(giveUp(d, store)).toBe(d);
 
-    d = play(d, wrong, names, store);
+    d = play(d, WRONG[0], names, store);
     expect(d.guesses).toHaveLength(5);
     expect(canGiveUp(d)).toBe(true);
 
@@ -83,19 +82,49 @@ describe('a day played end to end', () => {
   });
 });
 
+describe('a repeat guess', () => {
+  const answer = answerFor('akiha:crescent:5A');
+
+  it('is not taken: no row, no count, nothing stored', () => {
+    const store = memory();
+    let d = play(openDay(names, '2026-12-09', answer, store), WRONG[0], names, store);
+    const stored = store.map.get(storageKey('2026-12-09'));
+    expect(guessed(d, { ...WRONG[0] })).toBe(true);
+    expect(play(d, { ...WRONG[0] }, names, store)).toBe(d);
+    expect(store.map.get(storageKey('2026-12-09'))).toBe(stored);
+
+    // Another guess between them changes nothing.
+    d = play(d, WRONG[1], names, store);
+    expect(play(d, WRONG[0], names, store)).toBe(d);
+    expect(d.guesses).toHaveLength(2);
+  });
+
+  it('is a repeat only when moon, character and move are all the same', () => {
+    const d = play(openDay(names, '2026-12-09', answer, null), akiha('full', '5C'), names, null);
+    expect(guessed(d, akiha('half', '5C'))).toBe(false);
+    expect(guessed(d, akiha('full', '5B'))).toBe(false);
+    expect(guessed(d, { moon: 'full', character: 'Shiki_Ryougi', move: '5C' })).toBe(false);
+  });
+
+  it('stays in a day stored before repeats were refused', () => {
+    const store = memory();
+    store.setItem(storageKey('2026-12-09'), JSON.stringify({ guesses: [WRONG[0], WRONG[0]], gaveUp: false }));
+    expect(openDay(names, '2026-12-09', answer, store).guesses).toHaveLength(2);
+  });
+});
+
 describe('the 10-guess cap: the answer is given at that point', () => {
   const answer = answerFor('akiha:crescent:5A', 9);
-  const wrong = akiha('full', 'j.2C');
 
   it('ends the day after the 10th wrong guess, and takes no 11th', () => {
     const store = memory();
     let d = openDay(names, '2026-12-12', answer, store);
-    for (let i = 1; i < MAX_GUESSES; i++) d = play(d, wrong, names, store);
+    for (let i = 1; i < MAX_GUESSES; i++) d = play(d, WRONG[i], names, store);
     expect(d.guesses).toHaveLength(9);
     expect(over(d)).toBe(false);
     expect(canGiveUp(d)).toBe(true);
 
-    d = play(d, wrong, names, store);
+    d = play(d, WRONG[0], names, store);
     expect(d.guesses).toHaveLength(10);
     expect(outOfGuesses(d)).toBe(true);
     expect(over(d)).toBe(true);
@@ -115,7 +144,7 @@ describe('the 10-guess cap: the answer is given at that point', () => {
 
   it('counts a 10th guess that solves it as solved', () => {
     let d = openDay(names, '2026-12-12', answer, null);
-    for (let i = 1; i < MAX_GUESSES; i++) d = play(d, wrong, names, null);
+    for (let i = 1; i < MAX_GUESSES; i++) d = play(d, WRONG[i], names, null);
     d = play(d, akiha('crescent', '5A'), names, null);
     expect(solved(d)).toBe(true);
     expect(outOfGuesses(d)).toBe(false);
@@ -124,7 +153,7 @@ describe('the 10-guess cap: the answer is given at that point', () => {
 
   it('reads back no more than 10 stored guesses', () => {
     const store = memory();
-    store.setItem(storageKey('2026-12-12'), JSON.stringify({ guesses: [...Array(20).fill(wrong), akiha('crescent', '5A')], gaveUp: false }));
+    store.setItem(storageKey('2026-12-12'), JSON.stringify({ guesses: [...Array(20).fill(WRONG[0]), akiha('crescent', '5A')], gaveUp: false }));
     const d = openDay(names, '2026-12-12', answer, store);
     expect(d.guesses).toHaveLength(10);
     expect(solved(d)).toBe(false);

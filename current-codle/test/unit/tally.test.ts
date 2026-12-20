@@ -5,7 +5,7 @@ import type { Guess } from '../../src/guess.ts';
 import { STATS_KEY, readResults, recordResult } from '../../src/stats.ts';
 import { canRead, isFinished, isTally, takesResults, utcPuzzle, type Tally } from '../../src/tally.ts';
 import { PENDING_KEY, SENDING_HOLD_MS, SENDING_KEY, SENT_KEY, TIMEOUT_MS, finishedOf, sendPending, tallyFor, tallyUrl, type TallyDeps } from '../../src/tally-client.ts';
-import { answerFor, names } from '../helpers/fixture.ts';
+import { WRONG, answerFor, names } from '../helpers/fixture.ts';
 import { AHEAD, BEHIND, inZone } from '../helpers/zone.ts';
 
 const DAY_MS = 86_400_000;
@@ -15,7 +15,6 @@ const URL = 'https://api.example/prod/current-codle-stats';
 
 const akiha = (moon: Guess['moon'], typed: string): Guess => ({ moon, character: 'Akiha_Tohno', move: typed });
 const RIGHT = akiha('crescent', '5A');
-const WRONG = akiha('full', 'j.2C');
 
 function memory(): NonNullable<Store> & { map: Map<string, string> } {
   const map = new Map<string, string>();
@@ -25,7 +24,7 @@ function memory(): NonNullable<Store> & { map: Map<string, string> } {
 /** Puzzle `number` played in `store` with `wrong` wrong guesses, then ended the given way. */
 function played(store: Store, number: number, wrong: number, end: 'solve' | 'give up' | 'leave'): Day {
   let d = openDay(names, dayOfPuzzle(number), answerFor('akiha:crescent:5A', number), store);
-  for (let i = 0; i < wrong; i++) d = play(d, WRONG, names, store);
+  for (let i = 0; i < wrong; i++) d = play(d, WRONG[i], names, store);
   if (end === 'solve') d = play(d, RIGHT, names, store);
   if (end === 'give up') d = giveUp(d, store);
   return d;
@@ -288,7 +287,7 @@ describe('a failed, slow or wrong-shaped answer changes nothing in the game or t
     expect(readResults(store)).toEqual({ [TODAY]: 3 });
     expect(store.map.has(SENT_KEY)).toBe(false);
     // And the day plays on as before: nothing more can be added once it is over.
-    d = play(d, WRONG, names, store);
+    d = play(d, WRONG[9], names, store);
     expect(d.guesses).toHaveLength(3);
   });
 
@@ -305,7 +304,7 @@ describe('a failed, slow or wrong-shaped answer changes nothing in the game or t
     expect(store.map.get(STATS_KEY)).toBe(statsBefore);
     expect(store.map.has(SENT_KEY)).toBe(false);
     expect(readResults(store)).toEqual({ [TODAY + 3]: 3 });
-    d = play(d, WRONG, names, store);
+    d = play(d, WRONG[9], names, store);
     expect(d.guesses).toHaveLength(3);
   });
 

@@ -4,6 +4,7 @@
 // data has (across moons, across inputs, ground and air). The real move data is checked by
 // `npm run test:data` (test/data/).
 import type { Answer, Moon, MoveNames, SlotBox } from '../../src/data.ts';
+import type { Guess } from '../../src/guess.ts';
 import type { MoveData, SourceMove } from '../../scripts/moves.ts';
 import { groupsOf, toAnswer } from '../../scripts/queue.ts';
 
@@ -80,6 +81,12 @@ export const moveData: MoveData = {
 
 /** The valid guesses the page would fetch. */
 export const names: MoveNames = moveData.moveNames;
+
+/** Ten guesses, each wrong the same way against Crescent Akiha's 5A: the character alone is right. */
+export const WRONG: Guess[] = [
+  ...['j.2C', '5B', '5C', '236B', '214B', '214C', 'j.236C'].map((move): Guess => ({ moon: 'full', character: AKIHA, move })),
+  ...['5C', '236C', '214B'].map((move): Guess => ({ moon: 'half', character: AKIHA, move })),
+];
 
 /**
  * The answer file for the group of move `id` (scripts/queue.ts groupsOf), with `id` the move shown,
